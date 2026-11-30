@@ -1,0 +1,31 @@
+# نشر خدمة البحث المباشر على Cloudflare (مجاني لحد 100,000 طلب باليوم)
+name: deploy-search-api
+
+on:
+  workflow_dispatch: {}
+  push:
+    branches: [main]
+    paths: ['worker/**', 'pipeline/config.js']
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    if: ${{ vars.ENABLE_SEARCH_API == 'true' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: worker
+          secrets: |
+            ALIEXPRESS_APP_KEY
+            ALIEXPRESS_APP_SECRET
+            ALIEXPRESS_TRACKING_ID
+        env:
+          ALIEXPRESS_APP_KEY: ${{ secrets.ALIEXPRESS_APP_KEY }}
+          ALIEXPRESS_APP_SECRET: ${{ secrets.ALIEXPRESS_APP_SECRET }}
+          ALIEXPRESS_TRACKING_ID: ${{ secrets.ALIEXPRESS_TRACKING_ID }}

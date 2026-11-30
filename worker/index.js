@@ -1,0 +1,158 @@
+// =====================================================================
+// خدمة البحث المباشر (Cloudflare Worker) — بتخلي التطبيق يتصفح ملايين منتجات AliExpress
+// المفاتيح السرية بتضل هون على السيرفر، والتطبيق ما بيشوفها أبداً
+// =====================================================================
+import { CATEGORIES, LANGUAGES, SHIP_TO_COUNTRY, CURRENCY } from '../pipeline/config.js';
+
+const API_URL = 'https://api-sg.aliexpress.com/sync';
+const PAGE_SIZE = 20;
+const MAX_PAGE = 50;
+const CACHE_SECONDS = 3600;
+
+// حد بسيط لعدد الطلبات من نفس الجهاز (أفضل جهد داخل نفس النسخة من الخدمة)
+const hits = new Map();
+const RATE_LIMIT = 60; // طلب بالدقيقة
+function rateLimited(ip) {
+  const now = Date.now();
+  const entry = hits.get(ip) || { count: 0, start: now };
+  if (now - entry.start > 60_000) { entry.count = 0; entry.start = now; }
+  entry.count++;
+  hits.set(ip, entry);
+  if (hits.size > 5000) hits.clear();
+  return entry.count > RATE_LIMIT;
+}
+
+async function sign(params, secret) {
+  const base = Object.keys(params).sort().map((k) => `${k}${params[k]}`).join('');
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const sig = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(base));
+  return [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+}
+
+async function callApi(env, method, biz) {
+  const params = {
+    app_key: env.ALIEXPRESS_APP_KEY,
+    method,
+    sign_method: 'sha256',
+    timestamp: Date.now().toString(),
+    format: 'json',
+    v: '2.0',
+    ...Object.fromEntries(Object.entries(biz).filter(([, v]) => v !== undefined && v !== ''))
+  };
+  params.sign = await sign(params, env.ALIEXPRESS_APP_SECRET);
+  const res = await fetch(API_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=utf-8' },
+    body: new URLSearchParams(params).toString()
+  });
+  const data = await res.json();
+  const result = data[`${method.replace(/\./g, '_')}_response`]?.resp_result;
+  if (!result || Number(result.resp_code) !== 200) throw new Error('upstream');
+  return result.result?.products?.product || [];
+}
+
+const num = (v) => {
+  const n = parseFloat(String(v ?? '').replace(/[^0-9.]/g, ''));
+  return Number.isFinite(n) ? n : 0;
+};
+
+function mapProduct(it, category, lang) {
+  const title = String(it.product_title || '');
+  const images = [it.product_main_image_url, ...((it.product_small_image_urls?.string) || [])].filter(Boolean);
+  return {
+    id: String(it.product_id),
+    category,
+    names: { ar: title, he: title, en: title, [lang]: title },
+    price: num(it.target_sale_price || it.sale_price),
+    originalPrice: num(it.target_original_price || it.original_price),
+    currency: it.target_sale_price_currency || CURRENCY,
+    positiveRate: num(it.evaluate_rate),
+    sales: num(it.lastest_volume),
+    images: [...new Set(images)].slice(0, 6),
+    link: it.promotion_link || '',
+    commissionRate: num(it.commission_rate) / 100,
+    videos: []
+  };
+}
+
+function json(body, status, origin, extra = {}) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Access-Control-Allow-Origin': origin,
+      'Vary': 'Origin',
+      'X-Content-Type-Options': 'nosniff',
+      'Referrer-Policy': 'no-referrer',
+      ...extra
+    }
+  });
+}
+
+export default {
+  async fetch(request, env, ctx) {
+    const allowed = env.ALLOWED_ORIGIN || '';
+    const origin = request.headers.get('Origin') || '';
+    const corsOrigin = allowed;
+
+    if (request.method === 'OPTIONS') {
+      return new Response(null, { headers: { 'Access-Control-Allow-Origin': corsOrigin, 'Access-Control-Allow-Methods': 'GET', 'Access-Control-Max-Age': '86400' } });
+    }
+    if (request.method !== 'GET') return json({ error: 'method' }, 405, corsOrigin);
+    // طلبات من مواقع غريبة بالمتصفح بنرفضها
+    if (origin && origin !== allowed) return json({ error: 'origin' }, 403, corsOrigin);
+
+    const url = new URL(request.url);
+    if (url.pathname !== '/products') return json({ error: 'not found' }, 404, corsOrigin);
+
+    const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
+    if (rateLimited(ip)) return json({ error: 'slow down' }, 429, corsOrigin, { 'Retry-After': '60' });
+
+    // فحص المدخلات
+    const q = (url.searchParams.get('q') || '').trim().replace(/[<>"'`;{}]/g, '').slice(0, 80);
+    const catParam = url.searchParams.get('cat') || 'all';
+    const cat = CATEGORIES.find((c) => c.id === catParam) ? catParam : 'all';
+    const page = Math.min(MAX_PAGE, Math.max(1, parseInt(url.searchParams.get('page') || '1', 10) || 1));
+    const lang = Object.prototype.hasOwnProperty.call(LANGUAGES, url.searchParams.get('lang')) ? url.searchParams.get('lang') : 'ar';
+
+    // كاش: نفس الطلب ما بيروح على AliExpress أكثر من مرة بالساعة
+    const cacheKey = new Request(`https://cache.local/products?q=${encodeURIComponent(q)}&cat=${cat}&page=${page}&lang=${lang}`);
+    const cache = caches.default;
+    const cached = await cache.match(cacheKey);
+    if (cached) {
+      const body = await cached.text();
+      return new Response(body, { headers: { ...Object.fromEntries(cached.headers), 'Access-Control-Allow-Origin': corsOrigin } });
+    }
+
+    try {
+      let items;
+      let category = cat === 'all' ? 'accessories' : cat;
+      const common = {
+        page_no: q ? page : Math.ceil(page / 4),
+        page_size: PAGE_SIZE,
+        sort: 'LAST_VOLUME_DESC',
+        target_currency: CURRENCY,
+        target_language: LANGUAGES[lang],
+        ship_to_country: SHIP_TO_COUNTRY,
+        tracking_id: env.ALIEXPRESS_TRACKING_ID
+      };
+      if (q) {
+        items = await callApi(env, 'aliexpress.affiliate.product.query', { ...common, keywords: q });
+      } else {
+        // تصفح بدون بحث: بنلف على كلمات الأقسام عشان تطلع منتجات منوعة بلا نهاية
+        const pool = cat === 'all' ? CATEGORIES.flatMap((c) => c.keywords.map((k) => [c.id, k])) : CATEGORIES.find((c) => c.id === cat).keywords.map((k) => [cat, k]);
+        const [c, kw] = pool[(page - 1) % pool.length];
+        category = c;
+        items = await callApi(env, 'aliexpress.affiliate.hotproduct.query', { ...common, keywords: kw });
+      }
+      const products = items.map((it) => mapProduct(it, category, lang)).filter((p) => p.link && p.images.length);
+      const body = { products, page, hasMore: page < MAX_PAGE && items.length > 0 };
+      const response = json(body, 200, corsOrigin, { 'Cache-Control': `public, max-age=${CACHE_SECONDS}` });
+      ctx.waitUntil(cache.put(cacheKey, response.clone()));
+      return response;
+    } catch {
+      // ما بنرجّع تفاصيل الخطأ عشان ما نكشف اشي عن السيرفر
+      return json({ error: 'unavailable' }, 502, corsOrigin);
+    }
+  }
+};

@@ -8,10 +8,9 @@ on:
   push:
     branches: [main]
 
+# أقل صلاحيات ممكنة بشكل افتراضي، وكل وظيفة بتاخذ بس اللي بتحتاجه
 permissions:
-  contents: write
-  pages: write
-  id-token: write
+  contents: read
 
 concurrency:
   group: daily-team
@@ -21,6 +20,8 @@ jobs:
   work:
     runs-on: ubuntu-latest
     timeout-minutes: 120
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
 
@@ -30,6 +31,10 @@ jobs:
           cache: npm
 
       - run: npm ci
+
+      - name: Security check of dependencies
+        run: npm audit --audit-level=high --omit=dev
+        continue-on-error: true
 
       - name: Team shift (products + videos)
         if: github.event_name != 'push'
@@ -51,8 +56,14 @@ jobs:
 
       - name: Build app
         env:
-          VITE_ADMIN_PIN: ${{ secrets.ADMIN_PIN }}
-        run: npm run build
+          ADMIN_PIN: ${{ secrets.ADMIN_PIN }}
+          VITE_API_URL: ${{ vars.API_URL }}
+        run: |
+          # الرمز السري ما بينحط بالتطبيق، بس "بصمته" (SHA-256)
+          if [ -n "$ADMIN_PIN" ]; then
+            export VITE_ADMIN_PIN_HASH=$(printf %s "$ADMIN_PIN" | sha256sum | cut -d' ' -f1)
+          fi
+          npm run build
 
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
@@ -62,6 +73,9 @@ jobs:
   deploy:
     needs: work
     runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

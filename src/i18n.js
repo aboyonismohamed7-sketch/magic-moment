@@ -165,6 +165,20 @@ export const STRINGS = {
     'toast.photo': 'أصبحت صورتك داخل البرواز ✨',
     'toast.admin': 'تم تفعيل وضع الإدارة',
 
+    'search.placeholder': 'ابحث عن منتج...',
+    'search.results': 'نتائج البحث ({n})',
+    'search.none': 'لم نجد منتجات تطابق بحثك، جرّب كلمة أخرى.',
+    'search.clear': 'مسح البحث',
+    'home.videos': 'فيديوهات منتجاتنا',
+    'home.deals': 'التنزيلات',
+    'home.forYou': 'الأكثر مبيعاً',
+    'home.loadingMore': 'جارٍ تحميل المزيد...',
+    'home.end': 'وصلت إلى نهاية المنتجات',
+    'settings.locked': 'محاولات كثيرة خاطئة. حاول مرة أخرى بعد {n} دقيقة.',
+    'settings.defaultPin': 'تنبيه: الرمز الافتراضي ما زال مفعّلاً. أضف ADMIN_PIN في GitHub Secrets لتغييره.',
+    'install.title': 'ثبّت التطبيق على هاتفك',
+    'install.button': 'تثبيت',
+    'install.hint': 'على أندرويد: افتح قائمة المتصفح ⋮ واختر "تثبيت التطبيق" أو "إضافة إلى الشاشة الرئيسية". على آيفون: اضغط زر المشاركة ثم "إضافة إلى الشاشة الرئيسية".',
     'common.loading': 'جارٍ التحميل...'
   },
 
@@ -324,6 +338,20 @@ export const STRINGS = {
     'toast.photo': 'התמונה שלכם בתוך המסגרת ✨',
     'toast.admin': 'מצב מנהל הופעל',
 
+    'search.placeholder': 'חפשו מוצר...',
+    'search.results': 'תוצאות חיפוש ({n})',
+    'search.none': 'לא מצאנו מוצרים שמתאימים לחיפוש, נסו מילה אחרת.',
+    'search.clear': 'ניקוי החיפוש',
+    'home.videos': 'סרטוני המוצרים שלנו',
+    'home.deals': 'מבצעים',
+    'home.forYou': 'רבי המכר',
+    'home.loadingMore': 'טוען עוד...',
+    'home.end': 'הגעתם לסוף המוצרים',
+    'settings.locked': 'יותר מדי ניסיונות שגויים. נסו שוב בעוד {n} דקות.',
+    'settings.defaultPin': 'שימו לב: קוד ברירת המחדל עדיין פעיל. הוסיפו ADMIN_PIN ב-GitHub Secrets כדי לשנות אותו.',
+    'install.title': 'התקינו את האפליקציה בטלפון',
+    'install.button': 'התקנה',
+    'install.hint': 'באנדרואיד: פתחו את תפריט הדפדפן ⋮ ובחרו "התקנת אפליקציה" או "הוספה למסך הבית". באייפון: לחצו על כפתור השיתוף ואז "הוספה למסך הבית".',
     'common.loading': 'טוען...'
   },
 
@@ -483,6 +511,20 @@ export const STRINGS = {
     'toast.photo': 'Your photo is in the frame ✨',
     'toast.admin': 'Admin mode is on',
 
+    'search.placeholder': 'Search for a product...',
+    'search.results': 'Search results ({n})',
+    'search.none': 'No products match your search. Try another word.',
+    'search.clear': 'Clear search',
+    'home.videos': 'Our product videos',
+    'home.deals': 'Deals',
+    'home.forYou': 'Best-sellers',
+    'home.loadingMore': 'Loading more...',
+    'home.end': "You've reached the end of the products",
+    'settings.locked': 'Too many wrong attempts. Try again in {n} minutes.',
+    'settings.defaultPin': 'Warning: the default PIN is still active. Add ADMIN_PIN in GitHub Secrets to change it.',
+    'install.title': 'Install the app on your phone',
+    'install.button': 'Install',
+    'install.hint': 'On Android: open the browser menu ⋮ and choose "Install app" or "Add to Home screen". On iPhone: tap Share, then "Add to Home Screen".',
     'common.loading': 'Loading...'
   }
 };

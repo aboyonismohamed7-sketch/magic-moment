@@ -2,16 +2,26 @@ import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react'
 import {
   Sparkles, Gift, Heart, Star, Upload, Scan, Wand2, Settings, ChevronRight, ChevronLeft,
   ExternalLink, ShieldCheck, Volume2, Pause, Lock, Users, Check, Globe, LogOut, Clock,
-  TrendingUp, Package, Film, AlertTriangle, Loader2, Trash2
+  TrendingUp, Package, Film, AlertTriangle, Loader2, Trash2, Search, X, Play, Percent,
+  ShoppingCart, Smartphone, Download
 } from 'lucide-react';
 import { LANGS, translate } from './i18n.js';
+import { sanitizeList, sanitizeProduct, sha256 } from './security.js';
 
 // =====================================================================
 // إعدادات عامة
 // =====================================================================
-const APP_VERSION = '2.0.0';
-// الرمز السري للإدارة: بيتحدد من GitHub Secrets (ADMIN_PIN). هاد إخفاء بسيط مش حماية حقيقية.
-const ADMIN_PIN = import.meta.env.VITE_ADMIN_PIN || '2468';
+const APP_VERSION = '3.0.0';
+// بصمة الرمز السري (SHA-256) — الرمز نفسه مش مكتوب بالتطبيق. بتنحسب من ADMIN_PIN بـ GitHub Secrets.
+// القيمة الافتراضية = بصمة 2468 (لازم تغيّرها بإضافة ADMIN_PIN)
+const DEFAULT_PIN_HASH = 'a1fb4e703a9ef1fa4936801721ff285a97ac85330856674412e054892afe6972';
+const ADMIN_PIN_HASH = import.meta.env.VITE_ADMIN_PIN_HASH || DEFAULT_PIN_HASH;
+const MAX_PIN_TRIES = 5;
+const LOCK_MINUTES = 15;
+// رابط خدمة البحث المباشر (اختياري). بدونه التطبيق بيشتغل بالمنتجات اللي جابها الفريق
+const API_URL = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
+const PAGE_SIZE = 20;
+const MAX_UPLOAD_MB = 10;
 // الموظفات (عشان العربي والعبري يطلعوا بصيغة المؤنث الصحيحة)
 const FEMALE_EMPLOYEES = ['curator', 'translator', 'publisher'];
 const CATEGORY_IDS = ['cameras', 'printers', 'frames', 'girls', 'accessories'];
@@ -24,6 +34,12 @@ const store = {
   set(key, value) {
     try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* تجاهل */ }
   }
+};
+
+// جلسة الإدارة بتنتهي لما يتسكّر المتصفح
+const session = {
+  get(key) { try { return sessionStorage.getItem(key) === '1'; } catch { return false; } },
+  set(key, on) { try { on ? sessionStorage.setItem(key, '1') : sessionStorage.removeItem(key); } catch { /* تجاهل */ } }
 };
 
 const detectLang = () => {
@@ -250,76 +266,8 @@ const useApp = () => React.useContext(AppCtx);
 // =====================================================================
 // الشاشات
 // =====================================================================
-function ProductCard({ p }) {
-  const { t, lang, dir, BackIcon, fmtNum, fmtPrice, fmtDate, catalog, products, isDemo, nameOf, category, setCategory, favorites, admin, setAdmin, setLang, toggleFavorite, buy, openProduct, go, fileRef, uploadedImage, message, setMessage, shownMessage, visible, setSelected, teamStatus, showToast } = useApp();
-    const off = discountOf(p);
-    const fav = favorites.includes(p.id);
-    return (
-      <Tilt3D className="rounded-3xl">
-        <div
-          onClick={() => openProduct(p)}
-          className="group h-full bg-zinc-900/70 hover:bg-zinc-900 border border-zinc-800/90 hover:border-amber-500/50 rounded-3xl p-4 flex flex-col justify-between transition-colors cursor-pointer relative preserve-3d"
-        >
-          <div className="flex items-center justify-between gap-2 mb-2">
-            {off > 0 ? (
-              <span className="text-[10px] font-black bg-rose-500 text-white px-2 py-0.5 rounded-full">{t('product.discount', { n: fmtNum(off) })}</span>
-            ) : <span />}
-            <button
-              type="button"
-              aria-label={t('product.save')}
-              onClick={(e) => { e.stopPropagation(); toggleFavorite(p.id); }}
-              className="p-1.5 rounded-full bg-black/40"
-            >
-              <Heart className={`w-4 h-4 ${fav ? 'fill-rose-500 text-rose-500' : 'text-zinc-300'}`} />
-            </button>
-          </div>
-
-          <div className="relative my-1 py-3 rounded-2xl bg-gradient-to-br from-amber-500/15 to-purple-500/15 flex items-center justify-center preserve-3d">
-            <div className="transition-transform duration-300 [transform:translateZ(25px)] group-hover:[transform:translateZ(50px)]">
-              <ProductImage product={p} alt={nameOf(p)} className="w-32 h-32" />
-            </div>
-            {p.videos?.length > 0 && (
-              <span className="absolute bottom-2 start-2 flex items-center gap-1 text-[10px] font-bold bg-black/70 text-purple-200 px-2 py-0.5 rounded-full">
-                <Film className="w-3 h-3" /> AI
-              </span>
-            )}
-          </div>
-
-          <div className="mt-2 space-y-1.5">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] text-purple-400 font-semibold">{t(`cat.${p.category}`)}</span>
-              <Stars product={p} t={t} fmtNum={fmtNum} />
-            </div>
-            <h3 className="text-sm font-extrabold text-white group-hover:text-amber-300 transition line-clamp-2 leading-snug">{nameOf(p)}</h3>
-            {p.sales > 0 && <p className="text-[11px] text-zinc-400">{t('product.sold', { n: fmtNum(p.sales) })}</p>}
-
-            <div className="pt-2 border-t border-zinc-800/80 flex items-center justify-between gap-2">
-              <div>
-                <span className="text-lg font-black text-amber-400">{fmtPrice(p.price, p.currency)}</span>
-                {off > 0 && <span className="block text-[11px] text-zinc-500 line-through">{fmtPrice(p.originalPrice, p.currency)}</span>}
-                {admin && (
-                  <span className="block text-[10px] font-bold text-emerald-400">
-                    {t('admin.commission')}: {fmtPrice(p.price * p.commissionRate, p.currency)}
-                  </span>
-                )}
-              </div>
-              <button
-                type="button"
-                onClick={(e) => { e.stopPropagation(); buy(p); }}
-                className="px-3 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-black font-extrabold text-xs flex items-center gap-1 shrink-0"
-              >
-                <span>{t('product.buy')}</span>
-                <ExternalLink className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          </div>
-        </div>
-      </Tilt3D>
-    );
-}
-
 function ProductDetail({ p }) {
-  const { t, lang, dir, BackIcon, fmtNum, fmtPrice, fmtDate, catalog, products, isDemo, nameOf, category, setCategory, favorites, admin, setAdmin, setLang, toggleFavorite, buy, openProduct, go, fileRef, uploadedImage, message, setMessage, shownMessage, visible, setSelected, teamStatus, showToast } = useApp();
+  const { t, lang, dir, BackIcon, fmtNum, fmtPrice, fmtDate, catalog, products, isDemo, nameOf, category, setCategory, favorites, admin, setAdmin, setLang, toggleFavorite, buy, openProduct, go, fileRef, uploadedImage, message, setMessage, shownMessage, visible, setSelected, teamStatus, showToast, favItems, query, canInstall, install } = useApp();
     const [imgIndex, setImgIndex] = useState(0);
     const [videoIndex, setVideoIndex] = useState(0);
     const off = discountOf(p);
@@ -414,7 +362,7 @@ function ProductDetail({ p }) {
               <ExternalLink className="w-5 h-5" />
               <span>{t('product.buyOn')}</span>
             </button>
-            <button onClick={() => toggleFavorite(p.id)}
+            <button onClick={() => toggleFavorite(p)}
               className="w-full py-3 rounded-2xl bg-zinc-900 border border-zinc-700 hover:border-amber-500/50 text-zinc-200 font-bold text-sm flex items-center justify-center gap-2">
               <Heart className={`w-4 h-4 ${fav ? 'fill-rose-500 text-rose-500' : 'text-rose-400'}`} />
               <span>{t(fav ? 'product.saved' : 'product.save')}</span>
@@ -460,71 +408,233 @@ function ProductDetail({ p }) {
     );
 }
 
-function StoreTab() {
-  const { t, lang, dir, BackIcon, fmtNum, fmtPrice, fmtDate, catalog, products, isDemo, nameOf, category, setCategory, favorites, admin, setAdmin, setLang, toggleFavorite, buy, openProduct, go, fileRef, uploadedImage, message, setMessage, shownMessage, visible, setSelected, teamStatus, showToast } = useApp();
+function ProductCard({ p }) {
+  const { t, fmtNum, fmtPrice, favorites, admin, toggleFavorite, buy, openProduct, nameOf } = useApp();
+  const off = discountOf(p);
+  const fav = favorites.includes(p.id);
   return (
-    <div className="p-4 space-y-6">
-      <div className="relative rounded-3xl p-5 md:p-7 bg-gradient-to-br from-[#1C162D] via-[#15121E] to-[#1E1610] border border-amber-500/30 overflow-hidden animate-glow">
-        <div className="absolute -start-10 -top-10 w-40 h-40 bg-purple-600/20 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute -end-10 -bottom-10 w-40 h-40 bg-amber-500/20 rounded-full blur-3xl pointer-events-none" />
-        <div className="relative z-10 flex flex-col md:flex-row items-center justify-between gap-5">
-          <div className="space-y-2.5 text-center md:text-start max-w-md">
-            <span className="inline-flex items-center gap-1.5 text-xs font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30 px-3 py-1 rounded-full">
-              <TrendingUp className="w-3.5 h-3.5" />
-              <span>{t('store.heroBadge')}</span>
+    <Tilt3D className="rounded-2xl" max={6}>
+      <div
+        onClick={() => openProduct(p)}
+        className="group h-full bg-zinc-900/80 border border-zinc-800/90 hover:border-amber-500/50 rounded-2xl overflow-hidden flex flex-col cursor-pointer relative preserve-3d"
+      >
+        <div className="relative aspect-square bg-white flex items-center justify-center">
+          <ProductImage product={p} alt={nameOf(p)} className="w-full h-full !rounded-none" />
+          {off > 0 && (
+            <span className="absolute top-2 start-2 text-[10px] font-black bg-rose-500 text-white px-1.5 py-0.5 rounded-md" dir="ltr">-{fmtNum(off)}%</span>
+          )}
+          {p.videos?.length > 0 && (
+            <span className="absolute bottom-2 start-2 flex items-center gap-0.5 text-[9px] font-bold bg-black/70 text-purple-200 px-1.5 py-0.5 rounded-full">
+              <Film className="w-3 h-3" /> AI
             </span>
-            <h2 className="text-2xl md:text-3xl font-black text-white leading-snug">
-              {t('store.heroTitle1')} <span className="text-amber-400">{t('store.heroTitle2')}</span>
-            </h2>
-            <p className="text-xs md:text-sm text-zinc-300 leading-relaxed">{t('store.heroText')}</p>
-            <div className="pt-2 flex flex-wrap items-center justify-center md:justify-start gap-2.5">
-              <button onClick={() => go('magic')}
-                className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 text-black font-black text-xs flex items-center gap-1.5">
-                <Scan className="w-4 h-4" /><span>{t('store.tryMagic')}</span>
-              </button>
-              <button onClick={() => go('advisor')}
-                className="px-4 py-2.5 rounded-xl bg-zinc-900/90 border border-purple-500/40 text-purple-200 font-bold text-xs flex items-center gap-1.5">
-                <Wand2 className="w-4 h-4 text-purple-400" /><span>{t('store.advisor')}</span>
-              </button>
-            </div>
+          )}
+          <button
+            type="button"
+            aria-label={t('product.save')}
+            onClick={(e) => { e.stopPropagation(); toggleFavorite(p); }}
+            className="absolute top-2 end-2 p-1.5 rounded-full bg-black/40"
+          >
+            <Heart className={`w-3.5 h-3.5 ${fav ? 'fill-rose-500 text-rose-500' : 'text-white'}`} />
+          </button>
+        </div>
+        <div className="p-2.5 flex flex-col gap-1 flex-1">
+          <h3 className="text-[12px] font-bold text-zinc-100 line-clamp-2 leading-snug min-h-[2.4em]">{nameOf(p)}</h3>
+          <div className="flex items-center justify-between gap-1">
+            <Stars product={p} t={t} fmtNum={fmtNum} compact />
+            {p.sales > 0 && <span className="text-[10px] text-zinc-500 truncate">{t('product.sold', { n: fmtNum(p.sales) })}</span>}
           </div>
-          <div className="shrink-0" style={{ perspective: '700px' }}>
-            <div className="animate-spin3d relative">
-              <FallbackArt category="frames" className="w-32 h-32 md:w-40 md:h-40 drop-shadow-[0_20px_25px_rgba(245,158,11,0.35)]" />
-              <span className="absolute -top-2 -start-2 text-2xl" style={{ transform: 'translateZ(50px)' }}>✨</span>
-              <span className="absolute bottom-2 -end-3 text-xl" style={{ transform: 'translateZ(35px)' }}>❤️</span>
+          <div className="mt-auto flex items-end justify-between gap-1 pt-1">
+            <div className="min-w-0">
+              <span className="block text-[15px] font-black text-amber-400 leading-tight">{fmtPrice(p.price, p.currency)}</span>
+              {off > 0 && <span className="block text-[10px] text-zinc-500 line-through">{fmtPrice(p.originalPrice, p.currency)}</span>}
+              {admin && <span className="block text-[9px] font-bold text-emerald-400">+{fmtPrice(p.price * p.commissionRate, p.currency)}</span>}
             </div>
+            <button
+              type="button"
+              aria-label={t('product.buy')}
+              onClick={(e) => { e.stopPropagation(); buy(p); }}
+              className="shrink-0 w-8 h-8 rounded-xl bg-amber-400 hover:bg-amber-300 text-black flex items-center justify-center"
+            >
+              <ShoppingCart className="w-4 h-4" />
+            </button>
           </div>
         </div>
       </div>
+    </Tilt3D>
+  );
+}
 
-      <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+// فيديو قصير (ريلز) لمنتج: إذا إله فيديو بيشتغل، وإلا صورته بحركة سينمائية
+function ReelCard({ p }) {
+  const { fmtPrice, openProduct, nameOf } = useApp();
+  const video = p.videos?.[0];
+  return (
+    <button onClick={() => openProduct(p)} className="relative shrink-0 w-32 aspect-[9/16] rounded-2xl overflow-hidden bg-zinc-900 border border-purple-500/30 text-start">
+      {video ? (
+        <video src={`./${video}`} autoPlay muted loop playsInline preload="metadata" className="absolute inset-0 w-full h-full object-cover" />
+      ) : (
+        <div className="absolute inset-0 bg-white">
+          <ProductImage product={p} alt={nameOf(p)} className="w-full h-full !rounded-none animate-kenburns" />
+        </div>
+      )}
+      <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/10 to-transparent" />
+      {video && <Play className="absolute top-2 end-2 w-4 h-4 text-white fill-white/80" />}
+      <div className="absolute bottom-0 inset-x-0 p-2 space-y-0.5">
+        <p className="text-[10px] font-bold text-white line-clamp-2 leading-tight">{nameOf(p)}</p>
+        <p className="text-xs font-black text-amber-300">{fmtPrice(p.price, p.currency)}</p>
+      </div>
+    </button>
+  );
+}
+
+function DealCard({ p }) {
+  const { fmtNum, fmtPrice, openProduct, nameOf } = useApp();
+  return (
+    <button onClick={() => openProduct(p)} className="shrink-0 w-28 rounded-2xl overflow-hidden bg-zinc-900 border border-rose-500/30 text-start">
+      <div className="relative aspect-square bg-white">
+        <ProductImage product={p} alt={nameOf(p)} className="w-full h-full !rounded-none" />
+        <span className="absolute top-1.5 start-1.5 text-[10px] font-black bg-rose-500 text-white px-1.5 py-0.5 rounded-md" dir="ltr">-{fmtNum(discountOf(p))}%</span>
+      </div>
+      <div className="p-2">
+        <p className="text-[13px] font-black text-amber-400 leading-tight">{fmtPrice(p.price, p.currency)}</p>
+        <p className="text-[10px] text-zinc-500 line-through">{fmtPrice(p.originalPrice, p.currency)}</p>
+      </div>
+    </button>
+  );
+}
+
+function SectionTitle({ icon: Icon, children, color = 'text-amber-400' }) {
+  return (
+    <h2 className="text-sm font-black text-white flex items-center gap-1.5 px-4">
+      <Icon className={`w-4 h-4 ${color}`} />
+      <span>{children}</span>
+    </h2>
+  );
+}
+
+function StoreTab() {
+  const { t, fmtNum, catalog, products, category, setCategory, query, lang, nameOf, canInstall, install } = useApp();
+  const [extra, setExtra] = useState([]);      // منتجات إضافية من البحث المباشر
+  const [page, setPage] = useState(0);
+  const [hasMore, setHasMore] = useState(true);
+  const [loading, setLoading] = useState(false);
+  const [localCount, setLocalCount] = useState(PAGE_SIZE);
+  const sentinel = useRef(null);
+  const q = query.trim();
+
+  // البحث المحلي: بيدوّر بأسماء المنتج باللغات الثلاث
+  const localMatches = useMemo(() => {
+    const needle = q.toLowerCase();
+    return products.filter((p) =>
+      (category === 'all' || p.category === category) &&
+      (!needle || Object.values(p.names).some((n) => n.toLowerCase().includes(needle))));
+  }, [products, category, q]);
+
+  // كل ما تغيّر البحث أو القسم أو اللغة، بنبلّش من الأول
+  useEffect(() => { setExtra([]); setPage(0); setHasMore(Boolean(API_URL)); setLocalCount(PAGE_SIZE); }, [q, category, lang]);
+
+  const loadMore = useCallback(async () => {
+    if (localCount < localMatches.length) { setLocalCount((c) => c + PAGE_SIZE); return; }
+    if (!API_URL || loading || !hasMore) return;
+    setLoading(true);
+    try {
+      const next = page + 1;
+      const params = new URLSearchParams({ page: String(next), lang, cat: category });
+      if (q) params.set('q', q);
+      const res = await fetch(`${API_URL}/products?${params}`);
+      if (!res.ok) throw new Error('api');
+      const data = await res.json();
+      const clean = sanitizeList(data.products);
+      setExtra((prev) => {
+        const seen = new Set([...products.map((p) => p.id), ...prev.map((p) => p.id)]);
+        return [...prev, ...clean.filter((p) => !seen.has(p.id))];
+      });
+      setPage(next);
+      setHasMore(Boolean(data.hasMore) && clean.length > 0);
+    } catch {
+      setHasMore(false);
+    } finally {
+      setLoading(false);
+    }
+  }, [localCount, localMatches.length, loading, hasMore, page, lang, category, q, products]);
+
+  // تحميل تلقائي لما توصل لآخر الصفحة (تمرير بلا نهاية)
+  useEffect(() => {
+    const el = sentinel.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver((entries) => { if (entries[0].isIntersecting) loadMore(); }, { rootMargin: '600px' });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [loadMore]);
+
+  const grid = [...localMatches.slice(0, localCount), ...extra];
+  const reels = [...products.filter((p) => p.videos?.length), ...products.filter((p) => !p.videos?.length)].slice(0, 12);
+  const deals = [...products].filter((p) => discountOf(p) > 0).sort((a, b) => discountOf(b) - discountOf(a)).slice(0, 12);
+  const finished = !loading && (!API_URL || !hasMore) && localCount >= localMatches.length;
+
+  return (
+    <div className="py-4 space-y-5">
+      {canInstall && !q && (
+        <div className="mx-4 rounded-2xl bg-gradient-to-r from-amber-500/20 to-purple-500/20 border border-amber-500/40 p-3 flex items-center gap-3">
+          <Smartphone className="w-6 h-6 text-amber-300 shrink-0" />
+          <p className="flex-1 text-xs font-bold text-zinc-100">{t('install.title')}</p>
+          <button onClick={install} className="px-3 py-1.5 rounded-xl bg-amber-400 text-black text-xs font-black">{t('install.button')}</button>
+        </div>
+      )}
+
+      {!q && reels.length > 0 && (
+        <section className="space-y-2">
+          <SectionTitle icon={Film} color="text-purple-400">{t('home.videos')}</SectionTitle>
+          <div className="flex gap-3 overflow-x-auto no-scrollbar px-4">
+            {reels.map((p) => <ReelCard key={p.id} p={p} />)}
+          </div>
+        </section>
+      )}
+
+      {!q && deals.length > 0 && (
+        <section className="space-y-2">
+          <SectionTitle icon={Percent} color="text-rose-400">{t('home.deals')}</SectionTitle>
+          <div className="flex gap-3 overflow-x-auto no-scrollbar px-4">
+            {deals.map((p) => <DealCard key={p.id} p={p} />)}
+          </div>
+        </section>
+      )}
+
+      <div className="flex items-center gap-2 overflow-x-auto no-scrollbar px-4">
         {['all', ...CATEGORY_IDS].map((id) => (
           <button key={id} onClick={() => setCategory(id)}
-            className={`px-4 py-2 rounded-2xl text-xs font-bold whitespace-nowrap border transition ${category === id ? 'bg-amber-400 text-black border-amber-400' : 'bg-zinc-900 text-zinc-300 border-zinc-800'}`}>
+            className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap border transition ${category === id ? 'bg-amber-400 text-black border-amber-400' : 'bg-zinc-900 text-zinc-300 border-zinc-800'}`}>
             {t(`cat.${id}`)}
           </button>
         ))}
       </div>
 
-      {!catalog ? (
-        <p className="text-center text-sm text-zinc-400 py-10">{t('common.loading')}</p>
-      ) : visible.length === 0 ? (
-        <div className="bg-zinc-900/60 border border-zinc-800 rounded-3xl p-8 text-center space-y-2">
-          <Package className="w-10 h-10 text-zinc-600 mx-auto" />
-          <p className="text-sm text-zinc-300">{t('store.emptyCategory')}</p>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {visible.map((p) => <ProductCard key={p.id} p={p} />)}
-        </div>
-      )}
+      <section className="space-y-2">
+        <SectionTitle icon={q ? Search : TrendingUp}>
+          {q ? t('search.results', { n: fmtNum(grid.length) }) : t('home.forYou')}
+        </SectionTitle>
+        {!catalog ? (
+          <p className="text-center text-sm text-zinc-400 py-10">{t('common.loading')}</p>
+        ) : grid.length === 0 && !loading ? (
+          <div className="mx-4 bg-zinc-900/60 border border-zinc-800 rounded-3xl p-8 text-center space-y-2">
+            <Package className="w-10 h-10 text-zinc-600 mx-auto" />
+            <p className="text-sm text-zinc-300">{q ? t('search.none') : t('store.emptyCategory')}</p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 px-4">
+            {grid.map((p) => <ProductCard key={p.id} p={p} />)}
+          </div>
+        )}
+        <div ref={sentinel} className="h-8" />
+        {loading && <p className="text-center text-xs text-zinc-400 flex items-center justify-center gap-2"><Loader2 className="w-4 h-4 animate-spin" />{t('home.loadingMore')}</p>}
+        {finished && grid.length > 0 && <p className="text-center text-[11px] text-zinc-500">{t('home.end')}</p>}
+      </section>
     </div>
   );
 }
 
 function MagicTab() {
-  const { t, lang, dir, BackIcon, fmtNum, fmtPrice, fmtDate, catalog, products, isDemo, nameOf, category, setCategory, favorites, admin, setAdmin, setLang, toggleFavorite, buy, openProduct, go, fileRef, uploadedImage, message, setMessage, shownMessage, visible, setSelected, teamStatus, showToast } = useApp();
+  const { t, lang, dir, BackIcon, fmtNum, fmtPrice, fmtDate, catalog, products, isDemo, nameOf, category, setCategory, favorites, admin, setAdmin, setLang, toggleFavorite, buy, openProduct, go, fileRef, uploadedImage, message, setMessage, shownMessage, visible, setSelected, teamStatus, showToast, favItems, query, canInstall, install } = useApp();
     const [scanning, setScanning] = useState(false);
     const [unlocked, setUnlocked] = useState(false);
     return (
@@ -592,7 +702,7 @@ function MagicTab() {
 }
 
 function AdvisorTab() {
-  const { t, lang, dir, BackIcon, fmtNum, fmtPrice, fmtDate, catalog, products, isDemo, nameOf, category, setCategory, favorites, admin, setAdmin, setLang, toggleFavorite, buy, openProduct, go, fileRef, uploadedImage, message, setMessage, shownMessage, visible, setSelected, teamStatus, showToast } = useApp();
+  const { t, lang, dir, BackIcon, fmtNum, fmtPrice, fmtDate, catalog, products, isDemo, nameOf, category, setCategory, favorites, admin, setAdmin, setLang, toggleFavorite, buy, openProduct, go, fileRef, uploadedImage, message, setMessage, shownMessage, visible, setSelected, teamStatus, showToast, favItems, query, canInstall, install } = useApp();
     const [who, setWho] = useState('her');
     const [budget, setBudget] = useState(400);
     const map = { her: ['girls', 'frames', 'cameras', 'printers'], kids: ['cameras', 'printers', 'accessories'], photo: ['cameras', 'printers', 'accessories'], home: ['frames', 'printers'] };
@@ -634,7 +744,7 @@ function AdvisorTab() {
         {results.length === 0 ? (
           <p className="text-xs text-zinc-400 bg-zinc-900/60 border border-zinc-800 rounded-2xl p-4">{t('advisor.none')}</p>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
             {results.map((p) => <ProductCard key={p.id} p={p} />)}
           </div>
         )}
@@ -643,8 +753,8 @@ function AdvisorTab() {
 }
 
 function FavoritesTab() {
-  const { t, lang, dir, BackIcon, fmtNum, fmtPrice, fmtDate, catalog, products, isDemo, nameOf, category, setCategory, favorites, admin, setAdmin, setLang, toggleFavorite, buy, openProduct, go, fileRef, uploadedImage, message, setMessage, shownMessage, visible, setSelected, teamStatus, showToast } = useApp();
-    const list = products.filter((p) => favorites.includes(p.id));
+  const { t, lang, dir, BackIcon, fmtNum, fmtPrice, fmtDate, catalog, products, isDemo, nameOf, category, setCategory, favorites, admin, setAdmin, setLang, toggleFavorite, buy, openProduct, go, fileRef, uploadedImage, message, setMessage, shownMessage, visible, setSelected, teamStatus, showToast, favItems, query, canInstall, install } = useApp();
+    const list = favItems;
     return (
       <div className="p-4 md:p-6 space-y-5">
         <h2 className="text-xl font-black text-white flex items-center gap-2">
@@ -672,7 +782,7 @@ function FavoritesTab() {
                   <button onClick={() => buy(p)} className="px-3 py-1.5 rounded-xl bg-amber-400 text-black text-[11px] font-black flex items-center gap-1">
                     {t('product.buy')} <ExternalLink className="w-3 h-3" />
                   </button>
-                  <button onClick={() => toggleFavorite(p.id)} className="px-3 py-1.5 rounded-xl bg-zinc-800 text-zinc-300 text-[11px] font-bold flex items-center gap-1">
+                  <button onClick={() => toggleFavorite(p)} className="px-3 py-1.5 rounded-xl bg-zinc-800 text-zinc-300 text-[11px] font-bold flex items-center gap-1">
                     <Trash2 className="w-3 h-3" /> {t('fav.remove')}
                   </button>
                 </div>
@@ -685,9 +795,34 @@ function FavoritesTab() {
 }
 
 function SettingsTab() {
-  const { t, lang, dir, BackIcon, fmtNum, fmtPrice, fmtDate, catalog, products, isDemo, nameOf, category, setCategory, favorites, admin, setAdmin, setLang, toggleFavorite, buy, openProduct, go, fileRef, uploadedImage, message, setMessage, shownMessage, visible, setSelected, teamStatus, showToast } = useApp();
+  const { t, lang, dir, BackIcon, fmtNum, fmtPrice, fmtDate, catalog, products, isDemo, nameOf, category, setCategory, favorites, admin, setAdmin, setLang, toggleFavorite, buy, openProduct, go, fileRef, uploadedImage, message, setMessage, shownMessage, visible, setSelected, teamStatus, showToast, favItems, query, canInstall, install } = useApp();
     const [pin, setPin] = useState('');
     const [pinError, setPinError] = useState(false);
+    const [lockUntil, setLockUntil] = useState(() => store.get('mm.pinLock', { tries: 0, until: 0 }).until);
+    const locked = lockUntil > Date.now();
+    const minutesLeft = Math.max(1, Math.ceil((lockUntil - Date.now()) / 60000));
+
+    // فحص الرمز: بنقارن البصمة، ومع 5 محاولات غلط بيتقفل الدخول 15 دقيقة
+    const tryPin = async (e) => {
+      e.preventDefault();
+      if (locked || !pin) return;
+      const ok = (await sha256(pin)) === ADMIN_PIN_HASH;
+      setPin('');
+      if (ok) {
+        store.set('mm.pinLock', { tries: 0, until: 0 });
+        setPinError(false);
+        setAdmin(true);
+        showToast(t('toast.admin'));
+        return;
+      }
+      const state = store.get('mm.pinLock', { tries: 0, until: 0 });
+      const tries = (state.tries || 0) + 1;
+      const until = tries >= MAX_PIN_TRIES ? Date.now() + LOCK_MINUTES * 60000 : 0;
+      store.set('mm.pinLock', { tries: until ? 0 : tries, until });
+      setLockUntil(until);
+      setPinError(true);
+    };
+
     return (
       <div className="p-4 md:p-6 space-y-5">
         <h2 className="text-xl font-black text-white flex items-center gap-2">
@@ -720,17 +855,28 @@ function SettingsTab() {
               </button>
             </div>
           ) : (
-            <form className="flex gap-2" onSubmit={(e) => {
-              e.preventDefault();
-              if (pin === ADMIN_PIN) { setAdmin(true); setPin(''); setPinError(false); showToast(t('toast.admin')); }
-              else setPinError(true);
-            }}>
-              <input type="password" inputMode="numeric" value={pin} onChange={(e) => setPin(e.target.value)} placeholder={t('settings.pin')} dir="ltr"
+            <form className="flex gap-2" onSubmit={tryPin}>
+              <input type="password" inputMode="numeric" autoComplete="off" maxLength={32} disabled={locked} value={pin} onChange={(e) => setPin(e.target.value)} placeholder={t('settings.pin')} dir="ltr"
                 className={`flex-1 bg-zinc-950 border rounded-xl px-3 py-2.5 text-sm text-white outline-none ${pinError ? 'border-rose-500' : 'border-zinc-700 focus:border-emerald-400'}`} />
-              <button type="submit" className="px-4 rounded-xl bg-emerald-500 text-black font-black text-xs">{t('settings.enter')}</button>
+              <button type="submit" disabled={locked} className="px-4 rounded-xl bg-emerald-500 disabled:opacity-40 text-black font-black text-xs">{t('settings.enter')}</button>
             </form>
           )}
-          {pinError && !admin && <p className="text-[11px] text-rose-400">{t('settings.wrongPin')}</p>}
+          {locked && !admin && <p className="text-[11px] text-rose-400">{t('settings.locked', { n: fmtNum(minutesLeft) })}</p>}
+          {pinError && !locked && !admin && <p className="text-[11px] text-rose-400">{t('settings.wrongPin')}</p>}
+          {admin && ADMIN_PIN_HASH === DEFAULT_PIN_HASH && (
+            <p className="text-[11px] text-amber-300 flex items-start gap-1.5"><AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />{t('settings.defaultPin')}</p>
+          )}
+        </section>
+
+        <section className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 space-y-3">
+          <p className="text-xs font-bold text-zinc-300 flex items-center gap-1.5"><Smartphone className="w-4 h-4 text-amber-400" />{t('install.title')}</p>
+          {canInstall ? (
+            <button onClick={install} className="w-full py-2.5 rounded-xl bg-amber-400 text-black font-black text-xs flex items-center justify-center gap-1.5">
+              <Download className="w-4 h-4" />{t('install.button')}
+            </button>
+          ) : (
+            <p className="text-[11px] text-zinc-400 leading-relaxed">{t('install.hint')}</p>
+          )}
         </section>
 
         <p className="text-[11px] text-zinc-500 text-center">{t('app.name')} • {t('settings.version')} {APP_VERSION}</p>
@@ -739,7 +885,7 @@ function SettingsTab() {
 }
 
 function TeamTab() {
-  const { t, lang, dir, BackIcon, fmtNum, fmtPrice, fmtDate, catalog, products, isDemo, nameOf, category, setCategory, favorites, admin, setAdmin, setLang, toggleFavorite, buy, openProduct, go, fileRef, uploadedImage, message, setMessage, shownMessage, visible, setSelected, teamStatus, showToast } = useApp();
+  const { t, lang, dir, BackIcon, fmtNum, fmtPrice, fmtDate, catalog, products, isDemo, nameOf, category, setCategory, favorites, admin, setAdmin, setLang, toggleFavorite, buy, openProduct, go, fileRef, uploadedImage, message, setMessage, shownMessage, visible, setSelected, teamStatus, showToast, favItems, query, canInstall, install } = useApp();
     const s = teamStatus;
     const statusStyle = {
       done: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40',
@@ -847,7 +993,10 @@ export default function App() {
   const [catalog, setCatalog] = useState(null);
   const [teamStatus, setTeamStatus] = useState(null);
   useEffect(() => {
-    fetch('./data/products.json', { cache: 'no-store' }).then((r) => r.json()).then(setCatalog).catch(() => setCatalog({ products: [] }));
+    fetch('./data/products.json', { cache: 'no-store' })
+      .then((r) => r.json())
+      .then((d) => setCatalog({ ...d, products: sanitizeList(d.products) }))
+      .catch(() => setCatalog({ products: [] }));
     fetch('./data/team-status.json', { cache: 'no-store' }).then((r) => r.json()).then(setTeamStatus).catch(() => setTeamStatus(null));
   }, []);
   const products = catalog?.products || [];
@@ -858,16 +1007,41 @@ export default function App() {
   const [tab, setTab] = useState('store');
   const [category, setCategory] = useState('all');
   const [selected, setSelected] = useState(null);
-  const [favorites, setFavorites] = useState(() => store.get('mm.favorites', []));
-  const [admin, setAdmin] = useState(() => store.get('mm.admin', false));
+  // المفضلة بتنحفظ كمنتجات كاملة (عشان منتجات البحث المباشر كمان تضل محفوظة)
+  const [favItems, setFavItems] = useState(() => sanitizeList(store.get('mm.favItems', [])));
+  const favorites = useMemo(() => favItems.map((p) => p.id), [favItems]);
+  const [admin, setAdminState] = useState(() => session.get('mm.admin'));
+  const setAdmin = (on) => { session.set('mm.admin', on); setAdminState(on); };
+  const [query, setQuery] = useState('');
+  const [queryInput, setQueryInput] = useState('');
+  const [installEvent, setInstallEvent] = useState(null);
   const [toast, setToast] = useState(null);
   const [uploadedImage, setUploadedImage] = useState(null);
   const [message, setMessage] = useState('');
   const fileRef = useRef(null);
   const toastTimer = useRef(null);
 
-  useEffect(() => store.set('mm.favorites', favorites), [favorites]);
-  useEffect(() => store.set('mm.admin', admin), [admin]);
+  useEffect(() => store.set('mm.favItems', favItems), [favItems]);
+
+  // البحث بيستنى نص ثانية بعد ما توقف كتابة
+  useEffect(() => {
+    const id = setTimeout(() => setQuery(queryInput.trim().slice(0, 80)), 450);
+    return () => clearTimeout(id);
+  }, [queryInput]);
+
+  // زر "تثبيت التطبيق" على الموبايل
+  useEffect(() => {
+    const onPrompt = (e) => { e.preventDefault(); setInstallEvent(e); };
+    window.addEventListener('beforeinstallprompt', onPrompt);
+    return () => window.removeEventListener('beforeinstallprompt', onPrompt);
+  }, []);
+  const canInstall = Boolean(installEvent);
+  const install = async () => {
+    if (!installEvent) return;
+    installEvent.prompt();
+    try { await installEvent.userChoice; } catch { /* تجاهل */ }
+    setInstallEvent(null);
+  };
 
   const showToast = (msg) => {
     setToast(msg);
@@ -875,21 +1049,25 @@ export default function App() {
     toastTimer.current = setTimeout(() => setToast(null), 2800);
   };
 
-  const toggleFavorite = (id) => {
-    setFavorites((prev) => {
-      const has = prev.includes(id);
-      showToast(t(has ? 'toast.removed' : 'toast.saved'));
-      return has ? prev.filter((x) => x !== id) : [...prev, id];
-    });
+  const toggleFavorite = (product) => {
+    const has = favorites.includes(product.id);
+    showToast(t(has ? 'toast.removed' : 'toast.saved'));
+    setFavItems((prev) => has ? prev.filter((x) => x.id !== product.id) : [...prev, product].slice(-200));
   };
 
-  const buy = (p) => window.open(p.link, '_blank', 'noopener,noreferrer');
+  // الشراء: بنفحص الرابط مرة ثانية قبل ما نفتحه (بس AliExpress)
+  const buy = (p) => {
+    const safe = sanitizeProduct(p);
+    if (safe) window.open(safe.link, '_blank', 'noopener,noreferrer');
+  };
   const openProduct = (p) => { setSelected(p); window.scrollTo?.({ top: 0 }); };
   const go = (next) => { setSelected(null); setTab(next); window.scrollTo?.({ top: 0 }); };
 
   const onUpload = (e) => {
     const file = e.target.files?.[0];
-    if (!file) return;
+    e.target.value = '';
+    // بس صور، وحجم معقول (الصورة بتضل على الجهاز وما بتنرفع لأي مكان)
+    if (!file || !file.type.startsWith('image/') || file.size > MAX_UPLOAD_MB * 1024 * 1024) return;
     const reader = new FileReader();
     reader.onload = (ev) => { setUploadedImage(ev.target.result); showToast(t('toast.photo')); };
     reader.readAsDataURL(file);
@@ -904,7 +1082,7 @@ export default function App() {
   // =====================================================================
   // الهيكل
   // =====================================================================
-  const ctx = { t, lang, dir, BackIcon, fmtNum, fmtPrice, fmtDate, catalog, products, isDemo, nameOf, category, setCategory, favorites, admin, setAdmin, setLang, toggleFavorite, buy, openProduct, go, fileRef, uploadedImage, message, setMessage, shownMessage, visible, setSelected, teamStatus, showToast };
+  const ctx = { t, lang, dir, BackIcon, fmtNum, fmtPrice, fmtDate, catalog, products, isDemo, nameOf, category, setCategory, favorites, favItems, admin, setAdmin, setLang, toggleFavorite, buy, openProduct, go, fileRef, uploadedImage, message, setMessage, shownMessage, visible, setSelected, teamStatus, showToast, query, canInstall, install };
 
   const navItems = [
     { id: 'store', icon: Gift },
@@ -924,21 +1102,44 @@ export default function App() {
           </div>
         )}
 
-        <header className="sticky top-0 z-40 bg-[#0D0D12]/90 backdrop-blur-xl border-b border-zinc-800/80 px-4 py-3 flex items-center justify-between gap-2">
-          <button className="flex items-center gap-2.5" onClick={() => go('store')}>
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 via-amber-500 to-purple-600 flex items-center justify-center">
-              <Sparkles className="w-5 h-5 text-black" />
-            </div>
-            <div className="text-start">
-              <h1 className="text-lg font-black bg-gradient-to-l from-amber-200 via-amber-400 to-purple-300 bg-clip-text text-transparent leading-tight">{t('app.name')}</h1>
-              <p className="text-[10px] text-zinc-400">{t('app.tagline')}</p>
-            </div>
-          </button>
-          {admin && (
-            <button onClick={() => go('team')} className="px-3 py-1.5 rounded-full text-xs font-bold flex items-center gap-1.5 border bg-emerald-500/20 border-emerald-500 text-emerald-300">
-              <Users className="w-3.5 h-3.5" /><span>{t('team.title')}</span>
+        <header className="sticky top-0 z-40 bg-[#0D0D12]/95 backdrop-blur-xl border-b border-zinc-800/80 px-4 pt-3 pb-2.5 space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <button className="flex items-center gap-2" onClick={() => { setQueryInput(''); go('store'); }}>
+              <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-400 via-amber-500 to-purple-600 flex items-center justify-center">
+                <Sparkles className="w-5 h-5 text-black" />
+              </div>
+              <div className="text-start">
+                <h1 className="text-base font-black bg-gradient-to-l from-amber-200 via-amber-400 to-purple-300 bg-clip-text text-transparent leading-tight">{t('app.name')}</h1>
+                <p className="text-[10px] text-zinc-400">{t('app.tagline')}</p>
+              </div>
             </button>
-          )}
+            {admin && (
+              <button onClick={() => go('team')} className="px-2.5 py-1 rounded-full text-[11px] font-bold flex items-center gap-1 border bg-emerald-500/20 border-emerald-500 text-emerald-300">
+                <Users className="w-3.5 h-3.5" /><span>{t('team.title')}</span>
+              </button>
+            )}
+          </div>
+          {/* شريط البحث */}
+          <form role="search" onSubmit={(e) => { e.preventDefault(); setQuery(queryInput.trim().slice(0, 80)); go('store'); }}
+            className="flex items-center gap-2 bg-zinc-900 border border-zinc-700 focus-within:border-amber-400 rounded-2xl px-3">
+            <Search className="w-4 h-4 text-zinc-400 shrink-0" />
+            <input
+              type="search"
+              value={queryInput}
+              maxLength={80}
+              onChange={(e) => setQueryInput(e.target.value)}
+              onFocus={() => { if (selected || tab !== 'store') go('store'); }}
+              placeholder={t('search.placeholder')}
+              aria-label={t('search.placeholder')}
+              enterKeyHint="search"
+              className="flex-1 bg-transparent py-2.5 text-sm text-white outline-none placeholder:text-zinc-500 min-w-0"
+            />
+            {queryInput && (
+              <button type="button" aria-label={t('search.clear')} onClick={() => { setQueryInput(''); setQuery(''); }} className="p-1 text-zinc-400">
+                <X className="w-4 h-4" />
+              </button>
+            )}
+          </form>
         </header>
 
         <input ref={fileRef} type="file" accept="image/*" onChange={onUpload} className="hidden" />

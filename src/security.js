@@ -1,0 +1,75 @@
+// =====================================================================
+// حماية: أي بيانات جاية من برّا (ملف المنتجات أو خدمة البحث) بتنفحص هون قبل ما تنعرض
+// الهدف: ما حدا يقدر يحط رابط مزيّف أو صورة أو سكربت خبيث جوّا التطبيق
+// =====================================================================
+
+// الروابط المسموحة للشراء: AliExpress فقط
+const ALLOWED_LINK_HOSTS = ['aliexpress.com', 'aliexpress.us', 'aliexpress.ru', 'aliexpress-media.com'];
+
+const parseUrl = (value) => {
+  try { return new URL(String(value)); } catch { return null; }
+};
+
+const hostAllowed = (host, list) => list.some((h) => host === h || host.endsWith(`.${h}`));
+
+export function safeLink(value) {
+  const url = parseUrl(value);
+  if (!url || url.protocol !== 'https:' || !hostAllowed(url.hostname, ALLOWED_LINK_HOSTS)) return null;
+  return url.toString();
+}
+
+// الصور: بس https (ممنوع javascript: أو data: من برّا)
+export function safeImage(value) {
+  const url = parseUrl(value);
+  if (!url || url.protocol !== 'https:') return null;
+  return url.toString();
+}
+
+// الفيديوهات: بس ملفات mp4 من مجلد videos تبعنا
+export function safeVideo(value) {
+  const v = String(value || '');
+  return /^videos\/[A-Za-z0-9_-]+\.mp4$/.test(v) ? v : null;
+}
+
+const clampText = (v, max = 300) => String(v ?? '').replace(/[\u0000-\u001F\u007F]/g, ' ').slice(0, max);
+const clampNum = (v, min = 0, max = 1e7) => {
+  const n = Number(v);
+  return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : 0;
+};
+
+const CATEGORIES = new Set(['cameras', 'printers', 'frames', 'girls', 'accessories']);
+const CURRENCIES = new Set(['ILS', 'USD', 'EUR']);
+
+// ينظّف منتج واحد؛ إذا ما إله رابط شراء سليم بنرفضه
+export function sanitizeProduct(p) {
+  if (!p || typeof p !== 'object') return null;
+  const link = safeLink(p.link);
+  if (!link) return null;
+  const names = {};
+  for (const lang of ['ar', 'he', 'en']) names[lang] = clampText(p.names?.[lang]);
+  return {
+    id: clampText(p.id, 40).replace(/[^A-Za-z0-9_-]/g, ''),
+    category: CATEGORIES.has(p.category) ? p.category : 'accessories',
+    names,
+    price: clampNum(p.price),
+    originalPrice: clampNum(p.originalPrice),
+    currency: CURRENCIES.has(p.currency) ? p.currency : 'ILS',
+    rating: clampNum(p.rating, 0, 5),
+    positiveRate: clampNum(p.positiveRate, 0, 100),
+    sales: clampNum(p.sales, 0, 1e9),
+    images: (Array.isArray(p.images) ? p.images : []).map(safeImage).filter(Boolean).slice(0, 8),
+    videos: (Array.isArray(p.videos) ? p.videos : []).map(safeVideo).filter(Boolean).slice(0, 2),
+    link,
+    commissionRate: clampNum(p.commissionRate, 0, 1)
+  };
+}
+
+export const sanitizeList = (list) =>
+  (Array.isArray(list) ? list : []).map(sanitizeProduct).filter((p) => p && p.id);
+
+// تشفير الرمز السري (SHA-256) عشان الرمز نفسه ما يكون مكتوب جوّا التطبيق
+export async function sha256(text) {
+  const data = new TextEncoder().encode(String(text));
+  const hash = await crypto.subtle.digest('SHA-256', data);
+  return [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}

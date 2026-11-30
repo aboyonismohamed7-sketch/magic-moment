@@ -1,0 +1,10 @@
+name = "magic-moment-api"
+main = "index.js"
+compatibility_date = "2026-11-01"
+
+[vars]
+# الموقع الوحيد المسموحله يستعمل خدمة البحث
+ALLOWED_ORIGIN = "https://aboyonismohamed7-sketch.github.io"
+
+# المفاتيح السرية (ALIEXPRESS_APP_KEY, ALIEXPRESS_APP_SECRET, ALIEXPRESS_TRACKING_ID)
+# بتنحط تلقائياً من GitHub Secrets عن طريق ملف .github/workflows/worker.yml
