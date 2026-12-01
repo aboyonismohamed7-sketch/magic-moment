@@ -1009,7 +1009,11 @@ export default function App() {
           )}
         </main>
 
-        <p className="px-4 py-3 text-center text-[10px] text-zinc-500">{t('disclosure')}</p>
+        <p className="px-4 pt-3 text-center text-[10px] text-zinc-500">{t('disclosure')}</p>
+        <p className="px-4 pb-3 pt-1 text-center text-[10px] text-zinc-500 space-x-3 rtl:space-x-reverse">
+          <a href="./about.html" className="underline">{t('footer.about')}</a>
+          <a href="./privacy.html" className="underline">{t('footer.privacy')}</a>
+        </p>
 
         <nav className="fixed bottom-0 inset-x-0 mx-auto w-full max-w-md md:max-w-2xl lg:max-w-5xl bg-[#0D0D12]/95 backdrop-blur-xl border-t border-zinc-800/90 px-2 py-2 z-40">
           <div className="grid grid-cols-5 gap-1">

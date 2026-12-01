@@ -205,6 +205,8 @@ export const STRINGS = {
     'office.demo.done': 'انتهى الدوام! التطبيق محدَّث ✅',
     'product.trending': 'رائج 🔥',
     'product.priceDrop': 'نزل السعر {n}%',
+    'footer.about': 'من نحن',
+    'footer.privacy': 'سياسة الخصوصية',
     'common.loading': 'جارٍ التحميل...'
   },
 
@@ -404,6 +406,8 @@ export const STRINGS = {
     'office.demo.done': 'המשמרת הסתיימה! האפליקציה מעודכנת ✅',
     'product.trending': 'טרנדי 🔥',
     'product.priceDrop': 'המחיר ירד ב-{n}%',
+    'footer.about': 'מי אנחנו',
+    'footer.privacy': 'מדיניות פרטיות',
     'common.loading': 'טוען...'
   },
 
@@ -603,6 +607,8 @@ export const STRINGS = {
     'office.demo.done': 'Shift complete! The app is up to date ✅',
     'product.trending': 'Trending 🔥',
     'product.priceDrop': 'Price down {n}%',
+    'footer.about': 'About us',
+    'footer.privacy': 'Privacy policy',
     'common.loading': 'Loading...'
   }
 };
