@@ -3,7 +3,7 @@ import {
   Sparkles, Gift, Heart, Star, Upload, Scan, Wand2, Settings, ChevronRight, ChevronLeft,
   ExternalLink, ShieldCheck, Volume2, Pause, Lock, Users, Check, Globe, LogOut, Clock,
   TrendingUp, Package, Film, AlertTriangle, Loader2, Trash2, Search, X, Play, Percent,
-  ShoppingCart, Smartphone, Download, Zap, LayoutGrid, Camera, Printer, Gem, Image as ImageIcon, Share2, RefreshCw
+  ShoppingCart, Smartphone, Download, Zap, LayoutGrid, Camera, Printer, Gem, Image as ImageIcon, Share2, RefreshCw, Flame, Home, User
 } from 'lucide-react';
 import { LANGS, translate } from './i18n.js';
 import { sanitizeList, sanitizeProduct, sanitizeSeason } from './security.js';
@@ -11,7 +11,7 @@ import { sanitizeList, sanitizeProduct, sanitizeSeason } from './security.js';
 // =====================================================================
 // إعدادات عامة
 // =====================================================================
-const APP_VERSION = '3.3.0';
+const APP_VERSION = '4.0.0';
 // رابط خدمة البحث المباشر (اختياري). بدونه التطبيق بيشتغل بالمنتجات اللي جابها الفريق
 const API_URL = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
 const PAGE_SIZE = 20;
@@ -375,35 +375,6 @@ function ProductDetail({ p }) {
               <span>{t('product.secure')}</span>
             </div>
 
-            {/* معاينة الصورة داخل برواز ثلاثي الأبعاد */}
-            {(p.category === 'frames' || p.category === 'cameras' || p.category === 'printers') && (
-              <div className="bg-white border border-zinc-200 rounded-3xl p-4 space-y-4">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-teal-600">{t('product.preview3d')}</span>
-                  <button onClick={() => fileRef.current?.click()}
-                    className="text-xs bg-teal-50 text-teal-600 border border-teal-200 px-3 py-1.5 rounded-xl font-bold flex items-center gap-1.5">
-                    <Upload className="w-3.5 h-3.5" />
-                    <span>{t('product.upload')}</span>
-                  </button>
-                </div>
-                <Frame3D
-                  t={t}
-                  front={uploadedImage
-                    ? <img src={uploadedImage} alt="" draggable={false} className="w-full h-full object-cover" />
-                    : <div className="w-full h-full flex flex-col items-center justify-center text-center p-3 bg-gradient-to-br from-purple-700 via-pink-600 to-amber-500">
-                        <span className="text-4xl mb-2">📸✨</span>
-                        <p className="font-black text-zinc-900 text-sm drop-shadow">{t('frame.memory')}</p>
-                      </div>}
-                  back={<div className="space-y-2">
-                    <Lock className="w-5 h-5 text-teal-600 mx-auto" />
-                    <p className="text-[11px] text-amber-200/80 font-bold">{t('frame.message')}</p>
-                    <p className="text-xs text-amber-100 leading-relaxed">{shownMessage}</p>
-                  </div>}
-                />
-                <textarea rows={2} value={message} onChange={(e) => setMessage(e.target.value)} placeholder={t('frame.messagePlaceholder')}
-                  className="w-full bg-zinc-50 border border-zinc-200 rounded-xl p-2.5 text-xs text-zinc-800 outline-none focus:border-teal-600" />
-              </div>
-            )}
           </div>
         </div>
       </div>
@@ -493,10 +464,10 @@ function ReelCard({ p }) {
   );
 }
 
-function DealCard({ p }) {
+function DealCard({ p, wide = false }) {
   const { fmtNum, fmtPrice, openProduct, nameOf } = useApp();
   return (
-    <button onClick={() => openProduct(p)} className="shrink-0 w-[104px] text-start">
+    <button onClick={() => openProduct(p)} className={`${wide ? 'w-full' : 'shrink-0 w-[104px]'} text-start`}>
       <div className="relative aspect-square bg-zinc-50 rounded-xl overflow-hidden">
         <ProductImage product={p} alt={nameOf(p)} className="w-full h-full !rounded-none" />
         <span className="absolute top-1 start-1 text-[10px] font-black bg-rose-600 text-white px-1.5 py-0.5 rounded" ><bdi dir="ltr">-{fmtNum(discountOf(p))}%</bdi></span>
@@ -709,7 +680,7 @@ function OccasionReminder() {
 }
 
 function StoreTab() {
-  const { fmtDate, t, fmtNum, catalog, products, category, setCategory, query, lang, canInstall, install } = useApp();
+  const { t, fmtNum, fmtPrice, catalog, products, category, query, lang, canInstall, install, go, openProduct, nameOf } = useApp();
   const [extra, setExtra] = useState([]);      // منتجات إضافية من البحث المباشر
   const [page, setPage] = useState(0);
   const [hasMore, setHasMore] = useState(true);
@@ -769,6 +740,8 @@ function StoreTab() {
   const deals = (flagged.length ? flagged : products.filter((p) => discountOf(p) > 0))
     .sort((a, b) => discountOf(b) - discountOf(a)).slice(0, 12);
   const finished = !loading && (!API_URL || !hasMore) && localCount >= localMatches.length;
+  const maxOff = deals.length ? discountOf(deals[0]) : 0;
+  const top = [...products].sort((a, b) => (b.sales || 0) - (a.sales || 0)).slice(0, 3);
 
   return (
     <div className="py-3 space-y-3">
@@ -780,45 +753,73 @@ function StoreTab() {
         </div>
       )}
 
-      {!q && catalog?.season && (
-        <div className="mx-3 rounded-2xl bg-gradient-to-r from-orange-400 via-rose-400 to-pink-400 p-4 flex items-center justify-between gap-3 text-white shadow-md">
-          <div>
-            <p className="text-base font-black">{t(`season.${catalog.season.id}`)}</p>
-            <p className="text-[11px] text-white/85">{t('season.pick')}</p>
+      {!q && deals.length > 0 && (
+        <div className="mx-3 rounded-2xl bg-gradient-to-br from-rose-600 via-orange-500 to-amber-400 p-3 text-white shadow-lg space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <p className="text-[11px] font-bold text-white/90">{catalog?.season ? t(`season.${catalog.season.id}`) : t('promo.title')}</p>
+              <p className="text-2xl font-black leading-tight drop-shadow">{t('promo.upTo', { n: fmtNum(maxOff) })}</p>
+            </div>
+            <span className="flex items-center gap-1 text-[11px] text-white/90"><Countdown /></span>
           </div>
-          <span className="text-[11px] font-bold bg-white/20 rounded-full px-2.5 py-1 shrink-0">{new Intl.DateTimeFormat(LANGS[lang].locale, { day: 'numeric', month: 'long' }).format(new Date(`${catalog.season.date}T12:00:00Z`))}</span>
+          <div className="grid grid-cols-4 gap-1.5">
+            {deals.slice(0, 4).map((p) => (
+              <button key={p.id} onClick={() => openProduct(p)} className="bg-white rounded-xl p-1 text-center">
+                <span className="block aspect-square rounded-lg overflow-hidden bg-white"><ProductImage product={p} alt={nameOf(p)} className="w-full h-full !rounded-none" /></span>
+                <span className="block text-[11px] font-black text-rose-600 mt-0.5 truncate">{fmtPrice(p.price, p.currency)}</span>
+                <span className="block text-[9.5px] font-bold text-zinc-500" dir="ltr">-{fmtNum(discountOf(p))}%</span>
+              </button>
+            ))}
+          </div>
+          <button onClick={() => go('deals')} className="w-full py-2 rounded-full bg-white text-rose-600 text-sm font-black">{t('promo.shop')} ›</button>
         </div>
       )}
 
       {!q && (
         <Panel>
-          <div className="flex gap-3 overflow-x-auto no-scrollbar">
-            {['all', ...CATEGORY_IDS].map((id) => {
-              const look = CATEGORY_LOOK[id];
-              const active = category === id;
-              return (
-                <button key={id} onClick={() => setCategory(id)} className="shrink-0 w-[68px] flex flex-col items-center gap-1">
-                  <span className={`w-12 h-12 rounded-full flex items-center justify-center ${look.bg} ${active ? 'ring-2 ring-teal-600 ring-offset-2' : ''}`}>
-                    <look.icon className={`w-5 h-5 ${look.fg}`} />
-                  </span>
-                  <span className={`text-[10.5px] leading-tight text-center line-clamp-2 ${active ? 'font-black text-teal-700' : 'text-zinc-700'}`}>{t(`cat.${id}`)}</span>
-                </button>
-              );
-            })}
+          <div className="grid grid-cols-5 gap-1">
+            {[
+              { id: 'deals', icon: Flame, label: t('nav.deals'), bg: 'bg-rose-100', fg: 'text-rose-600', to: 'deals' },
+              { id: 'wheel', icon: Sparkles, label: t('wheel.title'), bg: 'bg-amber-100', fg: 'text-amber-700', to: 'deals' },
+              { id: 'box', icon: Gift, label: t('box.title'), bg: 'bg-orange-100', fg: 'text-orange-600', to: 'box' },
+              { id: 'advisor', icon: Wand2, label: t('nav.advisor'), bg: 'bg-teal-100', fg: 'text-teal-700', to: 'advisor' },
+              { id: 'remind', icon: Clock, label: t('remind.title'), bg: 'bg-sky-100', fg: 'text-sky-700', to: 'account' }
+            ].map((x) => (
+              <button key={x.id} onClick={() => go(x.to)} className="flex flex-col items-center gap-1">
+                <span className={`w-11 h-11 rounded-2xl flex items-center justify-center ${x.bg}`}><x.icon className={`w-5 h-5 ${x.fg}`} /></span>
+                <span className="text-[10px] leading-tight text-center text-zinc-700 line-clamp-2">{x.label}</span>
+              </button>
+            ))}
           </div>
         </Panel>
       )}
 
       {!q && deals.length > 0 && (
         <Panel title={t('home.flash')} icon={Zap} color="text-rose-600"
-          extra={<span className="flex items-center gap-1.5 text-[11px] text-zinc-500">{t('home.endsIn')}<Countdown /></span>}>
-          <div className="flex gap-2.5 overflow-x-auto no-scrollbar">
-            {deals.map((p) => <DealCard key={p.id} p={p} />)}
+          extra={<button onClick={() => go('deals')} className="text-[11px] font-bold text-rose-600">{t('promo.upTo', { n: fmtNum(maxOff) })} ›</button>}>
+          <div className="grid grid-cols-3 gap-2">
+            {deals.slice(0, 3).map((p) => <DealCard key={p.id} p={p} wide />)}
           </div>
         </Panel>
       )}
 
-      {!q && <LuckyWheel />}
+      {!q && top.length > 0 && (
+        <Panel title={t('home.forYou')} icon={TrendingUp} color="text-teal-700">
+          <div className="grid grid-cols-3 gap-2">
+            {top.map((p, i) => (
+              <button key={p.id} onClick={() => openProduct(p)} className="text-start">
+                <span className="relative block aspect-square rounded-xl overflow-hidden bg-zinc-50">
+                  <ProductImage product={p} alt={nameOf(p)} className="w-full h-full !rounded-none" />
+                  <span className={`absolute top-0 start-0 w-6 h-6 rounded-ee-xl text-[11px] font-black text-white flex items-center justify-center ${['bg-amber-500', 'bg-zinc-400', 'bg-orange-700'][i]}`}>{fmtNum(i + 1)}</span>
+                </span>
+                <span className="block text-[13px] font-black text-rose-600 mt-1">{fmtPrice(p.price, p.currency)}</span>
+                {p.sales > 0 && <span className="block text-[10px] text-zinc-500 truncate">{t('product.sold', { n: fmtNum(p.sales) })}</span>}
+              </button>
+            ))}
+          </div>
+        </Panel>
+      )}
+
       {!q && <GiftSets />}
 
       {!q && reels.length > 0 && (
@@ -827,17 +828,6 @@ function StoreTab() {
             {reels.map((p) => <ReelCard key={p.id} p={p} />)}
           </div>
         </Panel>
-      )}
-
-      {q && (
-        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar px-3">
-          {['all', ...CATEGORY_IDS].map((id) => (
-            <button key={id} onClick={() => setCategory(id)}
-              className={`px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap border ${category === id ? 'bg-teal-600 text-white border-teal-600' : 'bg-white text-zinc-700 border-zinc-200'}`}>
-              {t(`cat.${id}`)}
-            </button>
-          ))}
-        </div>
       )}
 
       <section className="space-y-2.5">
@@ -876,6 +866,50 @@ const BOX_SPOTS = [
   { x: 36, y: 82, r: -6, s: 0.68 }, { x: 64, y: 82, r: 6, s: 0.68 }, { x: 10, y: 46, r: -14, s: 0.62 },
   { x: 90, y: 46, r: 14, s: 0.62 }, { x: 30, y: 10, r: -10, s: 0.58 }, { x: 70, y: 10, r: 10, s: 0.58 }
 ];
+
+function DealsTab() {
+  const { t, products } = useApp();
+  const list = useMemo(() => products.filter((p) => discountOf(p) > 0).sort((a, b) => discountOf(b) - discountOf(a)), [products]);
+  return (
+    <div className="py-3 space-y-3 animate-fadeIn">
+      <div className="mx-3 rounded-2xl bg-gradient-to-br from-rose-600 via-orange-500 to-amber-400 p-4 text-white">
+        <h2 className="text-xl font-black flex items-center gap-2"><Flame className="w-5 h-5" />{t('deals.title')}</h2>
+        <p className="text-xs text-white/90">{t('deals.subtitle')}</p>
+      </div>
+      <LuckyWheel />
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2 px-3">
+        {list.map((p) => <ProductCard key={p.id} p={p} />)}
+      </div>
+    </div>
+  );
+}
+
+function AccountTab() {
+  const { t, fmtNum, favorites, boxItems, go } = useApp();
+  return (
+    <div className="animate-fadeIn">
+      <div className="m-3 rounded-2xl bg-gradient-to-br from-teal-700 to-emerald-500 p-4 text-white flex items-center gap-3">
+        <img src="./icons/logo.svg" alt="" className="w-12 h-12 rounded-2xl shadow" />
+        <div className="flex-1">
+          <p className="text-lg font-black">{t('account.title')}</p>
+          <p className="text-xs text-white/85">{t('account.hello')}</p>
+        </div>
+      </div>
+      <div className="mx-3 grid grid-cols-2 gap-2">
+        <button onClick={() => go('favorites')} className="bg-white rounded-2xl p-3 text-center">
+          <p className="text-xl font-black text-rose-600">{fmtNum(favorites.length)}</p>
+          <p className="text-xs text-zinc-600">{t('account.favs')}</p>
+        </button>
+        <button onClick={() => go('box')} className="bg-white rounded-2xl p-3 text-center">
+          <p className="text-xl font-black text-orange-600">{fmtNum(boxItems.length)}</p>
+          <p className="text-xs text-zinc-600">{t('account.box')}</p>
+        </button>
+      </div>
+      <div className="p-3"><OccasionReminder /></div>
+      <SettingsTab />
+    </div>
+  );
+}
 
 function GiftBoxTab() {
   const { t, fmtNum, fmtPrice, boxItems, removeFromBox, clearBox, buy, openProduct, nameOf, go } = useApp();
@@ -1026,74 +1060,6 @@ function TryCamera({ p, onClose }) {
   );
 }
 
-function MagicTab() {
-  const { t, lang, dir, BackIcon, fmtNum, fmtPrice, fmtDate, catalog, products, isDemo, nameOf, category, setCategory, favorites, setLang, toggleFavorite, buy, openProduct, go, fileRef, uploadedImage, message, setMessage, shownMessage, visible, setSelected, showToast, favItems, query, canInstall, install } = useApp();
-    const [scanning, setScanning] = useState(false);
-    const [unlocked, setUnlocked] = useState(false);
-    return (
-      <div className="p-4 md:p-6 space-y-5">
-        <div className="text-center space-y-1.5">
-          <h2 className="text-xl font-black text-zinc-900">{t('magic.title')}</h2>
-          <p className="text-xs text-zinc-500">{t('magic.subtitle')}</p>
-        </div>
-        <div className="relative mx-auto max-w-sm rounded-3xl overflow-hidden border-2 border-amber-500/40 bg-zinc-950 aspect-[3/4] flex flex-col items-center justify-center p-6">
-          <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,_var(--tw-gradient-stops))] from-purple-900/25 via-zinc-950 to-black" />
-          {['top-5 left-5 border-t-2 border-l-2 rounded-tl-lg', 'top-5 right-5 border-t-2 border-r-2 rounded-tr-lg', 'bottom-5 left-5 border-b-2 border-l-2 rounded-bl-lg', 'bottom-5 right-5 border-b-2 border-r-2 rounded-br-lg']
-            .map((c) => <div key={c} className={`absolute w-8 h-8 border-amber-400 ${c}`} />)}
-          {scanning && <div className="absolute left-4 right-4 h-1 bg-gradient-to-r from-transparent via-amber-400 to-transparent shadow-[0_0_15px_#fbbf24] z-30 animate-scan" />}
-
-          <div className="relative z-20" style={{ perspective: '800px' }}>
-            <div className={`relative w-60 h-72 rounded-2xl p-3 bg-gradient-to-b from-amber-300 via-amber-500 to-amber-700 shadow-2xl preserve-3d ${unlocked ? 'ring-4 ring-teal-500/60' : ''}`}
-              style={unlocked ? { animation: 'arRise 900ms cubic-bezier(.2,.8,.2,1) both' } : { transform: 'rotateX(62deg) translateY(40px) scale(.9)', transition: 'transform 700ms' }}>
-              <div className="w-full h-full rounded-xl relative flex flex-col items-center justify-center text-center p-4 preserve-3d"
-                style={{ background: unlocked ? 'linear-gradient(135deg, #4c1d95 0%, #be185d 50%, #d97706 100%)' : 'linear-gradient(135deg, #27272a 0%, #18181b 100%)' }}>
-                {uploadedImage && !unlocked && <img src={uploadedImage} alt="" className="absolute inset-0 w-full h-full object-cover rounded-xl opacity-80" />}
-                {!unlocked ? (
-                  <div className="space-y-2 relative">
-                    <span className="text-4xl block">🖼️</span>
-                    <p className="text-sm font-bold text-zinc-100">{t('magic.static')}</p>
-                    <p className="text-[11px] text-zinc-300">{t('magic.hint')}</p>
-                  </div>
-                ) : (
-                  <div className="space-y-3 preserve-3d animate-popOut">
-                    <div className="w-14 h-14 mx-auto rounded-full bg-white/20 flex items-center justify-center shadow-[0_0_25px_rgba(251,191,36,0.6)]">
-                      <Volume2 className="w-7 h-7 text-amber-300" />
-                    </div>
-                    <span className="inline-block text-[10px] bg-black/50 text-amber-300 px-2.5 py-0.5 rounded-full font-bold">{t('magic.playing')}</span>
-                    <p className="text-sm font-black text-white leading-snug">“{shownMessage}”</p>
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-
-          <div className="relative z-30 mt-6">
-            {!unlocked ? (
-              <button disabled={scanning}
-                onClick={() => { setScanning(true); setTimeout(() => { setScanning(false); setUnlocked(true); }, 1600); }}
-                className="px-6 py-3 rounded-2xl bg-gradient-to-r from-amber-400 to-purple-500 text-black font-black text-xs flex items-center gap-2">
-                <Scan className="w-4 h-4" /><span>{scanning ? t('magic.scanning') : t('magic.scan')}</span>
-              </button>
-            ) : (
-              <button onClick={() => setUnlocked(false)}
-                className="px-5 py-2.5 rounded-2xl bg-zinc-900/90 border border-zinc-700 text-zinc-200 font-bold text-xs flex items-center gap-1.5">
-                <Pause className="w-3.5 h-3.5 text-amber-400" /><span>{t('magic.again')}</span>
-              </button>
-            )}
-          </div>
-        </div>
-        <div className="max-w-sm mx-auto space-y-2">
-          <button onClick={() => fileRef.current?.click()}
-            className="w-full text-xs bg-teal-50 text-teal-700 border border-teal-200 px-3 py-2.5 rounded-xl font-bold flex items-center justify-center gap-1.5">
-            <Upload className="w-3.5 h-3.5" /><span>{t('product.upload')}</span>
-          </button>
-          <textarea rows={2} value={message} onChange={(e) => setMessage(e.target.value)} placeholder={t('frame.messagePlaceholder')}
-            className="w-full bg-white border border-zinc-200 rounded-xl p-2.5 text-xs text-zinc-800 outline-none focus:border-teal-500" />
-        </div>
-      </div>
-    );
-}
-
 function AdvisorTab() {
   const { t, lang, dir, BackIcon, fmtNum, fmtPrice, fmtDate, catalog, products, isDemo, nameOf, category, setCategory, favorites, setLang, toggleFavorite, buy, openProduct, go, fileRef, uploadedImage, message, setMessage, shownMessage, visible, setSelected, showToast, favItems, query, canInstall, install } = useApp();
     const [who, setWho] = useState('her');
@@ -1141,7 +1107,6 @@ function AdvisorTab() {
             {results.map((p) => <ProductCard key={p.id} p={p} />)}
           </div>
         )}
-        <OccasionReminder />
       </div>
     );
 }
@@ -1376,11 +1341,11 @@ export default function App() {
   const ctx = { t, lang, dir, BackIcon, fmtNum, fmtPrice, fmtDate, catalog, products, isDemo, nameOf, category, setCategory, favorites, favItems, setLang, toggleFavorite, buy, openProduct, go, fileRef, uploadedImage, message, setMessage, shownMessage, visible, setSelected, showToast, query, canInstall, install, boxItems, inBox, toggleBox, removeFromBox, clearBox, addManyToBox };
 
   const navItems = [
-    { id: 'store', icon: Gift },
-    { id: 'magic', icon: Scan },
+    { id: 'store', icon: Home },
     { id: 'advisor', icon: Wand2 },
-    { id: 'favorites', icon: Heart, count: favorites.length },
-    { id: 'settings', icon: Settings }
+    { id: 'deals', icon: Flame, center: true },
+    { id: 'box', icon: Gift, count: boxItems.length },
+    { id: 'account', icon: User }
   ];
 
   return (
@@ -1396,9 +1361,7 @@ export default function App() {
         <header className="sticky top-0 z-40 bg-gradient-to-r from-teal-700 via-teal-600 to-emerald-500 px-3 pt-3 pb-3 space-y-2.5 shadow-md">
           <div className="flex items-center justify-between gap-2">
             <button className="flex items-center gap-2" onClick={() => { setQueryInput(''); go('store'); }}>
-              <div className="w-9 h-9 rounded-xl bg-white flex items-center justify-center shadow">
-                <Sparkles className="w-5 h-5 text-teal-600" />
-              </div>
+              <img src="./icons/logo.svg" alt="" className="w-9 h-9 rounded-xl shadow" />
               <div className="text-start">
                 <h1 className="text-base font-black text-white leading-tight">{t('app.name')}</h1>
                 <p className="text-[10px] text-white/80">{t('app.tagline')}</p>
@@ -1435,6 +1398,15 @@ export default function App() {
               {t('search.button')}
             </button>
           </form>
+          {/* أقسام المتجر */}
+          <div className="flex gap-4 overflow-x-auto no-scrollbar -mb-1">
+            {['all', ...CATEGORY_IDS].map((id) => (
+              <button key={id} onClick={() => { setCategory(id); go('store'); }}
+                className={`shrink-0 pb-1 text-[13px] whitespace-nowrap border-b-2 transition ${category === id && tab === 'store' && !selected ? 'text-white font-black border-white' : 'text-white/75 font-bold border-transparent'}`}>
+                {t(`cat.${id}`)}
+              </button>
+            ))}
+          </div>
         </header>
 
         <input ref={fileRef} type="file" accept="image/*" onChange={onUpload} className="hidden" />
@@ -1443,7 +1415,8 @@ export default function App() {
           {selected ? <ProductDetail p={selected} /> : (
             <>
               {tab === 'store' && <StoreTab />}
-              {tab === 'magic' && <MagicTab />}
+              {tab === 'deals' && <DealsTab />}
+              {tab === 'account' && <AccountTab />}
               {tab === 'advisor' && <AdvisorTab />}
               {tab === 'favorites' && <FavoritesTab />}
               {tab === 'settings' && <SettingsTab />}
@@ -1458,23 +1431,19 @@ export default function App() {
           <a href="./privacy.html" className="underline">{t('footer.privacy')}</a>
         </p>
 
-        {boxItems.length > 0 && tab !== 'box' && (
-          <button onClick={() => go('box')}
-            className="fixed bottom-[72px] inset-x-0 mx-auto z-40 w-[92%] max-w-sm rounded-full bg-gradient-to-r from-orange-600 to-rose-600 text-white shadow-xl shadow-orange-500/30 ps-2 pe-4 py-2 flex items-center gap-2 animate-popIn">
-            <span className="flex -space-x-2 rtl:space-x-reverse">
-              {boxItems.slice(-3).map((p) => (
-                <span key={p.id} className="w-8 h-8 rounded-full bg-white border-2 border-white overflow-hidden"><ProductImage product={p} alt="" className="w-full h-full" /></span>
-              ))}
-            </span>
-            <span className="flex-1 text-start text-sm font-black">{t('box.open', { n: fmtNum(boxItems.length) })}</span>
-            <span className="text-sm font-black" dir="ltr">{fmtPrice(boxItems.reduce((s, p) => s + (p.price || 0), 0), boxItems[0]?.currency)}</span>
-          </button>
-        )}
-
         <nav className="fixed bottom-0 inset-x-0 mx-auto w-full max-w-md md:max-w-2xl lg:max-w-5xl bg-white/95 backdrop-blur-xl border-t border-zinc-200 px-2 py-2 z-40">
           <div className="grid grid-cols-5 gap-1">
-            {navItems.map(({ id, icon: Icon, count }) => {
+            {navItems.map(({ id, icon: Icon, count, center }) => {
               const active = !selected && tab === id;
+              if (center) {
+                return (
+                  <button key={id} onClick={() => go(id)} className="flex items-center justify-center">
+                    <span className={`px-3 py-2 rounded-full bg-gradient-to-r from-orange-600 to-rose-600 text-white text-[11px] font-black flex items-center gap-1 shadow-md shadow-rose-500/30 ${active ? 'ring-2 ring-offset-2 ring-rose-400' : ''}`}>
+                      <Icon className="w-4 h-4" />{t(`nav.${id}`)}
+                    </span>
+                  </button>
+                );
+              }
               return (
                 <button key={id} onClick={() => go(id)}
                   className={`relative flex flex-col items-center justify-center py-1.5 rounded-2xl transition ${active ? 'text-teal-700' : 'text-zinc-500'}`}>

@@ -34,7 +34,7 @@ function serve() {
   return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(server)));
 }
 
-const KEY_PATTERN = /\b(?:app|nav|store|cat|product|frame|magic|advisor|fav|settings|search|home|install|footer|office|gate|tab|dept|sum|team|mode|stats|status|emp|log|demo|toast|common|disclosure)\.[A-Za-z][\w.]*\b/g;
+const KEY_PATTERN = /\b(?:app|nav|store|cat|product|frame|magic|advisor|fav|settings|search|home|install|footer|office|gate|tab|dept|sum|team|mode|stats|status|emp|log|demo|toast|common|disclosure|box|try|sets|wheel|remind|promo|deals|account|crew|idea|feature|brand|color)\.[A-Za-z][\w.]*\b/g;
 
 async function checkPage(browser, url, lang, expectedDir, initScript, pin = '') {
   const issues = [];

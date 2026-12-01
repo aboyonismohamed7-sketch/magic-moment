@@ -87,6 +87,15 @@ jobs:
         run: node pipeline/strategists.js
         continue-on-error: true
 
+      - name: Extended team checks (30 employees)
+        env:
+          HAS_ALIEXPRESS_KEYS: ${{ secrets.ALIEXPRESS_APP_KEY != '' && secrets.ALIEXPRESS_APP_SECRET != '' }}
+          ALIEXPRESS_APP_SECRET: ${{ secrets.ALIEXPRESS_APP_SECRET }}
+          FAL_KEY: ${{ secrets.FAL_KEY }}
+          ADMIN_PIN: ${{ secrets.ADMIN_PIN }}
+        run: node pipeline/crew.js
+        continue-on-error: true
+
       - name: Lock the office vault (encrypt reports)
         env:
           ADMIN_PIN: ${{ secrets.ADMIN_PIN }}

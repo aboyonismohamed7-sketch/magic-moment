@@ -1,3 +1,4 @@
+import { CREW_STAFF, CREW_DEPARTMENTS, crewStrings } from './crew.js';
 // =====================================================================
 // نصوص تطبيق المكتب بثلاث لغات + معلومات الموظفين العشرين
 // =====================================================================
@@ -36,10 +37,12 @@ export const STAFF = [
   { id: 'moneyIdeas', dept: 'growth', female: true, look: { shirt: '#EAB308', hair: '#2A160A', skin: '#E8B48C' } },
   { id: 'featureScout', dept: 'growth', female: false, look: { shirt: '#0EA5E9', hair: '#1A1A1A', skin: '#C98E62' } },
   { id: 'brandExpert', dept: 'growth', female: true, look: { shirt: '#F43F5E', hair: '#3B2412', skin: '#F2CBA8' } },
-  { id: 'colorDesigner', dept: 'growth', female: true, look: { shirt: '#14B8A6', hair: '#160C05', skin: '#DDA77E' } }
+  { id: 'colorDesigner', dept: 'growth', female: true, look: { shirt: '#14B8A6', hair: '#160C05', skin: '#DDA77E' } },
+  // الفريق الموسّع (pipeline/crew.js)
+  ...CREW_STAFF
 ];
 
-export const DEPARTMENTS = ['management', 'products', 'quality', 'content', 'money', 'growth'];
+export const DEPARTMENTS = ['management', 'products', 'quality', 'content', 'money', 'growth', ...CREW_DEPARTMENTS];
 
 const ar = {
   'gate.unlocking': 'جارٍ فك التشفير...',
@@ -793,6 +796,10 @@ const en = {
   'demo.accountant': 'Calculating expected commissions...',
   'demo.archivist': 'Saving today’s report to the archive...'
 };
+
+Object.assign(ar, crewStrings('ar'));
+Object.assign(he, crewStrings('he'));
+Object.assign(en, crewStrings('en'));
 
 export const OFFICE_STRINGS = { ar, he, en };
 
