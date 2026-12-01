@@ -30,7 +30,7 @@ function productPage(p) {
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src https:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <meta name="referrer" content="strict-origin-when-cross-origin" />
-<title>${esc(name)} | لحظة سحرية</title>
+<title>${esc(name)} | لومي</title>
 <meta name="description" content="${esc(`${name} — ${nameEn}`).slice(0, 300)}" />
 <link rel="canonical" href="${esc(url)}" />
 <meta property="og:title" content="${esc(name)}" />
@@ -46,7 +46,7 @@ ${img ? `<img src="${esc(img)}" alt="${esc(name)}" referrerpolicy="no-referrer" 
 <p lang="en" dir="ltr">${esc(nameEn)}</p>
 <p class="price">${esc(p.price)} ${esc(p.currency || 'ILS')}</p>
 ${isAli(p.link) ? `<a class="buy" href="${esc(p.link)}" rel="sponsored nofollow noopener" target="_blank">اشترِ الآن من AliExpress · קנו עכשיו · Buy now</a>` : ''}
-<p><a href="${esc(SITE_URL)}">← لحظة سحرية / רגע קסום / Magic Moment</a></p>
+<p><a href="${esc(SITE_URL)}">← Lumi · لومي · לומי</a></p>
 <p class="small">قد نحصل على عمولة من المشتريات عبر روابطنا. · We may earn a commission on purchases.</p>
 </main>
 </body>

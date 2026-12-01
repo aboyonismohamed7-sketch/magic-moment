@@ -84,8 +84,8 @@ const ar = {
   'log.feature.aiTryOn': '💡 ميزة مقترحة: تجربة الملابس بالذكاء الاصطناعي على صورة الزبون (تحتاج ميزانية)',
   'log.feature.compare': '💡 ميزة مقترحة: مقارنة منتجين جنباً إلى جنب',
   'log.feature.bundles': '💡 ميزة مقترحة: هدايا جاهزة (كاميرا + أفلام + ألبوم) بسعر واحد',
-  'log.brand.current': 'الاسم الحالي يختلف بين اللغات الثلاث، وهذا يصعّب تذكّره ومشاركته',
-  'log.brand.option': '💡 اسم مقترح: {name}',
+  'log.brand.current': 'الاسم الحالي «Lumi» قصير ويُلفظ بالطريقة نفسها في اللغات الثلاث ✅',
+  'log.brand.option': '💡 اسم احتياطي: {name}',
   'log.brand.advice': 'النصيحة: اسم قصير واحد يُكتب ويُلفظ بالطريقة نفسها في العربية والعبرية والإنجليزية',
   'log.color.ok': 'فحصت {count} ألوان، وكل النصوص واضحة ✅',
   'log.color.low': 'لون «{part}» غير واضح بما يكفي (الوضوح {ratio})',
@@ -158,7 +158,7 @@ const ar = {
   'chat.req.pending': '«{q}»: بانتظار الدوام القادم ⏳',
   'chat.req.done': '«{q}»: تم، {n} منتج ✅',
 
-  'app.name': 'مكتب لحظة سحرية',
+  'app.name': 'مكتب لومي',
   'app.tagline': 'هنا يعمل فريقك كل يوم',
 
   'gate.title': 'دخول المكتب',
@@ -335,8 +335,8 @@ const he = {
   'log.feature.aiTryOn': '💡 פיצ׳ר מוצע: מדידת בגדים בבינה מלאכותית על תמונת הלקוח (דורש תקציב)',
   'log.feature.compare': '💡 פיצ׳ר מוצע: השוואה בין שני מוצרים זה לצד זה',
   'log.feature.bundles': '💡 פיצ׳ר מוצע: מארזי מתנה מוכנים (מצלמה + פילמים + אלבום) במחיר אחד',
-  'log.brand.current': 'השם הנוכחי שונה בכל אחת משלוש השפות, וזה מקשה לזכור ולשתף אותו',
-  'log.brand.option': '💡 שם מוצע: {name}',
+  'log.brand.current': 'השם הנוכחי «Lumi» קצר ונהגה אותו דבר בשלוש השפות ✅',
+  'log.brand.option': '💡 שם חלופי: {name}',
   'log.brand.advice': 'ההמלצה: שם קצר אחד שנכתב ונהגה אותו דבר בערבית, בעברית ובאנגלית',
   'log.color.ok': 'נבדקו {count} צבעים, וכל הטקסטים ברורים ✅',
   'log.color.low': 'הצבע «{part}» לא ברור מספיק (ניגודיות {ratio})',
@@ -409,7 +409,7 @@ const he = {
   'chat.req.pending': '"{q}": ממתין למשמרת הבאה ⏳',
   'chat.req.done': '"{q}": בוצע, {n} מוצרים ✅',
 
-  'app.name': 'המשרד של רגע קסום',
+  'app.name': 'המשרד של לומי',
   'app.tagline': 'כאן הצוות שלכם עובד כל יום',
 
   'gate.title': 'כניסה למשרד',
@@ -586,8 +586,8 @@ const en = {
   'log.feature.aiTryOn': "💡 Suggested feature: AI clothes try-on on the customer's photo (needs a budget)",
   'log.feature.compare': '💡 Suggested feature: compare two products side by side',
   'log.feature.bundles': '💡 Suggested feature: ready gift sets (camera + film + album) for one price',
-  'log.brand.current': 'The current name is different in each of the three languages, which makes it hard to remember and share',
-  'log.brand.option': '💡 Suggested name: {name}',
+  'log.brand.current': 'The current name "Lumi" is short and sounds the same in all three languages ✅',
+  'log.brand.option': '💡 Backup name: {name}',
   'log.brand.advice': 'Advice: one short name that is written and said the same way in Arabic, Hebrew and English',
   'log.color.ok': 'Checked {count} colors, and all text is clear ✅',
   'log.color.low': 'The "{part}" color is not clear enough (contrast {ratio})',
@@ -660,7 +660,7 @@ const en = {
   'chat.req.pending': '"{q}": waiting for the next shift ⏳',
   'chat.req.done': '"{q}": done, {n} products ✅',
 
-  'app.name': 'Magic Moment Office',
+  'app.name': 'Lumi Office',
   'app.tagline': 'Where your team works every day',
 
   'gate.title': 'Office login',

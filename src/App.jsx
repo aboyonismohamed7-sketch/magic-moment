@@ -11,7 +11,7 @@ import { sanitizeList, sanitizeProduct, sanitizeSeason } from './security.js';
 // =====================================================================
 // إعدادات عامة
 // =====================================================================
-const APP_VERSION = '3.2.0';
+const APP_VERSION = '3.3.0';
 // رابط خدمة البحث المباشر (اختياري). بدونه التطبيق بيشتغل بالمنتجات اللي جابها الفريق
 const API_URL = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
 const PAGE_SIZE = 20;
@@ -551,6 +551,163 @@ const CATEGORY_LOOK = {
   accessories: { icon: Film, bg: 'bg-emerald-100', fg: 'text-emerald-700' }
 };
 
+// =====================================================================
+// هدايا جاهزة: الفريق بيجمع 3 منتجات من أقسام مختلفة لهدية متكاملة
+// =====================================================================
+const GIFT_SETS = [
+  { id: 'photo', cats: ['cameras', 'accessories', 'frames'] },
+  { id: 'her', cats: ['girls', 'frames', 'printers'] },
+  { id: 'home', cats: ['frames', 'printers', 'accessories'] }
+];
+
+function GiftSets() {
+  const { t, products, fmtPrice, addManyToBox, nameOf } = useApp();
+  const sets = useMemo(() => {
+    const bestOf = (cat, used) => products.filter((p) => p.category === cat && !used.has(p.id))
+      .sort((a, b) => (b.sales || 0) - (a.sales || 0))[0];
+    return GIFT_SETS.map((set) => {
+      const used = new Set();
+      const items = set.cats.map((c) => { const p = bestOf(c, used); if (p) used.add(p.id); return p; }).filter(Boolean);
+      return { ...set, items, total: items.reduce((s, p) => s + (p.price || 0), 0) };
+    }).filter((set) => set.items.length >= 2);
+  }, [products]);
+  if (!sets.length) return null;
+  return (
+    <Panel title={t('sets.title')} icon={Gift} color="text-teal-700">
+      <div className="flex gap-2.5 overflow-x-auto no-scrollbar">
+        {sets.map((set) => (
+          <div key={set.id} className="shrink-0 w-44 rounded-2xl bg-gradient-to-br from-teal-50 to-orange-50 border border-teal-100 p-2.5 space-y-2">
+            <div className="flex justify-center -space-x-4 rtl:space-x-reverse h-16">
+              {set.items.map((p, i) => (
+                <span key={p.id} className="w-16 h-16 rounded-xl bg-white shadow border border-white overflow-hidden" style={{ transform: `rotate(${(i - 1) * 8}deg)` }}>
+                  <ProductImage product={p} alt={nameOf(p)} className="w-full h-full" />
+                </span>
+              ))}
+            </div>
+            <p className="text-xs font-black text-zinc-800">{t(`sets.${set.id}`)}</p>
+            <p className="text-sm font-black text-rose-600">{fmtPrice(set.total, set.items[0].currency)}</p>
+            <button onClick={() => addManyToBox(set.items)} className="w-full py-1.5 rounded-full bg-gradient-to-r from-orange-600 to-rose-600 text-white text-[11px] font-black flex items-center justify-center gap-1">
+              <Gift className="w-3.5 h-3.5" />{t('sets.add')}
+            </button>
+          </div>
+        ))}
+      </div>
+    </Panel>
+  );
+}
+
+// =====================================================================
+// عجلة الحظ اليومية: لفّة وحدة باليوم بتكشف عرض مخفّض
+// =====================================================================
+const WHEEL_COLORS = ['#0F766E', '#EA580C', '#14B8A6', '#E11D48', '#0D9488', '#F59E0B', '#115E59', '#DB2777'];
+const todayKey = () => new Date().toISOString().slice(0, 10);
+
+function LuckyWheel() {
+  const { t, products, fmtNum, openProduct } = useApp();
+  const pool = useMemo(() => products.filter((p) => discountOf(p) > 0), [products]);
+  const [saved, setSaved] = useState(() => store.get('mm.wheel', null));
+  const [angle, setAngle] = useState(0);
+  const [spinning, setSpinning] = useState(false);
+  const won = saved?.day === todayKey() ? pool.find((p) => p.id === saved.id) : null;
+  if (pool.length === 0) return null;
+
+  const spin = () => {
+    if (spinning || won) return;
+    const pick = pool[Math.floor(Math.random() * pool.length)];
+    setSpinning(true);
+    setAngle((a) => a + 360 * 5 + Math.floor(Math.random() * 360));
+    setTimeout(() => {
+      const next = { day: todayKey(), id: pick.id };
+      store.set('mm.wheel', next);
+      setSaved(next);
+      setSpinning(false);
+    }, 3200);
+  };
+
+  return (
+    <Panel title={t('wheel.title')} icon={Sparkles} color="text-orange-600">
+      <div className="flex items-center gap-4">
+        <div className="relative w-28 h-28 shrink-0">
+          <svg viewBox="0 0 100 100" className="w-full h-full drop-shadow-md"
+            style={{ transform: `rotate(${angle}deg)`, transition: spinning ? 'transform 3s cubic-bezier(.15,.85,.25,1)' : 'none' }}>
+            {WHEEL_COLORS.map((c, i) => {
+              const a1 = (i / 8) * 2 * Math.PI; const a2 = ((i + 1) / 8) * 2 * Math.PI;
+              return <path key={i} d={`M50 50 L${50 + 48 * Math.cos(a1)} ${50 + 48 * Math.sin(a1)} A48 48 0 0 1 ${50 + 48 * Math.cos(a2)} ${50 + 48 * Math.sin(a2)} Z`} fill={c} />;
+            })}
+            <circle cx="50" cy="50" r="10" fill="#fff" />
+          </svg>
+          <span className="absolute -top-1 left-1/2 -translate-x-1/2 w-0 h-0 border-x-[7px] border-x-transparent border-t-[12px] border-t-zinc-900" />
+        </div>
+        <div className="flex-1 space-y-2">
+          {won ? (
+            <>
+              <p className="text-sm font-black text-rose-600">{t('wheel.result', { off: fmtNum(discountOf(won)) })}</p>
+              <button onClick={() => openProduct(won)} className="px-4 py-2 rounded-full bg-gradient-to-r from-orange-600 to-rose-600 text-white text-xs font-black">{t('wheel.open')}</button>
+              <p className="text-[10.5px] text-zinc-500">{t('wheel.tomorrow')}</p>
+            </>
+          ) : (
+            <>
+              <p className="text-xs text-zinc-600">{t('wheel.hint')}</p>
+              <button onClick={spin} disabled={spinning} className="px-4 py-2 rounded-full bg-gradient-to-r from-orange-600 to-rose-600 text-white text-xs font-black disabled:opacity-70">
+                {spinning ? t('wheel.spinning') : t('wheel.spin')}
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+    </Panel>
+  );
+}
+
+// =====================================================================
+// ذكّرني بمناسبة: ملف تقويم (ics) بيتحفظ على تلفون الزبون، بدون أي سيرفر
+// =====================================================================
+const icsText = (v) => String(v).replace(/[\u0000-\u001f]/g, ' ').replace(/([,;\\])/g, '\\$1').slice(0, 120);
+
+function OccasionReminder() {
+  const { t, showToast } = useApp();
+  const [name, setName] = useState('');
+  const [date, setDate] = useState('');
+  const ok = name.trim() && /^\d{4}-\d{2}-\d{2}$/.test(date);
+
+  const add = () => {
+    if (!ok) return;
+    const day = date.replace(/-/g, '');
+    const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
+    const title = icsText(t('remind.event', { name: name.trim().slice(0, 40) }));
+    const note = icsText(`${t('remind.note')}: ${location.origin}${location.pathname}`);
+    const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Lumi//Gifts//EN', 'BEGIN:VEVENT',
+      `UID:${stamp}-${Math.random().toString(36).slice(2)}@lumi`, `DTSTAMP:${stamp}`,
+      `DTSTART;VALUE=DATE:${day}`, 'RRULE:FREQ=YEARLY', `SUMMARY:${title}`, `DESCRIPTION:${note}`,
+      'BEGIN:VALARM', 'TRIGGER:-P7D', 'ACTION:DISPLAY', `DESCRIPTION:${title}`, 'END:VALARM',
+      'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+    const url = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' }));
+    const a = document.createElement('a');
+    a.href = url; a.download = 'lumi-reminder.ics';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    showToast(t('remind.done'));
+    setName(''); setDate('');
+  };
+
+  return (
+    <section className="bg-white rounded-2xl p-4 space-y-3 border border-teal-100">
+      <h3 className="text-sm font-black text-zinc-900 flex items-center gap-1.5"><Clock className="w-4 h-4 text-teal-600" />{t('remind.title')}</h3>
+      <p className="text-[11px] text-zinc-500 leading-relaxed">{t('remind.hint')}</p>
+      <input value={name} maxLength={40} onChange={(e) => setName(e.target.value)} placeholder={t('remind.name')}
+        className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3 py-2.5 text-sm text-zinc-900 outline-none focus:border-teal-500" />
+      <label className="flex items-center gap-2 text-xs text-zinc-600">
+        <span className="shrink-0">{t('remind.date')}</span>
+        <input type="date" value={date} onChange={(e) => setDate(e.target.value)}
+          className="flex-1 bg-zinc-50 border border-zinc-200 rounded-xl px-3 py-2 text-sm text-zinc-900 outline-none focus:border-teal-500" />
+      </label>
+      <button onClick={add} disabled={!ok} className="w-full py-2.5 rounded-xl bg-gradient-to-r from-orange-600 to-rose-600 text-white font-black text-xs disabled:opacity-40">
+        📅 {t('remind.add')}
+      </button>
+    </section>
+  );
+}
+
 function StoreTab() {
   const { fmtDate, t, fmtNum, catalog, products, category, setCategory, query, lang, canInstall, install } = useApp();
   const [extra, setExtra] = useState([]);      // منتجات إضافية من البحث المباشر
@@ -660,6 +817,9 @@ function StoreTab() {
           </div>
         </Panel>
       )}
+
+      {!q && <LuckyWheel />}
+      {!q && <GiftSets />}
 
       {!q && reels.length > 0 && (
         <Panel title={t('home.videos')} icon={Film} color="text-teal-700">
@@ -981,6 +1141,7 @@ function AdvisorTab() {
             {results.map((p) => <ProductCard key={p.id} p={p} />)}
           </div>
         )}
+        <OccasionReminder />
       </div>
     );
 }
@@ -1009,7 +1170,16 @@ function FavoritesTab() {
                 </button>
                 <div className="flex-1 min-w-0 space-y-1">
                   <h3 className="text-xs font-extrabold text-zinc-900 line-clamp-2">{nameOf(p)}</h3>
-                  <span className="text-sm font-black text-teal-600">{fmtPrice(p.price, p.currency)}</span>
+                  {(() => {
+                    const now = products.find((x) => x.id === p.id);
+                    const drop = now && now.price < p.price ? p.price - now.price : 0;
+                    return (
+                      <>
+                        <span className="text-sm font-black text-rose-600">{fmtPrice(now ? now.price : p.price, p.currency)}</span>
+                        {drop > 0 && <span className="block text-[10.5px] font-black text-emerald-700 bg-emerald-50 rounded px-1.5 py-0.5 w-fit">{t('fav.priceDropped', { amount: fmtPrice(drop, p.currency) })}</span>}
+                      </>
+                    );
+                  })()}
                 </div>
                 <div className="flex flex-col gap-1.5 shrink-0">
                   <button onClick={() => buy(p)} className="px-3 py-1.5 rounded-xl bg-teal-600 text-white text-[11px] font-black flex items-center gap-1">
@@ -1167,6 +1337,14 @@ export default function App() {
     showToast(t('box.added'));
   };
   const clearBox = () => setBoxItems([]);
+  const addManyToBox = (items) => {
+    setBoxItems((prev) => {
+      const have = new Set(prev.map((x) => x.id));
+      const extra = items.map(sanitizeProduct).filter((x) => x && !have.has(x.id));
+      return [...prev, ...extra].slice(0, BOX_MAX);
+    });
+    showToast(t('sets.added'));
+  };
 
   // الشراء: بنفحص الرابط مرة ثانية قبل ما نفتحه (بس AliExpress)
   const buy = (p) => {
@@ -1195,7 +1373,7 @@ export default function App() {
   // =====================================================================
   // الهيكل
   // =====================================================================
-  const ctx = { t, lang, dir, BackIcon, fmtNum, fmtPrice, fmtDate, catalog, products, isDemo, nameOf, category, setCategory, favorites, favItems, setLang, toggleFavorite, buy, openProduct, go, fileRef, uploadedImage, message, setMessage, shownMessage, visible, setSelected, showToast, query, canInstall, install, boxItems, inBox, toggleBox, removeFromBox, clearBox };
+  const ctx = { t, lang, dir, BackIcon, fmtNum, fmtPrice, fmtDate, catalog, products, isDemo, nameOf, category, setCategory, favorites, favItems, setLang, toggleFavorite, buy, openProduct, go, fileRef, uploadedImage, message, setMessage, shownMessage, visible, setSelected, showToast, query, canInstall, install, boxItems, inBox, toggleBox, removeFromBox, clearBox, addManyToBox };
 
   const navItems = [
     { id: 'store', icon: Gift },

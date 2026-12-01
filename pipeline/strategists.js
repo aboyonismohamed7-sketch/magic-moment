@@ -53,8 +53,8 @@ async function moneyIdeas(products) {
 // done: موجودة بالتطبيق | next: مقترحة للمدير
 const FEATURES = [
   ['giftBox', 'done'], ['tryCamera', 'done'], ['flashDeals', 'done'], ['shareWhatsapp', 'done'],
-  ['priceAlert', 'next'], ['giftCard', 'next'], ['spinWheel', 'next'], ['reviewsPhotos', 'next'],
-  ['occasionReminder', 'next'], ['aiTryOn', 'next'], ['compare', 'next'], ['bundles', 'next']
+  ['priceAlert', 'done'], ['giftCard', 'next'], ['spinWheel', 'done'], ['reviewsPhotos', 'next'],
+  ['occasionReminder', 'done'], ['aiTryOn', 'next'], ['compare', 'next'], ['bundles', 'done']
 ];
 async function featureScout() {
   const me = makeEmployee('featureScout');
@@ -67,7 +67,7 @@ async function featureScout() {
 }
 
 // ---------------- تالا: الاسم والماركة ----------------
-const NAME_OPTIONS = ['Lumi', 'Gifty', 'WowBox'];
+const NAME_OPTIONS = ['Gifty', 'WowBox', 'Hadiya'];
 async function brandExpert() {
   const me = makeEmployee('brandExpert');
   me.log('brand.current');
