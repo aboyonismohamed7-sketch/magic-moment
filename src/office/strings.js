@@ -1,5 +1,6 @@
 import { CREW_STAFF, CREW_DEPARTMENTS, crewStrings } from './crew.js';
 import { CREW2_STAFF, CREW2_DEPARTMENTS, crew2Strings } from './crew2.js';
+import { CREW3_STAFF, CREW3_DEPARTMENTS, crew3Strings } from './crew3.js';
 // =====================================================================
 // نصوص تطبيق المكتب بثلاث لغات + معلومات الموظفين العشرين
 // =====================================================================
@@ -42,10 +43,12 @@ export const STAFF = [
   // الفريق الموسّع (pipeline/crew.js)
   ...CREW_STAFF,
   // قسم علم النفس وفريق المراجعة (pipeline/squad.js)
-  ...CREW2_STAFF
+  ...CREW2_STAFF,
+  // البيع المباشر: الطلبيات والتسعير وخدمة الزبائن (pipeline/shopteam.js)
+  ...CREW3_STAFF
 ];
 
-export const DEPARTMENTS = ['management', 'products', 'quality', 'content', 'money', 'growth', ...CREW2_DEPARTMENTS, ...CREW_DEPARTMENTS];
+export const DEPARTMENTS = ['management', 'products', 'quality', 'content', 'money', 'growth', ...CREW3_DEPARTMENTS, ...CREW2_DEPARTMENTS, ...CREW_DEPARTMENTS];
 
 const ar = {
   'gate.unlocking': 'جارٍ فك التشفير...',
@@ -800,9 +803,9 @@ const en = {
   'demo.archivist': 'Saving today’s report to the archive...'
 };
 
-Object.assign(ar, crewStrings('ar'), crew2Strings('ar'));
-Object.assign(he, crewStrings('he'), crew2Strings('he'));
-Object.assign(en, crewStrings('en'), crew2Strings('en'));
+Object.assign(ar, crewStrings('ar'), crew2Strings('ar'), crew3Strings('ar'));
+Object.assign(he, crewStrings('he'), crew2Strings('he'), crew3Strings('he'));
+Object.assign(en, crewStrings('en'), crew2Strings('en'), crew3Strings('en'));
 
 export const OFFICE_STRINGS = { ar, he, en };
 

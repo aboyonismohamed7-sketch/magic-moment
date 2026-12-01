@@ -3,6 +3,7 @@
 // المفاتيح السرية بتضل هون على السيرفر، والتطبيق ما بيشوفها أبداً
 // =====================================================================
 import { CATEGORIES, LANGUAGES, SHIP_TO_COUNTRY, CURRENCY } from '../pipeline/config.js';
+import { handleShop } from './shop.js';
 
 const API_URL = 'https://api-sg.aliexpress.com/sync';
 const PAGE_SIZE = 20;
@@ -96,17 +97,27 @@ export default {
     const corsOrigin = allowed;
 
     if (request.method === 'OPTIONS') {
-      return new Response(null, { headers: { 'Access-Control-Allow-Origin': corsOrigin, 'Access-Control-Allow-Methods': 'GET', 'Access-Control-Max-Age': '86400' } });
+      return new Response(null, { headers: { 'Access-Control-Allow-Origin': corsOrigin, 'Access-Control-Allow-Methods': 'GET, POST', 'Access-Control-Allow-Headers': 'Content-Type, Authorization', 'Access-Control-Max-Age': '86400' } });
     }
-    if (request.method !== 'GET') return json({ error: 'method' }, 405, corsOrigin);
     // طلبات من مواقع غريبة بالمتصفح بنرفضها
     if (origin && origin !== allowed) return json({ error: 'origin' }, 403, corsOrigin);
 
     const url = new URL(request.url);
-    if (url.pathname !== '/products') return json({ error: 'not found' }, 404, corsOrigin);
-
     const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
     if (rateLimited(ip)) return json({ error: 'slow down' }, 429, corsOrigin, { 'Retry-After': '60' });
+
+    // المتجر: الطلبيات والدفع
+    if (['/checkout', '/capture'].includes(url.pathname) || url.pathname.startsWith('/admin/')) {
+      if (request.method === 'POST' && Number(request.headers.get('Content-Length') || 0) > 20_000) return json({ error: 'too big' }, 413, corsOrigin);
+      try {
+        return await handleShop(request, { ...env, SITE_URL: env.SITE_URL || `${allowed}/magic-moment/` }, url.pathname, (body, status = 200) => json(body, status, corsOrigin, { 'Cache-Control': 'no-store' }));
+      } catch {
+        return json({ error: 'unavailable' }, 502, corsOrigin, { 'Cache-Control': 'no-store' });
+      }
+    }
+
+    if (request.method !== 'GET') return json({ error: 'method' }, 405, corsOrigin);
+    if (url.pathname !== '/products') return json({ error: 'not found' }, 404, corsOrigin);
 
     // فحص المدخلات
     const q = (url.searchParams.get('q') || '').trim().replace(/[<>"'`;{}]/g, '').slice(0, 80);

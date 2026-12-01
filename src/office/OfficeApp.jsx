@@ -1,9 +1,12 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   Building2, FileText, BarChart3, Settings, Play, Pause, Lock, LogOut, Globe, Check, Clock,
-  AlertTriangle, Smartphone, Download, ExternalLink, Sparkles, Crown, MessageCircle, Send
+  AlertTriangle, Smartphone, Download, ExternalLink, Sparkles, Crown, MessageCircle, Send, Package
 } from 'lucide-react';
 import { LANGS } from '../i18n.js';
+import Orders from './Orders.jsx';
+// المكتب إلك إنت، فبيضل بالعربي والعبري والإنجليزي
+const OFFICE_LANGS = ['ar', 'he', 'en'];
 import { openData } from '../shared/vault.js';
 import { STAFF, DEPARTMENTS, translateOffice } from './strings.js';
 
@@ -716,7 +719,7 @@ export default function OfficeApp() {
     return <div dir={dir} lang={lang} className={`bg-[#0B1012] text-zinc-100 ${font}`}><Gate t={t} onEnter={enter} lang={lang} setLang={setLang} /></div>;
   }
 
-  const tabs = [['office', Building2], ['chat', MessageCircle], ['reports', FileText], ['stats', BarChart3], ['settings', Settings]];
+  const tabs = [['office', Building2], ['orders', Package], ['chat', MessageCircle], ['reports', FileText], ['stats', BarChart3], ['settings', Settings]];
   return (
     <div dir={dir} lang={lang} className={`min-h-screen bg-[#0B1012] text-zinc-100 flex justify-center ${font}`}>
       <div className="w-full max-w-md md:max-w-3xl lg:max-w-6xl min-h-screen border-x border-zinc-800/80 pb-24">
@@ -729,13 +732,14 @@ export default function OfficeApp() {
         </header>
         <main className="p-4">
           {tab === 'office' && <OfficeFloor t={t} status={status} fmtDate={fmtDate} earnings={earnings} />}
+          {tab === 'orders' && <Orders t={t} fmtDate={fmtDate} locale={locale} />}
           {tab === 'chat' && <Chat t={t} status={status} products={products} fmtDate={fmtDate} fmtMoney={fmtMoney} lang={lang} earnings={earnings} />}
           {tab === 'reports' && <Reports t={t} status={status} />}
           {tab === 'stats' && <Stats t={t} history={history} locale={locale} />}
           {tab === 'settings' && <OfficeSettings t={t} lang={lang} setLang={setLang} logout={logout} canInstall={Boolean(installEvent)} install={install} />}
         </main>
         <nav className="fixed bottom-0 inset-x-0 mx-auto w-full max-w-md md:max-w-3xl lg:max-w-6xl bg-[#0B1012]/95 backdrop-blur-xl border-t border-zinc-800 px-2 py-2 z-30">
-          <div className="grid grid-cols-5 gap-1">
+          <div className="grid grid-cols-6 gap-1">
             {tabs.map(([id, Icon]) => (
               <button key={id} onClick={() => { setTab(id); window.scrollTo({ top: 0 }); }}
                 className={`flex flex-col items-center py-1.5 rounded-2xl ${tab === id ? 'text-emerald-400 bg-emerald-500/10' : 'text-zinc-400'}`}>

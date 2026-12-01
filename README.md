@@ -149,3 +149,21 @@ npm install
 npm run dev        # التطبيق
 npm run team       # دوام الفريق (بيحتاج المفاتيح كمتغيرات بيئة)
 ```
+
+## 🛒 تشغيل البيع المباشر (دروبشيبينغ)
+
+التطبيق جاهز للبيع المباشر، بس **الدفع بيضل مطفي** لحد ما تجهّز هدول (كلهم باسمك):
+
+1. **مصلحة مسجّلة** (עוסק פטור / מורשה) واحكي مع محاسب عن الضريبة والـ VAT.
+2. **حساب PayPal Business** ← developer.paypal.com ← My Apps ← Create App ← بتاخد **Client ID** و**Secret**.
+3. **حساب Cloudflare مجاني** ← Workers & Pages ← KV ← Create namespace باسم `ORDERS` ← انسخ الـ **ID**.
+4. بـ GitHub ← Settings ← Secrets and variables ← Actions:
+   - **Secrets:** `PAYPAL_CLIENT_ID`، `PAYPAL_CLIENT_SECRET`، `ORDERS_ADMIN_TOKEN` (رمز طويل عشوائي 32 حرف أو أكثر، هاد بتفتح فيه الطلبيات بالمكتب)، `CLOUDFLARE_API_TOKEN`، `CLOUDFLARE_ACCOUNT_ID`
+   - **Variables:** `ENABLE_SEARCH_API=true`، `ORDERS_KV_ID=<الرقم>`، `API_URL=<رابط الـ Worker>`، `PAYPAL_ENV=sandbox` (للتجربة) وبعدين `live`، و**`ENABLE_CHECKOUT=on`** (هاد زر التشغيل)
+5. جرّب أول بـ **sandbox** (حسابات PayPal تجريبية)، وبعدها غيّر `PAYPAL_ENV` لـ `live`.
+
+**معاينة قبل التشغيل:** افتح التطبيق مع `?shop=preview` بآخر الرابط، وبتشوف المتجر والسلة وصفحة الدفع (بدون دفع حقيقي). ولإرجاعه: `?shop=off`.
+
+**هامش الربح:** بملف `src/shared/pricing.js` (هلّق 60٪، وأقل ربح 15 ₪). السيرفر دايماً بيحسب السعر لحالو، فما حدا بيقدر يغيّره من تلفونه.
+
+**بيانات الزبائن** محفوظة بـ Cloudflare بس، وما بتنزل أبداً على GitHub. تقارير الفريق بتاخد أرقام بس.

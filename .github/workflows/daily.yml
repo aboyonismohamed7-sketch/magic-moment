@@ -63,6 +63,7 @@ jobs:
       - name: Build app
         env:
           VITE_API_URL: ${{ vars.API_URL }}
+          VITE_CHECKOUT: ${{ vars.ENABLE_CHECKOUT }}
           VITE_REPO: ${{ github.repository }}
         # الرمز السري ما بيدخل التطبيق أبداً، ولا حتى بصمته: هو بس مفتاح فك التشفير
         run: npm run build
@@ -93,6 +94,13 @@ jobs:
 
       - name: Psychology department and product review team (100 employees)
         run: node pipeline/squad.js
+        continue-on-error: true
+
+      - name: Direct sales team (orders, pricing, customer care - 200 employees)
+        env:
+          API_URL: ${{ vars.API_URL }}
+          ORDERS_ADMIN_TOKEN: ${{ secrets.ORDERS_ADMIN_TOKEN }}
+        run: node pipeline/shopteam.js
         continue-on-error: true
 
       - name: Extended team checks (30 employees)

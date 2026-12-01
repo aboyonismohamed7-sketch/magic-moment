@@ -5,7 +5,7 @@ on:
   workflow_dispatch: {}
   push:
     branches: [main]
-    paths: ['worker/**', 'pipeline/config.js']
+    paths: ['worker/**', 'pipeline/config.js', 'src/shared/pricing.js']
 
 permissions:
   contents: read
@@ -14,8 +14,17 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     if: ${{ vars.ENABLE_SEARCH_API == 'true' }}
+    env:
+      HAS_SHOP_KEYS: ${{ secrets.PAYPAL_CLIENT_ID != '' && secrets.PAYPAL_CLIENT_SECRET != '' && secrets.ORDERS_ADMIN_TOKEN != '' && vars.ORDERS_KV_ID != '' }}
     steps:
       - uses: actions/checkout@v4
+      - name: Connect the orders store (if set up)
+        if: ${{ vars.ORDERS_KV_ID != '' }}
+        env:
+          KV_ID: ${{ vars.ORDERS_KV_ID }}
+        run: |
+          printf '\n[[kv_namespaces]]\nbinding = "ORDERS"\nid = "%s"\n' "$KV_ID" >> worker/wrangler.toml
+          grep -q "^PAYPAL_ENV" worker/wrangler.toml && sed -i "s/^PAYPAL_ENV = .*/PAYPAL_ENV = \"${{ vars.PAYPAL_ENV || 'sandbox' }}\"/" worker/wrangler.toml
       - uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -29,3 +38,21 @@ jobs:
           ALIEXPRESS_APP_KEY: ${{ secrets.ALIEXPRESS_APP_KEY }}
           ALIEXPRESS_APP_SECRET: ${{ secrets.ALIEXPRESS_APP_SECRET }}
           ALIEXPRESS_TRACKING_ID: ${{ secrets.ALIEXPRESS_TRACKING_ID }}
+
+      # مفاتيح البيع المباشر بتنرفع بس إذا انحطت (وإلا المتجر بيضل على العمولة)
+      - name: Shop keys (PayPal + orders)
+        if: ${{ env.HAS_SHOP_KEYS == 'true' }}
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: worker
+          command: deploy
+          secrets: |
+            PAYPAL_CLIENT_ID
+            PAYPAL_CLIENT_SECRET
+            ORDERS_ADMIN_TOKEN
+        env:
+          PAYPAL_CLIENT_ID: ${{ secrets.PAYPAL_CLIENT_ID }}
+          PAYPAL_CLIENT_SECRET: ${{ secrets.PAYPAL_CLIENT_SECRET }}
+          ORDERS_ADMIN_TOKEN: ${{ secrets.ORDERS_ADMIN_TOKEN }}

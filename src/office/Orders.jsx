@@ -1,0 +1,128 @@
+// =====================================================================
+// صفحة الطلبيات بالمكتب (البيع المباشر)
+// الطلبيات محفوظة على سيرفر Cloudflare، وبتنفتح برمز الطلبيات (ORDERS_ADMIN_TOKEN)
+// الرمز بيضل بالذاكرة بس، وبينطلب من جديد كل ما تفتح المكتب
+// =====================================================================
+import React, { useState } from 'react';
+import { Package, Lock, ExternalLink, RefreshCw, Truck, Check, X } from 'lucide-react';
+
+const API_URL = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
+const STATUS_COLORS = {
+  pending: 'bg-zinc-700 text-zinc-200', paid: 'bg-amber-500 text-black', ordered: 'bg-sky-500 text-black',
+  shipped: 'bg-indigo-500 text-white', delivered: 'bg-emerald-500 text-black', cancelled: 'bg-rose-600 text-white', refunded: 'bg-rose-800 text-white'
+};
+const NEXT = { paid: 'ordered', ordered: 'shipped', shipped: 'delivered' };
+const safeLink = (u) => { try { const x = new URL(u); return x.protocol === 'https:' && /(^|\.)aliexpress\.(com|us|ru)$/.test(x.hostname) ? x.href : ''; } catch { return ''; } };
+
+export default function Orders({ t, fmtDate, locale }) {
+  const [token, setToken] = useState('');
+  const [input, setInput] = useState('');
+  const [orders, setOrders] = useState(null);
+  const [state, setState] = useState('idle');
+  const [tracking, setTracking] = useState({});
+  const money = (n) => { try { return new Intl.NumberFormat(locale, { style: 'currency', currency: 'ILS' }).format(n); } catch { return `${n} ILS`; } };
+
+  const load = async (tok = token) => {
+    setState('loading');
+    try {
+      const res = await fetch(`${API_URL}/admin/orders`, { headers: { Authorization: `Bearer ${tok}` } });
+      if (res.status === 401) { setToken(''); setState('denied'); return; }
+      if (!res.ok) throw new Error('x');
+      setOrders((await res.json()).orders || []);
+      setToken(tok);
+      setState('idle');
+    } catch { setState('error'); }
+  };
+  const update = async (number, patch) => {
+    setState('saving');
+    try {
+      const res = await fetch(`${API_URL}/admin/order`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ number, ...patch }) });
+      if (!res.ok) throw new Error('x');
+      const { order } = await res.json();
+      setOrders((list) => list.map((o) => (o.number === number ? order : o)));
+      setState('idle');
+    } catch { setState('error'); }
+  };
+
+  if (!API_URL) {
+    return (
+      <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-5 text-center space-y-2">
+        <Package className="w-10 h-10 text-zinc-500 mx-auto" />
+        <p className="text-sm font-bold text-zinc-200">{t('orders.off')}</p>
+        <p className="text-xs text-zinc-400 leading-relaxed">{t('orders.offHint')}</p>
+      </div>
+    );
+  }
+
+  if (!token) {
+    return (
+      <form onSubmit={(e) => { e.preventDefault(); if (input.trim().length >= 24) load(input.trim()); }} className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-5 space-y-3">
+        <p className="text-sm font-black text-white flex items-center gap-2"><Lock className="w-4 h-4 text-emerald-400" />{t('orders.locked')}</p>
+        <input type="password" value={input} onChange={(e) => setInput(e.target.value)} autoComplete="off" placeholder={t('orders.token')}
+          className="w-full bg-black/40 border border-zinc-700 rounded-xl px-3 py-2.5 text-sm text-white outline-none focus:border-emerald-400" dir="ltr" />
+        {state === 'denied' && <p className="text-xs text-rose-400">{t('orders.denied')}</p>}
+        {state === 'error' && <p className="text-xs text-rose-400">{t('orders.error')}</p>}
+        <button type="submit" className="w-full py-2.5 rounded-xl bg-emerald-500 text-black font-black text-sm">{state === 'loading' ? '...' : t('orders.open')}</button>
+      </form>
+    );
+  }
+
+  const list = orders || [];
+  const active = list.filter((o) => ['paid', 'ordered', 'shipped'].includes(o.status));
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between">
+        <h2 className="text-base font-black text-white flex items-center gap-2"><Package className="w-5 h-5 text-emerald-400" />{t('orders.title')} ({list.length})</h2>
+        <button onClick={() => load()} className="p-2 rounded-xl border border-zinc-700 text-zinc-300" aria-label={t('orders.refresh')}><RefreshCw className={`w-4 h-4 ${state === 'loading' ? 'animate-spin' : ''}`} /></button>
+      </div>
+      <p className="text-xs text-zinc-400">{t('orders.active', { n: active.length })}</p>
+      {state === 'error' && <p className="text-xs text-rose-400">{t('orders.error')}</p>}
+      {list.length === 0 && <p className="text-sm text-zinc-400 text-center py-8">{t('orders.none')}</p>}
+      {list.map((o) => (
+        <article key={o.number} className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-3 space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-black text-white" dir="ltr">{o.number}</span>
+            <span className={`text-[10px] font-black px-2 py-0.5 rounded-full ${STATUS_COLORS[o.status] || STATUS_COLORS.pending}`}>{t(`orders.status.${o.status}`)}</span>
+          </div>
+          <p className="text-[11px] text-zinc-400">{fmtDate(o.createdAt)} · {money(o.total)}</p>
+          <div className="rounded-xl bg-black/30 p-2.5 text-xs text-zinc-200 space-y-0.5">
+            <p className="font-bold">{o.customer?.name}</p>
+            <p dir="ltr" className="text-start">{o.customer?.phone} · {o.customer?.email}</p>
+            <p>{[o.customer?.address, o.customer?.city, o.customer?.zip, o.customer?.country].filter(Boolean).join(', ')}</p>
+            {o.customer?.notes && <p className="text-zinc-400">📝 {o.customer.notes}</p>}
+          </div>
+          <ul className="space-y-1">
+            {(o.items || []).map((i) => (
+              <li key={i.id} className="flex items-center justify-between gap-2 text-xs">
+                <span className="text-zinc-300 line-clamp-1">×{i.qty} {i.name}</span>
+                {safeLink(i.supplierLink) && (
+                  <a href={safeLink(i.supplierLink)} target="_blank" rel="noopener noreferrer" className="shrink-0 text-emerald-300 flex items-center gap-1 font-bold">{t('orders.supplier')} <ExternalLink className="w-3 h-3" /></a>
+                )}
+              </li>
+            ))}
+          </ul>
+          <p className="text-[11px] text-emerald-300">{t('orders.profit', { amount: money((o.items || []).reduce((s, i) => s + (i.unit - i.cost) * i.qty, 0)) })}</p>
+          {['ordered', 'shipped'].includes(o.status) && (
+            <div className="flex gap-2">
+              <input value={tracking[o.number] ?? o.tracking ?? ''} onChange={(e) => setTracking((x) => ({ ...x, [o.number]: e.target.value.slice(0, 60) }))} placeholder={t('orders.tracking')} dir="ltr"
+                className="flex-1 bg-black/40 border border-zinc-700 rounded-xl px-2.5 py-2 text-xs text-white outline-none focus:border-emerald-400" />
+              <button onClick={() => update(o.number, { tracking: tracking[o.number] ?? o.tracking ?? '' })} className="px-3 rounded-xl border border-zinc-600 text-xs font-bold text-zinc-200"><Truck className="w-4 h-4" /></button>
+            </div>
+          )}
+          <div className="flex gap-2">
+            {NEXT[o.status] && (
+              <button onClick={() => update(o.number, { status: NEXT[o.status] })} className="flex-1 py-2 rounded-xl bg-emerald-500 text-black text-xs font-black flex items-center justify-center gap-1">
+                <Check className="w-4 h-4" />{t(`orders.next.${o.status}`)}
+              </button>
+            )}
+            {['pending', 'paid'].includes(o.status) && (
+              <button onClick={() => update(o.number, { status: 'cancelled' })} className="px-3 py-2 rounded-xl border border-rose-500/60 text-rose-300 text-xs font-bold flex items-center gap-1">
+                <X className="w-4 h-4" />{t('orders.cancel')}
+              </button>
+            )}
+          </div>
+        </article>
+      ))}
+    </div>
+  );
+}

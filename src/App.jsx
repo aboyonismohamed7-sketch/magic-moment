@@ -7,13 +7,27 @@ import {
 } from 'lucide-react';
 import { LANGS, translate } from './i18n.js';
 import { sanitizeList, sanitizeProduct, sanitizeSeason } from './security.js';
+import { toShopProduct, PRICING } from './shared/pricing.js';
 
 // =====================================================================
 // إعدادات عامة
 // =====================================================================
-const APP_VERSION = '5.0.0';
+const APP_VERSION = '6.0.0';
 // رابط خدمة البحث المباشر (اختياري). بدونه التطبيق بيشتغل بالمنتجات اللي جابها الفريق
 const API_URL = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
+// البيع المباشر: بيشتغل بس لما يكون في خدمة دفع (ENABLE_CHECKOUT بـ GitHub)
+// أو بوضع المعاينة لصاحب المتجر (?shop=preview بالرابط)
+const SHOP_LIVE = import.meta.env.VITE_CHECKOUT === 'on' && Boolean(API_URL);
+const SHOP_PREVIEW = (() => {
+  try {
+    const q = new URLSearchParams(location.search).get('shop');
+    if (q === 'preview') localStorage.setItem('mm.shopPreview', '1');
+    if (q === 'off') localStorage.removeItem('mm.shopPreview');
+    return localStorage.getItem('mm.shopPreview') === '1';
+  } catch { return false; }
+})();
+const SHOP = SHOP_LIVE || SHOP_PREVIEW;
+const shopify = (list) => (SHOP ? list.map(toShopProduct).filter(Boolean) : list);
 const PAGE_SIZE = 20;
 const MAX_UPLOAD_MB = 10;
 const CATEGORY_IDS = ['cameras', 'printers', 'frames', 'girls', 'accessories'];
@@ -268,7 +282,7 @@ const useApp = () => React.useContext(AppCtx);
 // الشاشات
 // =====================================================================
 function ProductDetail({ p }) {
-  const { t, lang, fmtNum, fmtPrice, isDemo, nameOf, favorites, toggleFavorite, buy, fileRef, uploadedImage, message, setMessage, shownMessage, setSelected, BackIcon, inBox, toggleBox } = useApp();
+  const { t, lang, fmtNum, fmtPrice, isDemo, nameOf, favorites, toggleFavorite, buy, fileRef, uploadedImage, message, setMessage, shownMessage, setSelected, BackIcon, inBox, toggleBox, addToCart, go } = useApp();
     const [imgIndex, setImgIndex] = useState(0);
     const [trying, setTrying] = useState(false);
     const boxed = inBox(p);
@@ -359,20 +373,33 @@ function ProductDetail({ p }) {
                   </>
                 )}
               </div>
-              <p className="text-[11px] text-zinc-500">{t('product.priceNote')}</p>
+              {!SHOP && <p className="text-[11px] text-zinc-500">{t('product.priceNote')}</p>}
             </div>
 
-            <button onClick={() => buy(p)}
-              className="w-full py-4 rounded-2xl bg-gradient-to-r from-orange-600 to-rose-600 text-white font-black text-base shadow-lg shadow-orange-500/20 flex items-center justify-center gap-2 active:scale-[0.98] transition">
-              <ExternalLink className="w-5 h-5" />
-              <span>{t('product.buyOn')}</span>
-            </button>
-            <div className="grid grid-cols-2 gap-2">
-              <button onClick={() => toggleBox(p)}
+            {SHOP ? (
+              <div className="grid grid-cols-2 gap-2">
+                <button onClick={() => addToCart(p)}
+                  className="py-4 rounded-2xl bg-white border-2 border-orange-500 text-orange-600 font-black text-sm flex items-center justify-center gap-1.5 active:scale-[0.98] transition">
+                  <ShoppingCart className="w-5 h-5" /><span>{t('shop.addToCart')}</span>
+                </button>
+                <button onClick={() => { addToCart(p, true); go('checkout'); }}
+                  className="py-4 rounded-2xl bg-gradient-to-r from-orange-600 to-rose-600 text-white font-black text-sm shadow-lg shadow-orange-500/20 flex items-center justify-center gap-1.5 active:scale-[0.98] transition">
+                  <span>{t('shop.buyNow')}</span>
+                </button>
+              </div>
+            ) : (
+              <button onClick={() => buy(p)}
+                className="w-full py-4 rounded-2xl bg-gradient-to-r from-orange-600 to-rose-600 text-white font-black text-base shadow-lg shadow-orange-500/20 flex items-center justify-center gap-2 active:scale-[0.98] transition">
+                <ExternalLink className="w-5 h-5" />
+                <span>{t('product.buyOn')}</span>
+              </button>
+            )}
+            <div className={`grid gap-2 ${SHOP ? 'grid-cols-1' : 'grid-cols-2'}`}>
+              {!SHOP && <button onClick={() => toggleBox(p)}
                 className={`py-3 rounded-2xl font-black text-sm flex items-center justify-center gap-1.5 border ${boxed ? 'bg-orange-50 border-orange-300 text-orange-700' : 'bg-white border-orange-300 text-orange-600'}`}>
                 {boxed ? <Check className="w-4 h-4" /> : <Gift className="w-4 h-4" />}
                 <span className="text-xs">{t(boxed ? 'box.inBox' : 'box.add')}</span>
-              </button>
+              </button>}
               <button onClick={() => setTrying(true)} disabled={!p.images?.length}
                 className="py-3 rounded-2xl bg-white border border-teal-300 text-teal-700 font-black text-xs flex items-center justify-center gap-1.5 disabled:opacity-40">
                 <Camera className="w-4 h-4" /><span>{t('try.button')}</span>
@@ -387,7 +414,7 @@ function ProductDetail({ p }) {
 
             <div className="flex items-start gap-2 text-[11px] text-zinc-500 bg-zinc-50 border border-zinc-200 rounded-xl p-3">
               <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-              <span>{t('product.secure')}</span>
+              <span>{t(SHOP ? 'shop.secure' : 'product.secure')}</span>
             </div>
 
           </div>
@@ -726,7 +753,7 @@ function StoreTab() {
       const res = await fetch(`${API_URL}/products?${params}`);
       if (!res.ok) throw new Error('api');
       const data = await res.json();
-      const clean = sanitizeList(data.products);
+      const clean = shopify(sanitizeList(data.products));
       setExtra((prev) => {
         const seen = new Set([...products.map((p) => p.id), ...prev.map((p) => p.id)]);
         return [...prev, ...clean.filter((p) => !seen.has(p.id))];
@@ -926,13 +953,137 @@ function AccountTab() {
   );
 }
 
+// =====================================================================
+// صفحة الدفع (البيع المباشر): بيانات التوصيل + ملخص + الدفع عبر PayPal
+// السعر النهائي بيحسبه السيرفر، والتطبيق بس بيعرضه
+// =====================================================================
+const SHIP_COUNTRIES = ['IL', 'PS', 'SA', 'AE', 'JO', 'US', 'GB', 'DE', 'FR', 'ES', 'IT', 'NL', 'BR', 'TR', 'PL'];
+const EMPTY_FORM = { name: '', email: '', phone: '', country: 'IL', city: '', address: '', zip: '', notes: '' };
+
+function CheckoutTab() {
+  const { t, lang, fmtNum, fmtPrice, boxItems, qtyOf, nameOf, go } = useApp();
+  const [form, setForm] = useState(() => ({ ...EMPTY_FORM, ...(store.get('mm.address', {}) || {}) }));
+  const [state, setState] = useState('idle'); // idle | sending | error | invalid
+  const regionName = useMemo(() => {
+    try { const dn = new Intl.DisplayNames([LANGS[lang].locale], { type: 'region' }); return (c) => dn.of(c); } catch { return (c) => c; }
+  }, [lang]);
+  const total = boxItems.reduce((s, p) => s + (p.price || 0) * qtyOf(p), 0);
+  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value.slice(0, k === 'notes' ? 300 : 160) }));
+  const valid = form.name.trim().length >= 2 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim()) && /^[+\d][\d\s-]{6,}$/.test(form.phone.trim())
+    && SHIP_COUNTRIES.includes(form.country) && form.city.trim().length >= 2 && form.address.trim().length >= 4;
+
+  const pay = async () => {
+    if (!valid) { setState('invalid'); return; }
+    // العنوان بينحفظ على جهاز الزبون بس (بدون الملاحظات) عشان ما يكتبه كل مرة
+    const { notes, ...remember } = form;
+    store.set('mm.address', remember);
+    if (!SHOP_LIVE) { setState('preview'); return; }
+    setState('sending');
+    try {
+      const res = await fetch(`${API_URL}/checkout`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ lang, customer: form, items: boxItems.map((p) => ({ id: p.id, qty: qtyOf(p) })) })
+      });
+      const data = await res.json();
+      const url = new URL(String(data?.approveUrl || ''));
+      // ما منحوّل الزبون إلا لـ PayPal الحقيقي
+      if (url.protocol !== 'https:' || !/(^|\.)paypal\.com$/.test(url.hostname)) throw new Error('bad url');
+      window.location.href = url.href;
+    } catch {
+      setState('error');
+    }
+  };
+
+  if (!boxItems.length) {
+    return (
+      <div className="p-6 text-center space-y-3 animate-fadeIn">
+        <ShoppingCart className="w-12 h-12 text-zinc-300 mx-auto" />
+        <p className="text-sm font-bold text-zinc-700">{t('shop.empty')}</p>
+        <button onClick={() => go('store')} className="px-5 py-2.5 rounded-full bg-gradient-to-r from-orange-600 to-rose-600 text-white font-black text-xs">{t('shop.continue')}</button>
+      </div>
+    );
+  }
+
+  const field = 'w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3 py-2.5 text-sm text-zinc-900 outline-none focus:border-teal-500';
+  return (
+    <div className="p-3 space-y-3 animate-fadeIn">
+      <h2 className="text-xl font-black text-zinc-900 flex items-center gap-2 pt-1"><ShieldCheck className="w-5 h-5 text-teal-600" />{t('shop.checkout')}</h2>
+      {!SHOP_LIVE && <p className="text-[11px] font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-2.5">{t('shop.preview')}</p>}
+
+      <section className="bg-white rounded-2xl p-3 space-y-2">
+        <p className="text-sm font-black text-zinc-900">{t('shop.summary')}</p>
+        {boxItems.map((p) => (
+          <div key={p.id} className="flex items-center gap-2.5">
+            <span className="w-11 h-11 rounded-lg overflow-hidden bg-white shrink-0"><ProductImage product={p} alt="" className="w-full h-full" /></span>
+            <p className="flex-1 text-xs text-zinc-700 line-clamp-2">{nameOf(p)}</p>
+            <span className="text-xs text-zinc-500" dir="ltr">×{fmtNum(qtyOf(p))}</span>
+            <span className="text-sm font-black text-zinc-900">{fmtPrice((p.price || 0) * qtyOf(p), p.currency)}</span>
+          </div>
+        ))}
+        <div className="border-t border-zinc-100 pt-2 space-y-1 text-sm">
+          <div className="flex justify-between text-zinc-600"><span>{t('shop.shipping')}</span><span className="font-bold text-emerald-700">{t('shop.free')}</span></div>
+          <div className="flex justify-between font-black text-zinc-900"><span>{t('shop.total')}</span><span className="text-rose-600 text-lg">{fmtPrice(total, PRICING.currency)}</span></div>
+        </div>
+      </section>
+
+      <section className="bg-white rounded-2xl p-3 space-y-2">
+        <p className="text-sm font-black text-zinc-900">{t('shop.details')}</p>
+        <input className={field} value={form.name} onChange={set('name')} placeholder={t('shop.name')} autoComplete="name" />
+        <input className={field} value={form.email} onChange={set('email')} placeholder={t('shop.email')} type="email" autoComplete="email" dir="ltr" />
+        <input className={field} value={form.phone} onChange={set('phone')} placeholder={t('shop.phone')} type="tel" autoComplete="tel" dir="ltr" />
+        <select className={field} value={form.country} onChange={set('country')} aria-label={t('shop.country')}>
+          {SHIP_COUNTRIES.map((c) => <option key={c} value={c}>{regionName(c)}</option>)}
+        </select>
+        <div className="grid grid-cols-2 gap-2">
+          <input className={field} value={form.city} onChange={set('city')} placeholder={t('shop.city')} autoComplete="address-level2" />
+          <input className={field} value={form.zip} onChange={set('zip')} placeholder={t('shop.zip')} autoComplete="postal-code" dir="ltr" />
+        </div>
+        <input className={field} value={form.address} onChange={set('address')} placeholder={t('shop.address')} autoComplete="street-address" />
+        <textarea className={field} rows={2} value={form.notes} onChange={set('notes')} placeholder={t('shop.notes')} />
+        <p className="text-[11px] text-zinc-500 flex items-start gap-1.5"><Lock className="w-3.5 h-3.5 shrink-0 mt-0.5" />{t('shop.privacy')} <a href="./privacy.html" className="underline">{t('footer.privacy')}</a></p>
+      </section>
+
+      {state === 'invalid' && <p className="text-xs font-bold text-rose-600 text-center">{t('shop.invalid')}</p>}
+      {state === 'error' && <p className="text-xs font-bold text-rose-600 text-center">{t('shop.error')}</p>}
+      {state === 'preview' && <p className="text-xs font-bold text-amber-700 text-center">{t('shop.preview')}</p>}
+      <button onClick={pay} disabled={state === 'sending'}
+        className="w-full py-4 rounded-2xl bg-[#FFC439] text-[#111] font-black text-base shadow flex items-center justify-center gap-2 disabled:opacity-70">
+        <Lock className="w-4 h-4" />{state === 'sending' ? t('shop.paying') : t('shop.pay')}
+      </button>
+      <p className="text-[11px] text-zinc-500 text-center">{t('shop.track')}</p>
+    </div>
+  );
+}
+
+function OrderDoneTab() {
+  const { t, orderDone, go } = useApp();
+  return (
+    <div className="p-6 text-center space-y-4 animate-fadeIn">
+      <img src="./icons/logo.svg" alt="" className="w-24 h-24 mx-auto rounded-3xl shadow-lg" />
+      {orderDone?.pending && <p className="text-sm font-bold text-zinc-700 flex items-center justify-center gap-2"><Loader2 className="w-4 h-4 animate-spin" />{t('shop.confirming')}</p>}
+      {orderDone?.number && (
+        <>
+          <h2 className="text-xl font-black text-zinc-900">{t('shop.doneTitle')}</h2>
+          <p className="text-sm text-zinc-600">{t('shop.doneText', { number: orderDone.number })}</p>
+          <p className="text-xs text-zinc-500">{t('shop.track')}</p>
+        </>
+      )}
+      {orderDone?.error && <p className="text-sm font-bold text-rose-600">{t('shop.error')}</p>}
+      <button onClick={() => go('store')} className="px-6 py-3 rounded-full bg-gradient-to-r from-orange-600 to-rose-600 text-white font-black text-sm">{t('shop.continue')}</button>
+    </div>
+  );
+}
+
 function GiftBoxTab() {
-  const { t, fmtNum, fmtPrice, boxItems, removeFromBox, clearBox, buy, openProduct, nameOf, go } = useApp();
-  const total = boxItems.reduce((sum, p) => sum + (p.price || 0), 0);
+  const { t, fmtNum, fmtPrice, boxItems, removeFromBox, clearBox, buy, openProduct, nameOf, go, qtyOf, setQty } = useApp();
+  const total = boxItems.reduce((sum, p) => sum + (p.price || 0) * qtyOf(p), 0);
   const currency = boxItems[0]?.currency || 'ILS';
 
   const share = () => {
-    const lines = boxItems.map((p) => `🎁 ${nameOf(p)} - ${fmtPrice(p.price, p.currency)}\n${p.link}`);
+    const site = `${location.origin}${location.pathname}`;
+    const lines = boxItems.map((p) => `🎁 ${nameOf(p)} - ${fmtPrice(p.price, p.currency)}${SHOP ? '' : `\n${p.link}`}`);
+    if (SHOP) lines.push(`👉 ${site}`);
     const text = `${t('box.shareText')}\n\n${lines.join('\n\n')}`;
     window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
   };
@@ -940,7 +1091,7 @@ function GiftBoxTab() {
   return (
     <div className="p-3 space-y-3 animate-fadeIn">
       <div className="text-center space-y-0.5 pt-1">
-        <h2 className="text-xl font-black text-zinc-900 flex items-center justify-center gap-2"><Gift className="w-5 h-5 text-orange-500" />{t('box.title')}</h2>
+        <h2 className="text-xl font-black text-zinc-900 flex items-center justify-center gap-2">{SHOP ? <ShoppingCart className="w-5 h-5 text-orange-500" /> : <Gift className="w-5 h-5 text-orange-500" />}{t(SHOP ? 'shop.cart' : 'box.title')}</h2>
         <p className="text-xs text-zinc-500">{t('box.subtitle')}</p>
       </div>
 
@@ -975,6 +1126,12 @@ function GiftBoxTab() {
             <span className="text-xl font-black text-rose-600">{fmtPrice(total, currency)}</span>
           </div>
 
+          {SHOP && (
+            <button onClick={() => go('checkout')} className="w-full py-4 rounded-2xl bg-gradient-to-r from-orange-600 to-rose-600 text-white font-black text-base shadow-lg shadow-orange-500/20">
+              {t('shop.checkout')} ›
+            </button>
+          )}
+
           <button onClick={share} className="w-full py-3 rounded-2xl bg-[#25D366] text-white font-black text-sm flex items-center justify-center gap-2">
             <Share2 className="w-4 h-4" />{t('box.share')}
           </button>
@@ -989,9 +1146,17 @@ function GiftBoxTab() {
                   <p className="text-xs text-zinc-800 line-clamp-2">{nameOf(p)}</p>
                   <p className="text-sm font-black text-rose-600">{fmtPrice(p.price, p.currency)}</p>
                 </div>
-                <button onClick={() => buy(p)} className="px-3 py-1.5 rounded-full bg-gradient-to-r from-orange-600 to-rose-600 text-white text-[11px] font-black flex items-center gap-1 shrink-0">
-                  {t('product.buy')} <ExternalLink className="w-3 h-3" />
-                </button>
+                {SHOP ? (
+                  <div className="flex items-center gap-1 shrink-0" dir="ltr" aria-label={t('shop.qty')}>
+                    <button onClick={() => setQty(p, qtyOf(p) - 1)} className="w-7 h-7 rounded-full border border-zinc-300 text-zinc-700 font-black">−</button>
+                    <span className="w-6 text-center text-sm font-black">{fmtNum(qtyOf(p))}</span>
+                    <button onClick={() => setQty(p, qtyOf(p) + 1)} className="w-7 h-7 rounded-full border border-zinc-300 text-zinc-700 font-black">+</button>
+                  </div>
+                ) : (
+                  <button onClick={() => buy(p)} className="px-3 py-1.5 rounded-full bg-gradient-to-r from-orange-600 to-rose-600 text-white text-[11px] font-black flex items-center gap-1 shrink-0">
+                    {t('product.buy')} <ExternalLink className="w-3 h-3" />
+                  </button>
+                )}
                 <button onClick={() => removeFromBox(p)} aria-label={t('fav.remove')} className="p-1.5 text-zinc-400 shrink-0"><Trash2 className="w-4 h-4" /></button>
               </div>
             ))}
@@ -1275,7 +1440,7 @@ export default function App() {
   useEffect(() => {
     fetch('./data/products.json', { cache: 'no-store' })
       .then((r) => r.json())
-      .then((d) => setCatalog({ demo: Boolean(d.demo), season: sanitizeSeason(d.season), products: sanitizeList(d.products) }))
+      .then((d) => setCatalog({ demo: Boolean(d.demo), season: sanitizeSeason(d.season), products: shopify(sanitizeList(d.products)) }))
       .catch(() => setCatalog({ products: [] }));
   }, []);
   const products = catalog?.products || [];
@@ -1366,7 +1531,40 @@ export default function App() {
     setBoxItems((prev) => [...prev, safe]);
     showToast(t('box.added'));
   };
-  const clearBox = () => setBoxItems([]);
+  const clearBox = () => { setBoxItems([]); setQtyMap({}); };
+  // الكميات (للبيع المباشر)
+  const [qtyMap, setQtyMap] = useState(() => store.get('mm.qty', {}) || {});
+  useEffect(() => store.set('mm.qty', qtyMap), [qtyMap]);
+  const qtyOf = (p) => Math.min(PRICING.maxQty, Math.max(1, parseInt(qtyMap[p.id], 10) || 1));
+  const setQty = (p, n) => {
+    if (n < 1) { removeFromBox(p); return; }
+    setQtyMap((m) => ({ ...m, [p.id]: Math.min(PRICING.maxQty, n) }));
+  };
+  const addToCart = (p, quiet = false) => {
+    if (inBox(p)) { if (!quiet) { setQty(p, qtyOf(p) + 1); showToast(t('shop.added')); } return; }
+    if (boxItems.length >= BOX_MAX) { showToast(t('box.full')); return; }
+    const safe = sanitizeProduct(p);
+    if (!safe) return;
+    setBoxItems((prev) => [...prev, safe]);
+    if (!quiet) showToast(t('shop.added'));
+  };
+  // الرجوع من PayPal: بنأكد الدفع على السيرفر
+  const [orderDone, setOrderDone] = useState(null);
+  useEffect(() => {
+    let params;
+    try { params = new URLSearchParams(location.search); } catch { return; }
+    const clearUrl = () => { try { history.replaceState(null, '', location.pathname); } catch { /* تجاهل */ } };
+    if (params.get('cancelled')) { clearUrl(); setTimeout(() => showToast(t('shop.cancelled')), 300); return; }
+    const token = params.get('token');
+    if (!params.get('paid') || !token || !SHOP_LIVE) return;
+    clearUrl();
+    setOrderDone({ pending: true });
+    setTab('done');
+    fetch(`${API_URL}/capture`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: token.slice(0, 40) }) })
+      .then((r) => r.json())
+      .then((d) => { if (['paid', 'ordered', 'shipped', 'delivered'].includes(d?.status)) { setOrderDone({ number: String(d.number).slice(0, 40) }); setBoxItems([]); setQtyMap({}); } else setOrderDone({ error: true }); })
+      .catch(() => setOrderDone({ error: true }));
+  }, []);
   const addManyToBox = (items) => {
     setBoxItems((prev) => {
       const have = new Set(prev.map((x) => x.id));
@@ -1403,13 +1601,13 @@ export default function App() {
   // =====================================================================
   // الهيكل
   // =====================================================================
-  const ctx = { t, lang, dir, BackIcon, fmtNum, fmtPrice, fmtDate, catalog, products, isDemo, nameOf, category, setCategory, favorites, favItems, setLang, toggleFavorite, buy, openProduct, go, fileRef, uploadedImage, message, setMessage, shownMessage, visible, setSelected, showToast, query, canInstall, install, currency, setCurrency, availableCurrencies, boxItems, inBox, toggleBox, removeFromBox, clearBox, addManyToBox, advisorWho, setAdvisorWho };
+  const ctx = { t, lang, dir, BackIcon, fmtNum, fmtPrice, fmtDate, catalog, products, isDemo, nameOf, category, setCategory, favorites, favItems, setLang, toggleFavorite, buy, openProduct, go, fileRef, uploadedImage, message, setMessage, shownMessage, visible, setSelected, showToast, query, canInstall, install, currency, setCurrency, availableCurrencies, boxItems, inBox, toggleBox, removeFromBox, clearBox, addManyToBox, advisorWho, setAdvisorWho, qtyOf, setQty, addToCart, orderDone };
 
   const navItems = [
     { id: 'store', icon: Home },
     { id: 'advisor', icon: Wand2 },
     { id: 'deals', icon: Flame, center: true },
-    { id: 'box', icon: Gift, count: boxItems.length },
+    { id: 'box', icon: SHOP ? ShoppingCart : Gift, count: boxItems.length, label: SHOP ? 'shop.cart' : null },
     { id: 'account', icon: User }
   ];
 
@@ -1488,7 +1686,7 @@ export default function App() {
               ))}
             </div>
             <button onClick={() => closeWelcome(null)} className="mt-5 text-sm font-bold text-white/90 underline underline-offset-4">{t('welcome.skip')}</button>
-            <p className="mt-6 text-[11px] text-white/80">{t('welcome.trust')}</p>
+            <p className="mt-6 text-[11px] text-white/80">{t(SHOP ? 'shop.trust' : 'welcome.trust')}</p>
           </div>
         )}
 
@@ -1518,6 +1716,8 @@ export default function App() {
               {tab === 'favorites' && <FavoritesTab />}
               {tab === 'settings' && <SettingsTab />}
               {tab === 'box' && <GiftBoxTab />}
+              {tab === 'checkout' && <CheckoutTab />}
+              {tab === 'done' && <OrderDoneTab />}
             </>
           )}
         </main>
@@ -1530,7 +1730,7 @@ export default function App() {
 
         <nav className="fixed bottom-0 inset-x-0 mx-auto w-full max-w-md md:max-w-2xl lg:max-w-5xl bg-white/95 backdrop-blur-xl border-t border-zinc-200 px-2 py-2 z-40">
           <div className="grid grid-cols-5 gap-1">
-            {navItems.map(({ id, icon: Icon, count, center }) => {
+            {navItems.map(({ id, icon: Icon, count, center, label }) => {
               const active = !selected && tab === id;
               if (center) {
                 return (
@@ -1545,7 +1745,7 @@ export default function App() {
                 <button key={id} onClick={() => go(id)}
                   className={`relative flex flex-col items-center justify-center py-1.5 rounded-2xl transition ${active ? 'text-teal-700' : 'text-zinc-500'}`}>
                   <Icon className="w-5 h-5" />
-                  <span className="text-[10px] font-bold mt-1 leading-tight text-center max-w-full truncate px-0.5">{t(`nav.${id}`)}</span>
+                  <span className="text-[10px] font-bold mt-1 leading-tight text-center max-w-full truncate px-0.5">{t(label || `nav.${id}`)}</span>
                   {count > 0 && (
                     <span className="absolute top-0.5 end-1/4 min-w-4 h-4 px-1 rounded-full bg-rose-500 text-white text-[10px] font-black flex items-center justify-center">{fmtNum(count)}</span>
                   )}
