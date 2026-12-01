@@ -1,5 +1,5 @@
 {
-  "lastRun": "2026-12-01T00:34:21.969Z",
+  "lastRun": "2026-12-01T05:13:21.274Z",
   "nextRun": "2026-12-02T03:17:00.000Z",
   "durationSec": 0,
   "mode": "demo",
@@ -18,11 +18,11 @@
         {
           "key": "waitingKeys",
           "params": {},
-          "at": "2026-12-01T00:34:21.966Z"
+          "at": "2026-12-01T05:13:21.268Z"
         }
       ],
-      "startedAt": "2026-12-01T00:34:21.966Z",
-      "finishedAt": "2026-12-01T00:34:21.967Z"
+      "startedAt": "2026-12-01T05:13:21.267Z",
+      "finishedAt": "2026-12-01T05:13:21.271Z"
     },
     {
       "id": "scout",
@@ -32,11 +32,11 @@
         {
           "key": "waitingKeys",
           "params": {},
-          "at": "2026-12-01T00:34:21.967Z"
+          "at": "2026-12-01T05:13:21.271Z"
         }
       ],
       "startedAt": null,
-      "finishedAt": "2026-12-01T00:34:21.967Z"
+      "finishedAt": "2026-12-01T05:13:21.271Z"
     },
     {
       "id": "deduper",
@@ -46,11 +46,11 @@
         {
           "key": "waitingKeys",
           "params": {},
-          "at": "2026-12-01T00:34:21.967Z"
+          "at": "2026-12-01T05:13:21.271Z"
         }
       ],
       "startedAt": null,
-      "finishedAt": "2026-12-01T00:34:21.967Z"
+      "finishedAt": "2026-12-01T05:13:21.271Z"
     },
     {
       "id": "categorizer",
@@ -60,11 +60,11 @@
         {
           "key": "waitingKeys",
           "params": {},
-          "at": "2026-12-01T00:34:21.967Z"
+          "at": "2026-12-01T05:13:21.271Z"
         }
       ],
       "startedAt": null,
-      "finishedAt": "2026-12-01T00:34:21.967Z"
+      "finishedAt": "2026-12-01T05:13:21.271Z"
     },
     {
       "id": "curator",
@@ -74,11 +74,11 @@
         {
           "key": "waitingKeys",
           "params": {},
-          "at": "2026-12-01T00:34:21.967Z"
+          "at": "2026-12-01T05:13:21.271Z"
         }
       ],
       "startedAt": null,
-      "finishedAt": "2026-12-01T00:34:21.967Z"
+      "finishedAt": "2026-12-01T05:13:21.272Z"
     },
     {
       "id": "imageChecker",
@@ -88,11 +88,11 @@
         {
           "key": "waitingKeys",
           "params": {},
-          "at": "2026-12-01T00:34:21.967Z"
+          "at": "2026-12-01T05:13:21.272Z"
         }
       ],
       "startedAt": null,
-      "finishedAt": "2026-12-01T00:34:21.967Z"
+      "finishedAt": "2026-12-01T05:13:21.272Z"
     },
     {
       "id": "translator",
@@ -102,11 +102,11 @@
         {
           "key": "waitingKeys",
           "params": {},
-          "at": "2026-12-01T00:34:21.967Z"
+          "at": "2026-12-01T05:13:21.272Z"
         }
       ],
       "startedAt": null,
-      "finishedAt": "2026-12-01T00:34:21.967Z"
+      "finishedAt": "2026-12-01T05:13:21.272Z"
     },
     {
       "id": "copywriter",
@@ -116,11 +116,11 @@
         {
           "key": "waitingKeys",
           "params": {},
-          "at": "2026-12-01T00:34:21.967Z"
+          "at": "2026-12-01T05:13:21.272Z"
         }
       ],
       "startedAt": null,
-      "finishedAt": "2026-12-01T00:34:21.967Z"
+      "finishedAt": "2026-12-01T05:13:21.272Z"
     },
     {
       "id": "linker",
@@ -130,11 +130,11 @@
         {
           "key": "waitingKeys",
           "params": {},
-          "at": "2026-12-01T00:34:21.967Z"
+          "at": "2026-12-01T05:13:21.272Z"
         }
       ],
       "startedAt": null,
-      "finishedAt": "2026-12-01T00:34:21.967Z"
+      "finishedAt": "2026-12-01T05:13:21.272Z"
     },
     {
       "id": "linkGuard",
@@ -144,11 +144,11 @@
         {
           "key": "waitingKeys",
           "params": {},
-          "at": "2026-12-01T00:34:21.967Z"
+          "at": "2026-12-01T05:13:21.272Z"
         }
       ],
       "startedAt": null,
-      "finishedAt": "2026-12-01T00:34:21.968Z"
+      "finishedAt": "2026-12-01T05:13:21.272Z"
     },
     {
       "id": "priceWatcher",
@@ -158,11 +158,11 @@
         {
           "key": "waitingKeys",
           "params": {},
-          "at": "2026-12-01T00:34:21.968Z"
+          "at": "2026-12-01T05:13:21.272Z"
         }
       ],
       "startedAt": null,
-      "finishedAt": "2026-12-01T00:34:21.968Z"
+      "finishedAt": "2026-12-01T05:13:21.272Z"
     },
     {
       "id": "trendAnalyst",
@@ -172,11 +172,11 @@
         {
           "key": "waitingKeys",
           "params": {},
-          "at": "2026-12-01T00:34:21.968Z"
+          "at": "2026-12-01T05:13:21.272Z"
         }
       ],
       "startedAt": null,
-      "finishedAt": "2026-12-01T00:34:21.968Z"
+      "finishedAt": "2026-12-01T05:13:21.272Z"
     },
     {
       "id": "dealHunter",
@@ -186,11 +186,11 @@
         {
           "key": "waitingKeys",
           "params": {},
-          "at": "2026-12-01T00:34:21.968Z"
+          "at": "2026-12-01T05:13:21.272Z"
         }
       ],
       "startedAt": null,
-      "finishedAt": "2026-12-01T00:34:21.968Z"
+      "finishedAt": "2026-12-01T05:13:21.272Z"
     },
     {
       "id": "budgetGuard",
@@ -200,11 +200,11 @@
         {
           "key": "waitingKeys",
           "params": {},
-          "at": "2026-12-01T00:34:21.968Z"
+          "at": "2026-12-01T05:13:21.272Z"
         }
       ],
       "startedAt": null,
-      "finishedAt": "2026-12-01T00:34:21.968Z"
+      "finishedAt": "2026-12-01T05:13:21.272Z"
     },
     {
       "id": "director",
@@ -214,11 +214,11 @@
         {
           "key": "waitingKeys",
           "params": {},
-          "at": "2026-12-01T00:34:21.968Z"
+          "at": "2026-12-01T05:13:21.272Z"
         }
       ],
       "startedAt": null,
-      "finishedAt": "2026-12-01T00:34:21.968Z"
+      "finishedAt": "2026-12-01T05:13:21.272Z"
     },
     {
       "id": "director2",
@@ -228,11 +228,11 @@
         {
           "key": "waitingKeys",
           "params": {},
-          "at": "2026-12-01T00:34:21.968Z"
+          "at": "2026-12-01T05:13:21.272Z"
         }
       ],
       "startedAt": null,
-      "finishedAt": "2026-12-01T00:34:21.968Z"
+      "finishedAt": "2026-12-01T05:13:21.273Z"
     },
     {
       "id": "securityGuard",
@@ -242,11 +242,11 @@
         {
           "key": "waitingKeys",
           "params": {},
-          "at": "2026-12-01T00:34:21.968Z"
+          "at": "2026-12-01T05:13:21.273Z"
         }
       ],
       "startedAt": null,
-      "finishedAt": "2026-12-01T00:34:21.968Z"
+      "finishedAt": "2026-12-01T05:13:21.273Z"
     },
     {
       "id": "publisher",
@@ -256,11 +256,11 @@
         {
           "key": "waitingKeys",
           "params": {},
-          "at": "2026-12-01T00:34:21.968Z"
+          "at": "2026-12-01T05:13:21.273Z"
         }
       ],
       "startedAt": null,
-      "finishedAt": "2026-12-01T00:34:21.968Z"
+      "finishedAt": "2026-12-01T05:13:21.273Z"
     },
     {
       "id": "accountant",
@@ -270,11 +270,11 @@
         {
           "key": "waitingKeys",
           "params": {},
-          "at": "2026-12-01T00:34:21.968Z"
+          "at": "2026-12-01T05:13:21.273Z"
         }
       ],
       "startedAt": null,
-      "finishedAt": "2026-12-01T00:34:21.968Z"
+      "finishedAt": "2026-12-01T05:13:21.273Z"
     },
     {
       "id": "archivist",
@@ -284,11 +284,11 @@
         {
           "key": "waitingKeys",
           "params": {},
-          "at": "2026-12-01T00:34:21.968Z"
+          "at": "2026-12-01T05:13:21.273Z"
         }
       ],
       "startedAt": null,
-      "finishedAt": "2026-12-01T00:34:21.968Z"
+      "finishedAt": "2026-12-01T05:13:21.273Z"
     }
   ]
 }
