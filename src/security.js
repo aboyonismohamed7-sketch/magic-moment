@@ -47,7 +47,13 @@ export function sanitizeProduct(p) {
   if (!link) return null;
   const names = {};
   for (const lang of ['ar', 'he', 'en']) names[lang] = clampText(p.names?.[lang]);
+  const tagline = {};
+  for (const lang of ['ar', 'he', 'en']) tagline[lang] = clampText(p.tagline?.[lang], 160);
   return {
+    tagline,
+    deal: p.deal === true,
+    trending: p.trending === true,
+    priceDrop: clampNum(p.priceDrop, 0, 100),
     id: clampText(p.id, 40).replace(/[^A-Za-z0-9_-]/g, ''),
     category: CATEGORIES.has(p.category) ? p.category : 'accessories',
     names,

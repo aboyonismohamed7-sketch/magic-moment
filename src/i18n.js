@@ -203,6 +203,8 @@ export const STRINGS = {
     'office.demo.publisher': 'أنشر المنتجات الجديدة في التطبيق...',
     'office.demo.accountant': 'أحسب العمولات المتوقعة والمصاريف...',
     'office.demo.done': 'انتهى الدوام! التطبيق محدَّث ✅',
+    'product.trending': 'رائج 🔥',
+    'product.priceDrop': 'نزل السعر {n}%',
     'common.loading': 'جارٍ التحميل...'
   },
 
@@ -400,6 +402,8 @@ export const STRINGS = {
     'office.demo.publisher': 'מעלה את המוצרים החדשים לאפליקציה...',
     'office.demo.accountant': 'מחשב את העמלות הצפויות וההוצאות...',
     'office.demo.done': 'המשמרת הסתיימה! האפליקציה מעודכנת ✅',
+    'product.trending': 'טרנדי 🔥',
+    'product.priceDrop': 'המחיר ירד ב-{n}%',
     'common.loading': 'טוען...'
   },
 
@@ -597,6 +601,8 @@ export const STRINGS = {
     'office.demo.publisher': 'Publishing the new products to the app...',
     'office.demo.accountant': 'Calculating expected commissions and costs...',
     'office.demo.done': 'Shift complete! The app is up to date ✅',
+    'product.trending': 'Trending 🔥',
+    'product.priceDrop': 'Price down {n}%',
     'common.loading': 'Loading...'
   }
 };

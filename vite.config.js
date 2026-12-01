@@ -34,4 +34,16 @@ const securityHeaders = () => ({
 });
 
 // base './' عشان يشتغل على GitHub Pages تحت أي اسم مستودع
-export default defineConfig({ plugins: [react(), securityHeaders()], base: './' });
+// تطبيقين منفصلين: المتجر (index.html) والمكتب (office/index.html)
+export default defineConfig({
+  plugins: [react(), securityHeaders()],
+  base: './',
+  build: {
+    rollupOptions: {
+      input: {
+        store: 'index.html',
+        office: 'office/index.html'
+      }
+    }
+  }
+});

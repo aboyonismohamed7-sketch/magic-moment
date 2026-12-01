@@ -1,0 +1,459 @@
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import {
+  Building2, FileText, BarChart3, Settings, Play, Pause, Lock, LogOut, Globe, Check, Clock,
+  AlertTriangle, Smartphone, Download, ExternalLink, Sparkles, Crown
+} from 'lucide-react';
+import { LANGS } from '../i18n.js';
+import { sha256 } from '../security.js';
+import { STAFF, DEPARTMENTS, translateOffice } from './strings.js';
+
+// =====================================================================
+// تطبيق المكتب: منفصل عن المتجر، بس لصاحب المتجر
+// =====================================================================
+const DEFAULT_PIN_HASH = 'a1fb4e703a9ef1fa4936801721ff285a97ac85330856674412e054892afe6972';
+const ADMIN_PIN_HASH = import.meta.env.VITE_ADMIN_PIN_HASH || DEFAULT_PIN_HASH;
+const MAX_TRIES = 5;
+const LOCK_MINUTES = 15;
+const DEMO_STEP_MS = 1600;
+
+const store = {
+  get(k, f) { try { const v = localStorage.getItem(k); return v == null ? f : JSON.parse(v); } catch { return f; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* تجاهل */ } }
+};
+const session = {
+  get(k) { try { return sessionStorage.getItem(k) === '1'; } catch { return false; } },
+  set(k, on) { try { on ? sessionStorage.setItem(k, '1') : sessionStorage.removeItem(k); } catch { /* تجاهل */ } }
+};
+const detectLang = () => {
+  const saved = store.get('mmo.lang', null);
+  if (saved && LANGS[saved]) return saved;
+  const nav = navigator.language || 'ar';
+  return nav.startsWith('he') || nav.startsWith('iw') ? 'he' : nav.startsWith('en') ? 'en' : 'ar';
+};
+
+const STATUS_DOT = { working: 'bg-sky-400 animate-pulse', done: 'bg-emerald-400', error: 'bg-rose-500', warning: 'bg-orange-400', waiting: 'bg-amber-400', idle: 'bg-zinc-500' };
+const STATUS_CHIP = {
+  done: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40',
+  working: 'bg-sky-500/15 text-sky-300 border-sky-500/40',
+  waiting: 'bg-amber-500/15 text-amber-300 border-amber-500/40',
+  warning: 'bg-orange-500/15 text-orange-300 border-orange-500/40',
+  error: 'bg-rose-500/15 text-rose-300 border-rose-500/40',
+  idle: 'bg-zinc-800 text-zinc-300 border-zinc-700'
+};
+
+// --- رسمة المكتب لكل موظف ---
+function DeskScene({ look, state, female, boss }) {
+  const working = state === 'working';
+  const screen = { working: '#0EA5E9', done: '#10B981', error: '#EF4444', warning: '#F97316', waiting: '#F59E0B', idle: '#3F3F46' }[state] || '#3F3F46';
+  return (
+    <svg viewBox="0 0 160 120" className="w-full h-auto" aria-hidden="true">
+      <g className={working ? 'animate-bob' : ''}>
+        {female && <path d="M58 40 Q58 18 80 18 Q102 18 102 40 L104 70 L56 70 Z" fill={look.hair} />}
+        <rect x="62" y="58" width="36" height="34" rx="12" fill={look.shirt} />
+        {boss && <path d="M76 60 L80 72 L84 60 Z" fill="#7F1D1D" />}
+        <circle cx="80" cy="42" r="15" fill={look.skin} />
+        {female
+          ? <path d="M65 38 Q66 24 80 24 Q94 24 95 38 Q88 30 80 31 Q72 30 65 38 Z" fill={look.hair} />
+          : <path d="M65 40 Q64 25 80 25 Q96 25 95 40 Q92 31 80 32 Q68 31 65 40 Z" fill={look.hair} />}
+        {boss && <path d="M70 22 L74 14 L80 20 L86 14 L90 22 Z" fill="#FBBF24" />}
+        <circle cx="74.5" cy="43" r="1.6" fill="#1F2937" />
+        <circle cx="85.5" cy="43" r="1.6" fill="#1F2937" />
+        {state === 'error'
+          ? <path d="M75 51 Q80 47 85 51" stroke="#1F2937" strokeWidth="1.6" fill="none" strokeLinecap="round" />
+          : <path d="M75 49 Q80 53 85 49" stroke="#1F2937" strokeWidth="1.6" fill="none" strokeLinecap="round" />}
+      </g>
+      <rect x="10" y="86" width="140" height="10" rx="3" fill="#8B5E34" />
+      <rect x="18" y="96" width="8" height="22" fill="#6B4423" />
+      <rect x="134" y="96" width="8" height="22" fill="#6B4423" />
+      <g className={working ? 'animate-type' : ''}>
+        <ellipse cx="68" cy="84" rx="6" ry="3.5" fill={look.skin} />
+        <ellipse cx="92" cy="84" rx="6" ry="3.5" fill={look.skin} />
+      </g>
+      <rect x="62" y="82" width="36" height="4" rx="1.5" fill="#27272A" />
+      <rect x="104" y="50" width="42" height="30" rx="3" fill="#18181B" stroke="#3F3F46" strokeWidth="1.5" />
+      <rect x="107" y="53" width="36" height="24" rx="1.5" fill={screen} opacity="0.9" />
+      {working && (
+        <g className="animate-screen">
+          <rect x="110" y="57" width="22" height="2.5" rx="1" fill="white" opacity="0.9" />
+          <rect x="110" y="62" width="28" height="2.5" rx="1" fill="white" opacity="0.7" />
+          <rect x="110" y="67" width="16" height="2.5" rx="1" fill="white" opacity="0.8" />
+          <rect x="110" y="72" width="25" height="2.5" rx="1" fill="white" opacity="0.6" />
+        </g>
+      )}
+      {state === 'done' && <path d="M117 65 L123 71 L134 59" stroke="white" strokeWidth="3" fill="none" strokeLinecap="round" />}
+      {state === 'error' && <text x="125" y="72" textAnchor="middle" fontSize="16" fontWeight="900" fill="white">!</text>}
+      {(state === 'waiting' || state === 'idle') && <text x="125" y="70" textAnchor="middle" fontSize="11" fontWeight="900" fill="white">z z</text>}
+      <rect x="122" y="80" width="6" height="6" fill="#3F3F46" />
+      <rect x="20" y="74" width="12" height="12" rx="2" fill="#F5F5F4" />
+      <path d="M32 77 Q37 80 32 83" stroke="#F5F5F4" strokeWidth="2" fill="none" />
+      {(state === 'waiting' || state === 'idle') && (
+        <g className="animate-steam" opacity="0.7">
+          <path d="M24 70 Q22 66 25 62" stroke="#A1A1AA" strokeWidth="1.5" fill="none" strokeLinecap="round" />
+          <path d="M28 70 Q26 65 29 61" stroke="#A1A1AA" strokeWidth="1.5" fill="none" strokeLinecap="round" />
+        </g>
+      )}
+      <rect x="40" y="78" width="9" height="8" rx="1.5" fill="#B45309" />
+      <path d="M44.5 78 Q40 70 43 66 M44.5 78 Q48 70 47 65" stroke="#22C55E" strokeWidth="2.5" fill="none" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+// --- شاشة الدخول ---
+function Gate({ t, onEnter, lang, setLang }) {
+  const [pin, setPin] = useState('');
+  const [error, setError] = useState(false);
+  const [lockUntil, setLockUntil] = useState(() => store.get('mmo.lock', { tries: 0, until: 0 }).until);
+  const locked = lockUntil > Date.now();
+  const minutes = Math.max(1, Math.ceil((lockUntil - Date.now()) / 60000));
+
+  const submit = async (e) => {
+    e.preventDefault();
+    if (locked || !pin) return;
+    const ok = (await sha256(pin)) === ADMIN_PIN_HASH;
+    setPin('');
+    if (ok) { store.set('mmo.lock', { tries: 0, until: 0 }); onEnter(); return; }
+    const st = store.get('mmo.lock', { tries: 0, until: 0 });
+    const tries = (st.tries || 0) + 1;
+    const until = tries >= MAX_TRIES ? Date.now() + LOCK_MINUTES * 60000 : 0;
+    store.set('mmo.lock', { tries: until ? 0 : tries, until });
+    setLockUntil(until);
+    setError(true);
+  };
+
+  return (
+    <div className="min-h-screen flex items-center justify-center p-6">
+      <div className="w-full max-w-sm space-y-5 text-center">
+        <div className="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-br from-emerald-400 to-sky-600 flex items-center justify-center">
+          <Building2 className="w-8 h-8 text-black" />
+        </div>
+        <div>
+          <h1 className="text-xl font-black text-white">{t('app.name')}</h1>
+          <p className="text-xs text-zinc-400 mt-1">{t('gate.subtitle')}</p>
+        </div>
+        <form onSubmit={submit} className="space-y-3">
+          <input type="password" inputMode="numeric" autoComplete="off" maxLength={32} disabled={locked} value={pin} dir="ltr"
+            onChange={(e) => setPin(e.target.value)} placeholder={t('gate.pin')} aria-label={t('gate.pin')}
+            className={`w-full text-center tracking-[0.4em] bg-zinc-900 border rounded-2xl px-4 py-3 text-lg text-white outline-none ${error ? 'border-rose-500' : 'border-zinc-700 focus:border-emerald-400'}`} />
+          <button type="submit" disabled={locked} className="w-full py-3 rounded-2xl bg-emerald-500 disabled:opacity-40 text-black font-black flex items-center justify-center gap-2">
+            <Lock className="w-4 h-4" />{t('gate.enter')}
+          </button>
+        </form>
+        {locked && <p className="text-xs text-rose-400">{t('gate.locked', { n: minutes })}</p>}
+        {error && !locked && <p className="text-xs text-rose-400">{t('gate.wrong')}</p>}
+        <div className="flex justify-center gap-2">
+          {Object.entries(LANGS).map(([code, info]) => (
+            <button key={code} onClick={() => setLang(code)} className={`px-3 py-1.5 rounded-xl text-xs font-bold border ${lang === code ? 'bg-zinc-100 text-black border-zinc-100' : 'border-zinc-700 text-zinc-300'}`}>{info.name}</button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// --- المكتب ---
+function OfficeFloor({ t, status, fmtDate }) {
+  const [demoStep, setDemoStep] = useState(-1);
+  const [now, setNow] = useState(() => new Date());
+  const playing = demoStep >= 0;
+  const real = useMemo(() => Object.fromEntries((status?.employees || []).map((e) => [e.id, e])), [status]);
+
+  useEffect(() => { const id = setInterval(() => setNow(new Date()), 1000); return () => clearInterval(id); }, []);
+  useEffect(() => {
+    if (!playing || demoStep > STAFF.length) return;
+    const id = setTimeout(() => setDemoStep((s) => s + 1), DEMO_STEP_MS);
+    return () => clearTimeout(id);
+  }, [demoStep, playing]);
+
+  const logText = (entry, female) => {
+    if (!entry) return t('office.noNews');
+    let key = entry.key === 'skipped' ? `log.skipped.${entry.params?.reason}` : `log.${entry.key}`;
+    if (female && t(`${key}.f`) !== `${key}.f`) key = `${key}.f`;
+    return t(key, entry.params);
+  };
+  const stateOf = (id, i) => {
+    if (!playing) return real[id]?.status || 'idle';
+    if (i < demoStep) return 'done';
+    if (i === demoStep) return 'working';
+    return 'waiting';
+  };
+  const bubbleOf = (m, i) => {
+    if (!playing) return logText(real[m.id]?.log?.[real[m.id].log.length - 1], m.female);
+    if (i === demoStep) return t(`demo.${m.id}`);
+    return i < demoStep ? '✅' : '☕';
+  };
+  const night = now.getHours() < 6 || now.getHours() >= 19;
+  const finished = playing && demoStep >= STAFF.length;
+  const totals = status?.totals || {};
+
+  return (
+    <div className="space-y-5">
+      {/* الجدار: شباك، لوحة الشركة، ساعة */}
+      <div className="rounded-3xl overflow-hidden border border-zinc-800 bg-gradient-to-b from-[#1E2A2A] to-[#121A1C] p-4">
+        <div className="flex items-center justify-between gap-3">
+          <div className={`w-24 h-16 rounded-xl border-4 border-[#4B3B2E] relative overflow-hidden ${night ? 'bg-gradient-to-b from-indigo-950 to-indigo-800' : 'bg-gradient-to-b from-sky-400 to-sky-200'}`}>
+            <div className="absolute inset-y-0 left-1/2 w-1 bg-[#4B3B2E]" />
+            <div className={`absolute top-2 end-3 w-4 h-4 rounded-full ${night ? 'bg-zinc-100' : 'bg-amber-300'}`} />
+          </div>
+          <div className="text-center flex-1">
+            <div className="inline-flex items-center gap-1.5 bg-black/40 border border-emerald-500/40 rounded-xl px-3 py-1.5">
+              <Sparkles className="w-4 h-4 text-emerald-400" />
+              <span className="text-sm font-black text-emerald-300">{t('office.staffCount', { n: STAFF.length })}</span>
+            </div>
+            <p className="text-[10px] text-zinc-400 mt-1">{t('office.open')}</p>
+          </div>
+          <div className="w-14 h-14 rounded-full bg-zinc-100 border-4 border-[#4B3B2E] flex items-center justify-center">
+            <span className="text-[11px] font-black text-zinc-900" dir="ltr">{now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</span>
+          </div>
+        </div>
+      </div>
+
+      {/* الحالة العامة */}
+      {status && (
+        <div className={`rounded-2xl p-3 border text-xs font-bold flex items-center gap-2 ${status.mode === 'live' ? STATUS_CHIP.done : status.mode === 'error' ? STATUS_CHIP.error : STATUS_CHIP.waiting}`}>
+          {status.mode === 'live' ? <Check className="w-4 h-4" /> : <AlertTriangle className="w-4 h-4" />}
+          {t(`mode.${status.mode}`)}
+        </div>
+      )}
+      <div className="grid grid-cols-2 md:grid-cols-5 gap-2">
+        {[['sum.products', totals.products ?? 0], ['sum.new', totals.newProducts ?? 0], ['sum.videos', totals.videosMade ?? 0], ['sum.cost', `$${Number(totals.videoCostUsd || 0).toFixed(2)}`], ['sum.health', totals.health != null ? `${totals.health}%` : '—']].map(([k, v]) => (
+          <div key={k} className="bg-zinc-900 border border-zinc-800 rounded-2xl p-3">
+            <p className="text-[10px] text-zinc-400">{t(k)}</p>
+            <p className="text-lg font-black text-white" dir="ltr">{v}</p>
+          </div>
+        ))}
+      </div>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-1 text-[11px] text-zinc-400">
+        <p className="flex items-center gap-1.5"><Clock className="w-3.5 h-3.5" />{t('team.lastRun')}: <span className="text-zinc-200">{status?.lastRun ? fmtDate(status.lastRun) : '—'}</span></p>
+        <p className="flex items-center gap-1.5"><Clock className="w-3.5 h-3.5" />{t('team.nextRun')}: <span className="text-zinc-200">{status?.nextRun ? fmtDate(status.nextRun) : '—'}</span></p>
+      </div>
+
+      <div className="flex items-center justify-between gap-2 sticky top-[57px] z-20 bg-[#0B1012]/95 backdrop-blur py-2">
+        <span className={`text-[11px] font-bold px-2.5 py-1 rounded-full border ${playing ? 'bg-purple-500/15 text-purple-300 border-purple-500/40' : STATUS_CHIP.done}`}>
+          {playing ? t('office.demoBadge') : t('office.real')}
+        </span>
+        <button onClick={() => setDemoStep(playing ? -1 : 0)}
+          className={`px-3 py-1.5 rounded-xl text-xs font-black flex items-center gap-1.5 ${playing ? 'bg-zinc-800 text-zinc-200' : 'bg-purple-500 text-white'}`}>
+          {playing ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+          {playing ? t('office.stop') : t('office.play')}
+        </button>
+      </div>
+      {finished && <div className="rounded-2xl bg-emerald-500/15 border border-emerald-500/40 p-3 text-xs font-bold text-emerald-300 text-center">{t('office.demo.done')}</div>}
+
+      {/* الأقسام */}
+      {DEPARTMENTS.map((dept) => {
+        const members = STAFF.map((m, i) => ({ ...m, i })).filter((m) => m.dept === dept);
+        return (
+          <section key={dept} className="rounded-3xl border border-zinc-800 bg-gradient-to-b from-[#171C22] to-[#0F1316] p-3 space-y-3">
+            <h2 className="text-sm font-black text-white flex items-center gap-2 px-1">
+              {dept === 'management' ? <Crown className="w-4 h-4 text-amber-400" /> : <Building2 className="w-4 h-4 text-emerald-400" />}
+              {t(`dept.${dept}`)}
+              <span className="text-[10px] font-bold text-zinc-500">({members.length})</span>
+            </h2>
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+              {members.map((m) => {
+                const state = stateOf(m.id, m.i);
+                return (
+                  <div key={m.id} className={`relative rounded-2xl border bg-gradient-to-b from-[#221C2E] to-[#15121C] p-2 pt-3 transition ${state === 'working' ? 'border-sky-400 shadow-[0_0_20px_rgba(56,189,248,0.25)]' : 'border-zinc-800'}`}>
+                    <span className="absolute top-2 start-2 w-5 h-5 rounded-full bg-black/50 text-[10px] font-black text-zinc-300 flex items-center justify-center">{m.i + 1}</span>
+                    <div className="mx-1 mb-1 min-h-[3.2rem] rounded-xl bg-white text-zinc-900 text-[10px] leading-snug font-semibold px-2 py-1.5 relative">
+                      <span className="line-clamp-3">{bubbleOf(m, m.i)}</span>
+                      <span className="absolute -bottom-1.5 start-1/2 w-3 h-3 bg-white rotate-45" />
+                    </div>
+                    <DeskScene look={m.look} state={state} female={m.female} boss={m.id === 'manager'} />
+                    <div className="flex items-center justify-between gap-1 px-1">
+                      <div className="min-w-0">
+                        <p className="text-xs font-black text-white truncate">{t(`emp.${m.id}.name`)}</p>
+                        <p className="text-[9px] text-zinc-400 truncate">{t(`emp.${m.id}.job`)}</p>
+                      </div>
+                      <span className={`shrink-0 w-2.5 h-2.5 rounded-full ${STATUS_DOT[state] || STATUS_DOT.idle}`} />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
+// --- التقارير ---
+function Reports({ t, status }) {
+  if (!status) return <p className="text-sm text-zinc-400">{t('team.noStatus')}</p>;
+  const byId = Object.fromEntries(status.employees.map((e) => [e.id, e]));
+  return (
+    <div className="space-y-3">
+      {STAFF.map((m, i) => {
+        const e = byId[m.id] || { status: 'idle', processed: 0, log: [] };
+        const logText = (entry) => {
+          let key = entry.key === 'skipped' ? `log.skipped.${entry.params?.reason}` : `log.${entry.key}`;
+          if (m.female && t(`${key}.f`) !== `${key}.f`) key = `${key}.f`;
+          return t(key, entry.params);
+        };
+        return (
+          <div key={m.id} className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 space-y-2">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-start gap-3">
+                <span className="w-9 h-9 rounded-xl text-white text-sm font-black flex items-center justify-center shrink-0" style={{ background: m.look.shirt }}>{i + 1}</span>
+                <div>
+                  <p className="text-sm font-black text-white">{t(`emp.${m.id}.name`)} <span className="text-[11px] font-bold text-zinc-400">• {t(`emp.${m.id}.job`)}</span></p>
+                  <p className="text-[11px] text-zinc-400">{t(`emp.${m.id}.role`)}</p>
+                </div>
+              </div>
+              <span className={`shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-full border ${STATUS_CHIP[e.status] || STATUS_CHIP.idle}`}>{t(`status.${e.status}${m.female ? '.f' : ''}`)}</span>
+            </div>
+            <p className="text-[11px] text-zinc-500">{t('team.processed', { n: e.processed || 0 })}</p>
+            <ul className="space-y-1">
+              {e.log.slice(-4).map((entry, k) => (
+                <li key={k} className={`text-[11px] rounded-lg px-2 py-1 ${entry.key === 'error' ? 'bg-rose-500/10 text-rose-300' : 'bg-zinc-950 text-zinc-300'}`}>{logText(entry)}</li>
+              ))}
+            </ul>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+// --- الإحصائيات (من أرشيف سارة) ---
+function Stats({ t, history, locale }) {
+  const days = history?.days || [];
+  if (!days.length) return <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 text-center text-sm text-zinc-400">{t('stats.empty')}</div>;
+  const recent = days.slice(-14);
+  const series = [['stats.products', 'products', 'bg-amber-400'], ['stats.commission', 'commission', 'bg-emerald-400'], ['stats.videos', 'videos', 'bg-purple-400']];
+  return (
+    <div className="space-y-4">
+      <h2 className="text-sm font-black text-white">{t('stats.title')}</h2>
+      {series.map(([label, key, color]) => {
+        const max = Math.max(1, ...recent.map((d) => d[key] || 0));
+        return (
+          <div key={key} className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 space-y-2">
+            <p className="text-xs font-bold text-zinc-300">{t(label)}</p>
+            <div className="flex items-end gap-1 h-28" dir="ltr">
+              {recent.map((d) => (
+                <div key={d.date} className="flex-1 flex flex-col items-center gap-1">
+                  <span className="text-[8px] text-zinc-400">{d[key] || 0}</span>
+                  <div className={`w-full rounded-t ${color}`} style={{ height: `${Math.max(3, ((d[key] || 0) / max) * 80)}px` }} />
+                  <span className="text-[8px] text-zinc-500">{new Date(d.date).toLocaleDateString(locale, { day: 'numeric', month: 'numeric' })}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+// --- الإعدادات ---
+function OfficeSettings({ t, lang, setLang, logout, canInstall, install }) {
+  return (
+    <div className="space-y-4">
+      <section className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 space-y-3">
+        <p className="text-xs font-bold text-zinc-300 flex items-center gap-1.5"><Globe className="w-4 h-4 text-emerald-400" />{t('settings.language')}</p>
+        <div className="grid grid-cols-3 gap-2">
+          {Object.entries(LANGS).map(([code, info]) => (
+            <button key={code} onClick={() => setLang(code)} lang={code} dir={info.dir}
+              className={`py-3 rounded-xl text-sm font-bold border flex items-center justify-center gap-1.5 ${lang === code ? 'bg-emerald-400 text-black border-emerald-400' : 'bg-zinc-950 text-zinc-300 border-zinc-800'}`}>
+              {lang === code && <Check className="w-4 h-4" />}{info.name}
+            </button>
+          ))}
+        </div>
+      </section>
+      <section className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 space-y-3">
+        <p className="text-xs font-bold text-zinc-300 flex items-center gap-1.5"><Smartphone className="w-4 h-4 text-emerald-400" />{t('install.title')}</p>
+        {canInstall
+          ? <button onClick={install} className="w-full py-2.5 rounded-xl bg-emerald-500 text-black font-black text-xs flex items-center justify-center gap-1.5"><Download className="w-4 h-4" />{t('install.button')}</button>
+          : <p className="text-[11px] text-zinc-400 leading-relaxed">{t('install.hint')}</p>}
+      </section>
+      {ADMIN_PIN_HASH === DEFAULT_PIN_HASH && (
+        <p className="text-[11px] text-amber-300 flex items-start gap-1.5 bg-amber-500/10 border border-amber-500/30 rounded-xl p-3"><AlertTriangle className="w-4 h-4 shrink-0" />{t('gate.defaultPin')}</p>
+      )}
+      <a href="../" className="w-full py-3 rounded-2xl bg-zinc-900 border border-zinc-700 text-zinc-200 font-bold text-sm flex items-center justify-center gap-2">
+        <ExternalLink className="w-4 h-4" />{t('settings.openStore')}
+      </a>
+      <button onClick={logout} className="w-full py-3 rounded-2xl bg-rose-500/15 border border-rose-500/40 text-rose-300 font-bold text-sm flex items-center justify-center gap-2">
+        <LogOut className="w-4 h-4" />{t('settings.logout')}
+      </button>
+    </div>
+  );
+}
+
+export default function OfficeApp() {
+  const [lang, setLangState] = useState(detectLang);
+  const setLang = (l) => { setLangState(l); store.set('mmo.lang', l); };
+  const { dir, locale } = LANGS[lang];
+  const t = useCallback((key, params) => translateOffice(lang, key, params), [lang]);
+  const [authed, setAuthed] = useState(() => session.get('mmo.auth'));
+  const [tab, setTab] = useState('office');
+  const [status, setStatus] = useState(null);
+  const [history, setHistory] = useState(null);
+  const [installEvent, setInstallEvent] = useState(null);
+
+  useEffect(() => {
+    document.documentElement.lang = lang;
+    document.documentElement.dir = dir;
+    document.title = t('app.name');
+  }, [lang, dir, t]);
+
+  // البيانات بتتحدث كل دقيقة لحالها
+  useEffect(() => {
+    if (!authed) return undefined;
+    const load = () => {
+      fetch('../data/team-status.json', { cache: 'no-store' }).then((r) => r.json()).then(setStatus).catch(() => setStatus(null));
+      fetch('../data/history.json', { cache: 'no-store' }).then((r) => r.json()).then(setHistory).catch(() => setHistory(null));
+    };
+    load();
+    const id = setInterval(load, 60_000);
+    return () => clearInterval(id);
+  }, [authed]);
+
+  useEffect(() => {
+    const onPrompt = (e) => { e.preventDefault(); setInstallEvent(e); };
+    window.addEventListener('beforeinstallprompt', onPrompt);
+    return () => window.removeEventListener('beforeinstallprompt', onPrompt);
+  }, []);
+
+  const fmtDate = (iso) => { try { return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso)); } catch { return iso; } };
+  const enter = () => { session.set('mmo.auth', true); setAuthed(true); };
+  const logout = () => { session.set('mmo.auth', false); setAuthed(false); };
+  const install = async () => { if (!installEvent) return; installEvent.prompt(); try { await installEvent.userChoice; } catch { /* تجاهل */ } setInstallEvent(null); };
+
+  const font = lang === 'he' ? 'font-[Heebo,Cairo,sans-serif]' : 'font-sans';
+  if (!authed) {
+    return <div dir={dir} lang={lang} className={`bg-[#0B1012] text-zinc-100 ${font}`}><Gate t={t} onEnter={enter} lang={lang} setLang={setLang} /></div>;
+  }
+
+  const tabs = [['office', Building2], ['reports', FileText], ['stats', BarChart3], ['settings', Settings]];
+  return (
+    <div dir={dir} lang={lang} className={`min-h-screen bg-[#0B1012] text-zinc-100 flex justify-center ${font}`}>
+      <div className="w-full max-w-md md:max-w-3xl lg:max-w-6xl min-h-screen border-x border-zinc-800/80 pb-24">
+        <header className="sticky top-0 z-30 bg-[#0B1012]/95 backdrop-blur-xl border-b border-zinc-800 px-4 py-3 flex items-center gap-2.5">
+          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-400 to-sky-600 flex items-center justify-center"><Building2 className="w-5 h-5 text-black" /></div>
+          <div>
+            <h1 className="text-base font-black text-white leading-tight">{t('app.name')}</h1>
+            <p className="text-[10px] text-zinc-400">{t('app.tagline')}</p>
+          </div>
+        </header>
+        <main className="p-4">
+          {tab === 'office' && <OfficeFloor t={t} status={status} fmtDate={fmtDate} />}
+          {tab === 'reports' && <Reports t={t} status={status} />}
+          {tab === 'stats' && <Stats t={t} history={history} locale={locale} />}
+          {tab === 'settings' && <OfficeSettings t={t} lang={lang} setLang={setLang} logout={logout} canInstall={Boolean(installEvent)} install={install} />}
+        </main>
+        <nav className="fixed bottom-0 inset-x-0 mx-auto w-full max-w-md md:max-w-3xl lg:max-w-6xl bg-[#0B1012]/95 backdrop-blur-xl border-t border-zinc-800 px-2 py-2 z-30">
+          <div className="grid grid-cols-4 gap-1">
+            {tabs.map(([id, Icon]) => (
+              <button key={id} onClick={() => { setTab(id); window.scrollTo({ top: 0 }); }}
+                className={`flex flex-col items-center py-1.5 rounded-2xl ${tab === id ? 'text-emerald-400 bg-emerald-500/10' : 'text-zinc-400'}`}>
+                <Icon className="w-5 h-5" />
+                <span className="text-[10px] font-bold mt-1">{t(`tab.${id}`)}</span>
+              </button>
+            ))}
+          </div>
+        </nav>
+      </div>
+    </div>
+  );
+}

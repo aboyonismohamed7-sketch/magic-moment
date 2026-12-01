@@ -47,7 +47,9 @@ export const VIDEO = {
   // Kling 2.1 Standard على fal.ai: تقريباً 0.25$ لكل فيديو 5 ثواني
   model: 'fal-ai/kling-video/v2.1/standard/image-to-video',
   duration: '5',
-  maxNewProductsPerRun: 5,  // سقف يومي = 5 منتجات × 2 فيديو = 10 فيديوهات (~2.5$ باليوم)
+  maxNewProductsPerRun: 5,  // سقف يومي = 5 منتجات × 2 فيديو = 10 فيديوهات
+  maxDailyUsd: 2.5,         // "مراقب الميزانية" ما بيسمح يصرف أكثر من هيك باليوم
+  costPerVideoUsd: 0.25,
   prompts: [
     // فيديو 1: عالم خيالي
     'The product floats gently in a dreamy fantasy world of glowing pastel clouds, sparkling stardust and soft golden light, slow cinematic camera orbit, magical, elegant, high-end commercial, the product stays exactly the same shape and colors',
@@ -55,3 +57,15 @@ export const VIDEO = {
     'A magical gift reveal: a luxury gift box opens and the product rises out of it surrounded by floating flower petals, tiny butterflies and warm bokeh lights, slow motion, enchanting fairytale atmosphere, premium advertising shot, the product stays faithful to its real design'
   ]
 };
+
+// "منظّمة الأقسام": كلمات بالاسم بتحدد القسم الصحيح للمنتج
+export const CATEGORY_HINTS = {
+  printers: ['printer', 'thermal', 'zink', 'print paper'],
+  frames: ['frame', 'album', 'photo display'],
+  accessories: ['film', 'paper', 'case', 'bag', 'strap', 'refill'],
+  cameras: ['camera', 'instax', 'polaroid'],
+  girls: ['watch', 'jewelry', 'necklace', 'bracelet', 'makeup', 'mirror', 'earring']
+};
+
+// "أمينة الأرشيف": كم يوم نحفظ تقارير
+export const HISTORY_DAYS = 60;

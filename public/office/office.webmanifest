@@ -1,0 +1,19 @@
+{
+  "name": "مكتب لحظة سحرية - Magic Moment Office",
+  "short_name": "المكتب",
+  "description": "لوحة فريق العمل لصاحب متجر لحظة سحرية",
+  "lang": "ar",
+  "dir": "rtl",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0B1012",
+  "theme_color": "#0B1012",
+  "icons": [
+    { "src": "../icons/office-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "../icons/office-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "../icons/office-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
