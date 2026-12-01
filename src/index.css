@@ -2,7 +2,7 @@
 @tailwind components;
 @tailwind utilities;
 
-body { font-family: 'Cairo', 'Heebo', system-ui, sans-serif; background-color: #09090B; }
+body { font-family: 'Cairo', 'Heebo', system-ui, sans-serif; background-color: #F2F2F5; }
 
 @keyframes pulseGlow { 0%, 100% { box-shadow: 0 0 20px rgba(245,158,11,.25); } 50% { box-shadow: 0 0 35px rgba(168,85,247,.45); } }
 @keyframes scanLine { 0% { top: 5%; } 50% { top: 90%; } 100% { top: 5%; } }

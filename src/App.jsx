@@ -3,7 +3,7 @@ import {
   Sparkles, Gift, Heart, Star, Upload, Scan, Wand2, Settings, ChevronRight, ChevronLeft,
   ExternalLink, ShieldCheck, Volume2, Pause, Lock, Users, Check, Globe, LogOut, Clock,
   TrendingUp, Package, Film, AlertTriangle, Loader2, Trash2, Search, X, Play, Percent,
-  ShoppingCart, Smartphone, Download
+  ShoppingCart, Smartphone, Download, Zap, LayoutGrid, Camera, Printer, Gem, Image as ImageIcon
 } from 'lucide-react';
 import { LANGS, translate } from './i18n.js';
 import { sanitizeList, sanitizeProduct, sanitizeSeason } from './security.js';
@@ -11,7 +11,7 @@ import { sanitizeList, sanitizeProduct, sanitizeSeason } from './security.js';
 // =====================================================================
 // إعدادات عامة
 // =====================================================================
-const APP_VERSION = '3.0.0';
+const APP_VERSION = '3.1.0';
 // رابط خدمة البحث المباشر (اختياري). بدونه التطبيق بيشتغل بالمنتجات اللي جابها الفريق
 const API_URL = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
 const PAGE_SIZE = 20;
@@ -229,14 +229,14 @@ const Frame3D = ({ front, back, t, width = 224, height = 256, depth = 14 }) => {
 const Stars = ({ product, t, fmtNum }) => {
   if (product.rating) {
     return (
-      <span className="flex items-center gap-1 text-xs text-amber-400 font-bold">
-        <Star className="w-3.5 h-3.5 fill-amber-400" />
+      <span className="flex items-center gap-1 text-[10.5px] text-zinc-700 font-bold">
+        <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
         <span>{fmtNum(product.rating, 1)}</span>
       </span>
     );
   }
   if (product.positiveRate) {
-    return <span className="text-[11px] text-emerald-400 font-bold">{t('product.positive', { n: fmtNum(product.positiveRate, 0) })}</span>;
+    return <span className="text-[10.5px] text-emerald-600 font-bold">{t('product.positive', { n: fmtNum(product.positiveRate, 0) })}</span>;
   }
   return null;
 };
@@ -262,7 +262,7 @@ function ProductDetail({ p }) {
 
     return (
       <div className="p-4 md:p-6 space-y-5 animate-fadeIn">
-        <button onClick={() => setSelected(null)} className="flex items-center gap-1.5 text-sm text-zinc-400 hover:text-amber-400 font-semibold">
+        <button onClick={() => setSelected(null)} className="flex items-center gap-1.5 text-sm text-zinc-500 hover:text-purple-600 font-semibold">
           <BackIcon className="w-4 h-4" />
           <span>{t('product.back')}</span>
         </button>
@@ -273,14 +273,14 @@ function ProductDetail({ p }) {
             <div className="rounded-3xl bg-white p-3 flex items-center justify-center min-h-[280px] relative">
               <ProductImage product={p} index={imgIndex} alt={nameOf(p)} className="w-full h-72" />
               {(isDemo || p.demo) && (
-                <span className="absolute top-3 start-3 text-[10px] font-bold bg-zinc-900 text-amber-300 px-2 py-0.5 rounded-full">{t('product.demo')}</span>
+                <span className="absolute top-3 start-3 text-[10px] font-bold bg-white text-purple-600 px-2 py-0.5 rounded-full">{t('product.demo')}</span>
               )}
             </div>
             {hasImages ? (
               <div className="flex gap-2 overflow-x-auto no-scrollbar">
                 {p.images.map((src, i) => (
                   <button key={src} onClick={() => setImgIndex(i)}
-                    className={`shrink-0 w-16 h-16 rounded-xl bg-white p-1 border-2 ${i === imgIndex ? 'border-amber-400' : 'border-transparent'}`}>
+                    className={`shrink-0 w-16 h-16 rounded-xl bg-white p-1 border-2 ${i === imgIndex ? 'border-purple-600' : 'border-transparent'}`}>
                     <img src={src} alt="" referrerPolicy="no-referrer" className="w-full h-full object-contain" />
                   </button>
                 ))}
@@ -290,11 +290,11 @@ function ProductDetail({ p }) {
             )}
 
             {/* الفيديوهات الخيالية */}
-            <div className="bg-gradient-to-r from-purple-950/50 to-zinc-900 border border-purple-500/30 rounded-2xl p-3 space-y-3">
+            <div className="bg-gradient-to-r from-purple-50 to-pink-50 border border-purple-200 rounded-2xl p-3 space-y-3">
               <div className="flex gap-2">
                 {[0, 1].map((i) => (
                   <button key={i} onClick={() => setVideoIndex(i)}
-                    className={`flex-1 text-xs font-bold py-2 rounded-xl border flex items-center justify-center gap-1.5 ${videoIndex === i ? 'bg-purple-500/25 border-purple-400 text-purple-100' : 'border-zinc-800 text-zinc-400'}`}>
+                    className={`flex-1 text-xs font-bold py-2 rounded-xl border flex items-center justify-center gap-1.5 ${videoIndex === i ? 'bg-purple-600 border-purple-600 text-white' : 'border-zinc-200 text-zinc-500'}`}>
                     <Film className="w-3.5 h-3.5" />
                     {t(i === 0 ? 'product.video1' : 'product.video2')}
                   </button>
@@ -304,11 +304,11 @@ function ProductDetail({ p }) {
                 <>
                   <video key={p.videos[videoIndex]} src={`./${p.videos[videoIndex]}`} autoPlay muted loop playsInline controls
                     className="w-full rounded-xl bg-black aspect-video object-cover" />
-                  <p className="text-[10px] text-purple-200/80">{t('product.aiNote')}</p>
+                  <p className="text-[10px] text-purple-700">{t('product.aiNote')}</p>
                 </>
               ) : (
-                <div className="aspect-video rounded-xl bg-black/40 flex flex-col items-center justify-center gap-2 text-zinc-400">
-                  <Loader2 className="w-6 h-6 animate-spin text-purple-400" />
+                <div className="aspect-video rounded-xl bg-white/70 flex flex-col items-center justify-center gap-2 text-zinc-500">
+                  <Loader2 className="w-6 h-6 animate-spin text-purple-600" />
                   <span className="text-xs">{t('product.noVideo')}</span>
                 </div>
               )}
@@ -318,23 +318,23 @@ function ProductDetail({ p }) {
           <div className="space-y-4">
             <div>
               <div className="flex items-center justify-between gap-2 mb-1">
-                <span className="text-xs font-bold text-purple-400">{t(`cat.${p.category}`)}</span>
+                <span className="text-xs font-bold text-purple-600">{t(`cat.${p.category}`)}</span>
                 <Stars product={p} t={t} fmtNum={fmtNum} />
               </div>
-              <h2 className="text-xl md:text-2xl font-black text-white leading-snug">{nameOf(p)}</h2>
-              {p.tagline?.[lang] && <p className="text-xs font-bold text-amber-300 mt-1.5">{p.tagline[lang]}</p>}
+              <h2 className="text-xl md:text-2xl font-black text-zinc-900 leading-snug">{nameOf(p)}</h2>
+              {p.tagline?.[lang] && <p className="text-xs font-bold text-purple-600 mt-1.5">{p.tagline[lang]}</p>}
               {(p.trending || p.priceDrop > 0) && (
                 <div className="flex gap-1.5 mt-2">
-                  {p.trending && <span className="text-[10px] font-black bg-amber-400 text-black px-2 py-0.5 rounded-full">{t('product.trending')}</span>}
+                  {p.trending && <span className="text-[10px] font-black bg-purple-600 text-white px-2 py-0.5 rounded-full">{t('product.trending')}</span>}
                   {p.priceDrop > 0 && <span className="text-[10px] font-black bg-emerald-400 text-black px-2 py-0.5 rounded-full">{t('product.priceDrop', { n: fmtNum(p.priceDrop) })}</span>}
                 </div>
               )}
-              {p.sales > 0 && <p className="text-xs text-zinc-400 mt-1">{t('product.sold', { n: fmtNum(p.sales) })}</p>}
+              {p.sales > 0 && <p className="text-xs text-zinc-500 mt-1">{t('product.sold', { n: fmtNum(p.sales) })}</p>}
             </div>
 
-            <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 space-y-1">
+            <div className="bg-white border border-zinc-200 rounded-2xl p-4 space-y-1">
               <div className="flex items-end gap-3 flex-wrap">
-                <span className="text-3xl font-black text-amber-400">{fmtPrice(p.price, p.currency)}</span>
+                <span className="text-3xl font-black text-purple-600">{fmtPrice(p.price, p.currency)}</span>
                 {off > 0 && (
                   <>
                     <span className="text-sm text-zinc-500 line-through">{fmtPrice(p.originalPrice, p.currency)}</span>
@@ -346,28 +346,28 @@ function ProductDetail({ p }) {
             </div>
 
             <button onClick={() => buy(p)}
-              className="w-full py-4 rounded-2xl bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 text-black font-black text-base shadow-xl shadow-amber-500/20 flex items-center justify-center gap-2 active:scale-[0.98] transition">
+              className="w-full py-4 rounded-2xl bg-gradient-to-r from-purple-600 to-pink-500 text-white font-black text-base shadow-lg shadow-pink-500/20 flex items-center justify-center gap-2 active:scale-[0.98] transition">
               <ExternalLink className="w-5 h-5" />
               <span>{t('product.buyOn')}</span>
             </button>
             <button onClick={() => toggleFavorite(p)}
-              className="w-full py-3 rounded-2xl bg-zinc-900 border border-zinc-700 hover:border-amber-500/50 text-zinc-200 font-bold text-sm flex items-center justify-center gap-2">
+              className="w-full py-3 rounded-2xl bg-white border border-zinc-300 hover:border-purple-300 text-zinc-800 font-bold text-sm flex items-center justify-center gap-2">
               <Heart className={`w-4 h-4 ${fav ? 'fill-rose-500 text-rose-500' : 'text-rose-400'}`} />
               <span>{t(fav ? 'product.saved' : 'product.save')}</span>
             </button>
 
-            <div className="flex items-start gap-2 text-[11px] text-zinc-400 bg-zinc-900/70 border border-zinc-800 rounded-xl p-3">
-              <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+            <div className="flex items-start gap-2 text-[11px] text-zinc-500 bg-zinc-50 border border-zinc-200 rounded-xl p-3">
+              <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
               <span>{t('product.secure')}</span>
             </div>
 
             {/* معاينة الصورة داخل برواز ثلاثي الأبعاد */}
             {(p.category === 'frames' || p.category === 'cameras' || p.category === 'printers') && (
-              <div className="bg-zinc-900/80 border border-zinc-800 rounded-3xl p-4 space-y-4">
+              <div className="bg-white border border-zinc-200 rounded-3xl p-4 space-y-4">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-amber-300">{t('product.preview3d')}</span>
+                  <span className="text-xs font-bold text-purple-600">{t('product.preview3d')}</span>
                   <button onClick={() => fileRef.current?.click()}
-                    className="text-xs bg-amber-500/20 text-amber-300 border border-amber-500/40 px-3 py-1.5 rounded-xl font-bold flex items-center gap-1.5">
+                    className="text-xs bg-purple-50 text-purple-600 border border-purple-200 px-3 py-1.5 rounded-xl font-bold flex items-center gap-1.5">
                     <Upload className="w-3.5 h-3.5" />
                     <span>{t('product.upload')}</span>
                   </button>
@@ -378,16 +378,16 @@ function ProductDetail({ p }) {
                     ? <img src={uploadedImage} alt="" draggable={false} className="w-full h-full object-cover" />
                     : <div className="w-full h-full flex flex-col items-center justify-center text-center p-3 bg-gradient-to-br from-purple-700 via-pink-600 to-amber-500">
                         <span className="text-4xl mb-2">📸✨</span>
-                        <p className="font-black text-white text-sm drop-shadow">{t('frame.memory')}</p>
+                        <p className="font-black text-zinc-900 text-sm drop-shadow">{t('frame.memory')}</p>
                       </div>}
                   back={<div className="space-y-2">
-                    <Lock className="w-5 h-5 text-amber-400 mx-auto" />
+                    <Lock className="w-5 h-5 text-purple-600 mx-auto" />
                     <p className="text-[11px] text-amber-200/80 font-bold">{t('frame.message')}</p>
                     <p className="text-xs text-amber-100 leading-relaxed">{shownMessage}</p>
                   </div>}
                 />
                 <textarea rows={2} value={message} onChange={(e) => setMessage(e.target.value)} placeholder={t('frame.messagePlaceholder')}
-                  className="w-full bg-zinc-950 border border-zinc-800 rounded-xl p-2.5 text-xs text-zinc-200 outline-none focus:border-amber-400" />
+                  className="w-full bg-zinc-50 border border-zinc-200 rounded-xl p-2.5 text-xs text-zinc-800 outline-none focus:border-purple-600" />
               </div>
             )}
           </div>
@@ -401,58 +401,57 @@ function ProductCard({ p }) {
   const off = discountOf(p);
   const fav = favorites.includes(p.id);
   return (
-    <Tilt3D className="rounded-2xl" max={6}>
-      <div
-        onClick={() => openProduct(p)}
-        className="group h-full bg-zinc-900/80 border border-zinc-800/90 hover:border-amber-500/50 rounded-2xl overflow-hidden flex flex-col cursor-pointer relative preserve-3d"
-      >
-        <div className="relative aspect-square bg-white flex items-center justify-center">
-          <ProductImage product={p} alt={nameOf(p)} className="w-full h-full !rounded-none" />
-          {off > 0 && (
-            <span className="absolute top-2 start-2 text-[10px] font-black bg-rose-500 text-white px-1.5 py-0.5 rounded-md" dir="ltr">-{fmtNum(off)}%</span>
-          )}
-          {(p.trending || p.priceDrop > 0) && (
-            <span className="absolute bottom-2 end-2 text-[9px] font-black bg-amber-400 text-black px-1.5 py-0.5 rounded-full">
-              {p.trending ? t('product.trending') : t('product.priceDrop', { n: fmtNum(p.priceDrop) })}
-            </span>
-          )}
-          {p.videos?.length > 0 && (
-            <span className="absolute bottom-2 start-2 flex items-center gap-0.5 text-[9px] font-bold bg-black/70 text-purple-200 px-1.5 py-0.5 rounded-full">
-              <Film className="w-3 h-3" /> AI
-            </span>
-          )}
+    <div
+      onClick={() => openProduct(p)}
+      className="h-full bg-white rounded-xl overflow-hidden flex flex-col cursor-pointer shadow-[0_1px_3px_rgba(0,0,0,.06)] active:scale-[0.99] transition"
+    >
+      <div className="relative aspect-square bg-white flex items-center justify-center">
+        <ProductImage product={p} alt={nameOf(p)} className="w-full h-full !rounded-none" />
+        {off > 0 && (
+          <span className="absolute top-1.5 start-1.5 text-[10px] font-black bg-rose-600 text-white px-1.5 py-0.5 rounded" ><bdi dir="ltr">-{fmtNum(off)}%</bdi></span>
+        )}
+        {p.videos?.length > 0 && (
+          <span className="absolute bottom-1.5 start-1.5 flex items-center gap-0.5 text-[9px] font-bold bg-black/60 text-white px-1.5 py-0.5 rounded-full">
+            <Film className="w-3 h-3" /> AI
+          </span>
+        )}
+        <button
+          type="button"
+          aria-label={t('product.save')}
+          onClick={(e) => { e.stopPropagation(); toggleFavorite(p); }}
+          className="absolute top-1.5 end-1.5 p-1.5 rounded-full bg-white/85 shadow-sm"
+        >
+          <Heart className={`w-3.5 h-3.5 ${fav ? 'fill-rose-500 text-rose-500' : 'text-zinc-500'}`} />
+        </button>
+      </div>
+      <div className="p-2 flex flex-col gap-1 flex-1">
+        <h3 className="text-[12.5px] text-zinc-800 line-clamp-2 leading-snug min-h-[2.5em]">{nameOf(p)}</h3>
+        {(p.trending || p.priceDrop > 0) && (
+          <div className="flex flex-wrap gap-1">
+            {p.trending && <span className="text-[9.5px] font-bold text-purple-700 border border-purple-300 px-1 rounded">{t('product.trending')}</span>}
+            {p.priceDrop > 0 && <span className="text-[9.5px] font-bold text-emerald-700 border border-emerald-300 px-1 rounded">{t('product.priceDrop', { n: fmtNum(p.priceDrop) })}</span>}
+          </div>
+        )}
+        <div className="mt-auto flex items-end justify-between gap-1">
+          <div className="min-w-0">
+            <span className="block text-[16px] font-black text-rose-600 leading-tight">{fmtPrice(p.price, p.currency)}</span>
+            {off > 0 && <span className="block text-[10.5px] text-zinc-400 line-through">{fmtPrice(p.originalPrice, p.currency)}</span>}
+          </div>
           <button
             type="button"
-            aria-label={t('product.save')}
-            onClick={(e) => { e.stopPropagation(); toggleFavorite(p); }}
-            className="absolute top-2 end-2 p-1.5 rounded-full bg-black/40"
+            aria-label={t('product.buy')}
+            onClick={(e) => { e.stopPropagation(); buy(p); }}
+            className="shrink-0 w-7 h-7 rounded-full border border-zinc-300 text-zinc-700 flex items-center justify-center"
           >
-            <Heart className={`w-3.5 h-3.5 ${fav ? 'fill-rose-500 text-rose-500' : 'text-white'}`} />
+            <ShoppingCart className="w-3.5 h-3.5" />
           </button>
         </div>
-        <div className="p-2.5 flex flex-col gap-1 flex-1">
-          <h3 className="text-[12px] font-bold text-zinc-100 line-clamp-2 leading-snug min-h-[2.4em]">{nameOf(p)}</h3>
-          <div className="flex items-center justify-between gap-1">
-            <Stars product={p} t={t} fmtNum={fmtNum} compact />
-            {p.sales > 0 && <span className="text-[10px] text-zinc-500 truncate">{t('product.sold', { n: fmtNum(p.sales) })}</span>}
-          </div>
-          <div className="mt-auto flex items-end justify-between gap-1 pt-1">
-            <div className="min-w-0">
-              <span className="block text-[15px] font-black text-amber-400 leading-tight">{fmtPrice(p.price, p.currency)}</span>
-              {off > 0 && <span className="block text-[10px] text-zinc-500 line-through">{fmtPrice(p.originalPrice, p.currency)}</span>}
-            </div>
-            <button
-              type="button"
-              aria-label={t('product.buy')}
-              onClick={(e) => { e.stopPropagation(); buy(p); }}
-              className="shrink-0 w-8 h-8 rounded-xl bg-amber-400 hover:bg-amber-300 text-black flex items-center justify-center"
-            >
-              <ShoppingCart className="w-4 h-4" />
-            </button>
-          </div>
+        <div className="flex items-center gap-1.5 text-[10.5px] text-zinc-500">
+          <Stars product={p} t={t} fmtNum={fmtNum} />
+          {p.sales > 0 && <span className="truncate">{t('product.sold', { n: fmtNum(p.sales) })}</span>}
         </div>
       </div>
-    </Tilt3D>
+    </div>
   );
 }
 
@@ -461,7 +460,7 @@ function ReelCard({ p }) {
   const { fmtPrice, openProduct, nameOf } = useApp();
   const video = p.videos?.[0];
   return (
-    <button onClick={() => openProduct(p)} className="relative shrink-0 w-32 aspect-[9/16] rounded-2xl overflow-hidden bg-zinc-900 border border-purple-500/30 text-start">
+    <button onClick={() => openProduct(p)} className="relative shrink-0 w-28 aspect-[9/16] rounded-xl overflow-hidden bg-zinc-100 text-start">
       {video ? (
         <video src={`./${video}`} autoPlay muted loop playsInline preload="metadata" className="absolute inset-0 w-full h-full object-cover" />
       ) : (
@@ -469,11 +468,11 @@ function ReelCard({ p }) {
           <ProductImage product={p} alt={nameOf(p)} className="w-full h-full !rounded-none animate-kenburns" />
         </div>
       )}
-      <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/10 to-transparent" />
-      {video && <Play className="absolute top-2 end-2 w-4 h-4 text-white fill-white/80" />}
+      <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent" />
+      <Play className="absolute top-2 end-2 w-4 h-4 text-white fill-white/80" />
       <div className="absolute bottom-0 inset-x-0 p-2 space-y-0.5">
         <p className="text-[10px] font-bold text-white line-clamp-2 leading-tight">{nameOf(p)}</p>
-        <p className="text-xs font-black text-amber-300">{fmtPrice(p.price, p.currency)}</p>
+        <p className="text-xs font-black text-white">{fmtPrice(p.price, p.currency)}</p>
       </div>
     </button>
   );
@@ -482,30 +481,63 @@ function ReelCard({ p }) {
 function DealCard({ p }) {
   const { fmtNum, fmtPrice, openProduct, nameOf } = useApp();
   return (
-    <button onClick={() => openProduct(p)} className="shrink-0 w-28 rounded-2xl overflow-hidden bg-zinc-900 border border-rose-500/30 text-start">
-      <div className="relative aspect-square bg-white">
+    <button onClick={() => openProduct(p)} className="shrink-0 w-[104px] text-start">
+      <div className="relative aspect-square bg-zinc-50 rounded-xl overflow-hidden">
         <ProductImage product={p} alt={nameOf(p)} className="w-full h-full !rounded-none" />
-        <span className="absolute top-1.5 start-1.5 text-[10px] font-black bg-rose-500 text-white px-1.5 py-0.5 rounded-md" dir="ltr">-{fmtNum(discountOf(p))}%</span>
+        <span className="absolute top-1 start-1 text-[10px] font-black bg-rose-600 text-white px-1.5 py-0.5 rounded" ><bdi dir="ltr">-{fmtNum(discountOf(p))}%</bdi></span>
       </div>
-      <div className="p-2">
-        <p className="text-[13px] font-black text-amber-400 leading-tight">{fmtPrice(p.price, p.currency)}</p>
-        <p className="text-[10px] text-zinc-500 line-through">{fmtPrice(p.originalPrice, p.currency)}</p>
-      </div>
+      <p className="mt-1 text-[14px] font-black text-rose-600 leading-tight">{fmtPrice(p.price, p.currency)}</p>
+      <p className="text-[10.5px] text-zinc-400 line-through">{fmtPrice(p.originalPrice, p.currency)}</p>
     </button>
   );
 }
 
-function SectionTitle({ icon: Icon, children, color = 'text-amber-400' }) {
+// عدّاد تنازلي لنهاية اليوم (عروض الفلاش بتتجدّد كل يوم مع الفريق)
+function Countdown() {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => { const id = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(id); }, []);
+  const end = new Date(now); end.setHours(24, 0, 0, 0);
+  const left = Math.max(0, Math.floor((end - now) / 1000));
+  const parts = [Math.floor(left / 3600), Math.floor((left % 3600) / 60), left % 60].map((n) => String(n).padStart(2, '0'));
   return (
-    <h2 className="text-sm font-black text-white flex items-center gap-1.5 px-4">
-      <Icon className={`w-4 h-4 ${color}`} />
-      <span>{children}</span>
-    </h2>
+    <span className="flex items-center gap-0.5" dir="ltr">
+      {parts.map((v, i) => (
+        <React.Fragment key={i}>
+          {i > 0 && <span className="text-rose-600 font-black text-xs">:</span>}
+          <span className="bg-rose-600 text-white text-[11px] font-black rounded px-1 py-0.5 tabular-nums">{v}</span>
+        </React.Fragment>
+      ))}
+    </span>
   );
 }
 
+function Panel({ title, icon: Icon, color = 'text-zinc-900', extra, children }) {
+  return (
+    <section className="mx-3 bg-white rounded-2xl p-3 space-y-2.5 shadow-[0_1px_3px_rgba(0,0,0,.05)]">
+      {title && (
+        <div className="flex items-center justify-between gap-2">
+          <h2 className={`text-[15px] font-black flex items-center gap-1.5 ${color}`}>
+            {Icon && <Icon className="w-4 h-4" />}<span>{title}</span>
+          </h2>
+          {extra}
+        </div>
+      )}
+      {children}
+    </section>
+  );
+}
+
+const CATEGORY_LOOK = {
+  all: { icon: LayoutGrid, bg: 'bg-purple-100', fg: 'text-purple-700' },
+  cameras: { icon: Camera, bg: 'bg-pink-100', fg: 'text-pink-600' },
+  printers: { icon: Printer, bg: 'bg-sky-100', fg: 'text-sky-600' },
+  frames: { icon: ImageIcon, bg: 'bg-amber-100', fg: 'text-amber-700' },
+  girls: { icon: Gem, bg: 'bg-rose-100', fg: 'text-rose-600' },
+  accessories: { icon: Film, bg: 'bg-emerald-100', fg: 'text-emerald-700' }
+};
+
 function StoreTab() {
-  const { fmtDate, t, fmtNum, catalog, products, category, setCategory, query, lang, nameOf, canInstall, install } = useApp();
+  const { fmtDate, t, fmtNum, catalog, products, category, setCategory, query, lang, canInstall, install } = useApp();
   const [extra, setExtra] = useState([]);      // منتجات إضافية من البحث المباشر
   const [page, setPage] = useState(0);
   const [hasMore, setHasMore] = useState(true);
@@ -567,71 +599,93 @@ function StoreTab() {
   const finished = !loading && (!API_URL || !hasMore) && localCount >= localMatches.length;
 
   return (
-    <div className="py-4 space-y-5">
+    <div className="py-3 space-y-3">
       {canInstall && !q && (
-        <div className="mx-4 rounded-2xl bg-gradient-to-r from-amber-500/20 to-purple-500/20 border border-amber-500/40 p-3 flex items-center gap-3">
-          <Smartphone className="w-6 h-6 text-amber-300 shrink-0" />
-          <p className="flex-1 text-xs font-bold text-zinc-100">{t('install.title')}</p>
-          <button onClick={install} className="px-3 py-1.5 rounded-xl bg-amber-400 text-black text-xs font-black">{t('install.button')}</button>
+        <div className="mx-3 rounded-2xl bg-white p-3 flex items-center gap-3 shadow-[0_1px_3px_rgba(0,0,0,.05)]">
+          <Smartphone className="w-6 h-6 text-purple-600 shrink-0" />
+          <p className="flex-1 text-xs font-bold text-zinc-800">{t('install.title')}</p>
+          <button onClick={install} className="px-3 py-1.5 rounded-full bg-gradient-to-r from-purple-600 to-pink-500 text-white text-xs font-black">{t('install.button')}</button>
         </div>
       )}
 
       {!q && catalog?.season && (
-        <div className="mx-4 rounded-2xl bg-gradient-to-r from-rose-500/25 via-amber-500/20 to-purple-500/25 border border-rose-400/40 p-3 flex items-center justify-between gap-3">
+        <div className="mx-3 rounded-2xl bg-gradient-to-r from-purple-600 via-fuchsia-500 to-pink-500 p-4 flex items-center justify-between gap-3 text-white shadow-md">
           <div>
-            <p className="text-sm font-black text-white">{t(`season.${catalog.season.id}`)}</p>
-            <p className="text-[11px] text-zinc-300">{t('season.pick')}</p>
+            <p className="text-base font-black">{t(`season.${catalog.season.id}`)}</p>
+            <p className="text-[11px] text-white/85">{t('season.pick')}</p>
           </div>
-          <span className="text-[11px] font-bold text-amber-200 shrink-0">{fmtDate(`${catalog.season.date}T12:00:00Z`).split(',')[0]}</span>
+          <span className="text-[11px] font-bold bg-white/20 rounded-full px-2.5 py-1 shrink-0">{new Intl.DateTimeFormat(LANGS[lang].locale, { day: 'numeric', month: 'long' }).format(new Date(`${catalog.season.date}T12:00:00Z`))}</span>
         </div>
       )}
 
-      {!q && reels.length > 0 && (
-        <section className="space-y-2">
-          <SectionTitle icon={Film} color="text-purple-400">{t('home.videos')}</SectionTitle>
-          <div className="flex gap-3 overflow-x-auto no-scrollbar px-4">
-            {reels.map((p) => <ReelCard key={p.id} p={p} />)}
+      {!q && (
+        <Panel>
+          <div className="flex gap-3 overflow-x-auto no-scrollbar">
+            {['all', ...CATEGORY_IDS].map((id) => {
+              const look = CATEGORY_LOOK[id];
+              const active = category === id;
+              return (
+                <button key={id} onClick={() => setCategory(id)} className="shrink-0 w-[68px] flex flex-col items-center gap-1">
+                  <span className={`w-12 h-12 rounded-full flex items-center justify-center ${look.bg} ${active ? 'ring-2 ring-purple-600 ring-offset-2' : ''}`}>
+                    <look.icon className={`w-5 h-5 ${look.fg}`} />
+                  </span>
+                  <span className={`text-[10.5px] leading-tight text-center line-clamp-2 ${active ? 'font-black text-purple-700' : 'text-zinc-700'}`}>{t(`cat.${id}`)}</span>
+                </button>
+              );
+            })}
           </div>
-        </section>
+        </Panel>
       )}
 
       {!q && deals.length > 0 && (
-        <section className="space-y-2">
-          <SectionTitle icon={Percent} color="text-rose-400">{t('home.deals')}</SectionTitle>
-          <div className="flex gap-3 overflow-x-auto no-scrollbar px-4">
+        <Panel title={t('home.flash')} icon={Zap} color="text-rose-600"
+          extra={<span className="flex items-center gap-1.5 text-[11px] text-zinc-500">{t('home.endsIn')}<Countdown /></span>}>
+          <div className="flex gap-2.5 overflow-x-auto no-scrollbar">
             {deals.map((p) => <DealCard key={p.id} p={p} />)}
           </div>
-        </section>
+        </Panel>
       )}
 
-      <div className="flex items-center gap-2 overflow-x-auto no-scrollbar px-4">
-        {['all', ...CATEGORY_IDS].map((id) => (
-          <button key={id} onClick={() => setCategory(id)}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap border transition ${category === id ? 'bg-amber-400 text-black border-amber-400' : 'bg-zinc-900 text-zinc-300 border-zinc-800'}`}>
-            {t(`cat.${id}`)}
-          </button>
-        ))}
-      </div>
+      {!q && reels.length > 0 && (
+        <Panel title={t('home.videos')} icon={Film} color="text-purple-700">
+          <div className="flex gap-2.5 overflow-x-auto no-scrollbar">
+            {reels.map((p) => <ReelCard key={p.id} p={p} />)}
+          </div>
+        </Panel>
+      )}
 
-      <section className="space-y-2">
-        <SectionTitle icon={q ? Search : TrendingUp}>
-          {q ? t('search.results', { n: fmtNum(grid.length) }) : t('home.forYou')}
-        </SectionTitle>
+      {q && (
+        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar px-3">
+          {['all', ...CATEGORY_IDS].map((id) => (
+            <button key={id} onClick={() => setCategory(id)}
+              className={`px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap border ${category === id ? 'bg-purple-600 text-white border-purple-600' : 'bg-white text-zinc-700 border-zinc-200'}`}>
+              {t(`cat.${id}`)}
+            </button>
+          ))}
+        </div>
+      )}
+
+      <section className="space-y-2.5">
+        <h2 className="flex items-center justify-center gap-2 text-[15px] font-black text-zinc-900 px-3">
+          <span className="h-px w-8 bg-zinc-300" />
+          {q ? t('search.results', { n: fmtNum(grid.length) }) : (category === 'all' ? t('home.moreToLove') : t(`cat.${category}`))}
+          <span className="h-px w-8 bg-zinc-300" />
+        </h2>
         {!catalog ? (
-          <p className="text-center text-sm text-zinc-400 py-10">{t('common.loading')}</p>
+          <p className="text-center text-sm text-zinc-500 py-10">{t('common.loading')}</p>
         ) : grid.length === 0 && !loading ? (
-          <div className="mx-4 bg-zinc-900/60 border border-zinc-800 rounded-3xl p-8 text-center space-y-2">
-            <Package className="w-10 h-10 text-zinc-600 mx-auto" />
-            <p className="text-sm text-zinc-300">{q ? t('search.none') : t('store.emptyCategory')}</p>
+          <div className="mx-3 bg-white rounded-2xl p-8 text-center space-y-2">
+            <Package className="w-10 h-10 text-zinc-300 mx-auto" />
+            <p className="text-sm text-zinc-600">{q ? t('search.none') : t('store.emptyCategory')}</p>
           </div>
         ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 px-4">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2 px-3">
             {grid.map((p) => <ProductCard key={p.id} p={p} />)}
           </div>
         )}
         <div ref={sentinel} className="h-8" />
-        {loading && <p className="text-center text-xs text-zinc-400 flex items-center justify-center gap-2"><Loader2 className="w-4 h-4 animate-spin" />{t('home.loadingMore')}</p>}
-        {finished && grid.length > 0 && <p className="text-center text-[11px] text-zinc-500">{t('home.end')}</p>}
+        {loading && <p className="text-center text-xs text-zinc-500 flex items-center justify-center gap-2"><Loader2 className="w-4 h-4 animate-spin" />{t('home.loadingMore')}</p>}
+        {finished && grid.length > 0 && <p className="text-center text-[11px] text-zinc-400">{t('home.end')}</p>}
       </section>
     </div>
   );
@@ -644,8 +698,8 @@ function MagicTab() {
     return (
       <div className="p-4 md:p-6 space-y-5">
         <div className="text-center space-y-1.5">
-          <h2 className="text-xl font-black text-white">{t('magic.title')}</h2>
-          <p className="text-xs text-zinc-400">{t('magic.subtitle')}</p>
+          <h2 className="text-xl font-black text-zinc-900">{t('magic.title')}</h2>
+          <p className="text-xs text-zinc-500">{t('magic.subtitle')}</p>
         </div>
         <div className="relative mx-auto max-w-sm rounded-3xl overflow-hidden border-2 border-amber-500/40 bg-zinc-950 aspect-[3/4] flex flex-col items-center justify-center p-6">
           <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,_var(--tw-gradient-stops))] from-purple-900/25 via-zinc-950 to-black" />
@@ -695,11 +749,11 @@ function MagicTab() {
         </div>
         <div className="max-w-sm mx-auto space-y-2">
           <button onClick={() => fileRef.current?.click()}
-            className="w-full text-xs bg-amber-500/20 text-amber-300 border border-amber-500/40 px-3 py-2.5 rounded-xl font-bold flex items-center justify-center gap-1.5">
+            className="w-full text-xs bg-purple-50 text-purple-700 border border-purple-200 px-3 py-2.5 rounded-xl font-bold flex items-center justify-center gap-1.5">
             <Upload className="w-3.5 h-3.5" /><span>{t('product.upload')}</span>
           </button>
           <textarea rows={2} value={message} onChange={(e) => setMessage(e.target.value)} placeholder={t('frame.messagePlaceholder')}
-            className="w-full bg-zinc-900 border border-zinc-800 rounded-xl p-2.5 text-xs text-zinc-200 outline-none focus:border-amber-400" />
+            className="w-full bg-white border border-zinc-200 rounded-xl p-2.5 text-xs text-zinc-800 outline-none focus:border-purple-500" />
         </div>
       </div>
     );
@@ -716,37 +770,37 @@ function AdvisorTab() {
       .slice(0, 9);
     return (
       <div className="p-4 md:p-6 space-y-5">
-        <div className="bg-gradient-to-r from-purple-950/60 to-zinc-900 border border-purple-500/30 rounded-2xl p-4 flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-purple-500/20 border border-purple-400/40 flex items-center justify-center shrink-0">
-            <Wand2 className="w-5 h-5 text-purple-300" />
+        <div className="bg-gradient-to-r from-purple-50 to-pink-50 border border-purple-200 rounded-2xl p-4 flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-white border border-purple-200 flex items-center justify-center shrink-0">
+            <Wand2 className="w-5 h-5 text-purple-600" />
           </div>
           <div>
-            <h2 className="text-sm font-black text-white">{t('advisor.title')}</h2>
-            <p className="text-[11px] text-zinc-400">{t('advisor.subtitle')}</p>
+            <h2 className="text-sm font-black text-zinc-900">{t('advisor.title')}</h2>
+            <p className="text-[11px] text-zinc-500">{t('advisor.subtitle')}</p>
           </div>
         </div>
         <div className="space-y-2">
-          <p className="text-xs font-bold text-zinc-300">{t('advisor.forWho')}</p>
+          <p className="text-xs font-bold text-zinc-700">{t('advisor.forWho')}</p>
           <div className="grid grid-cols-2 gap-2">
             {['her', 'kids', 'photo', 'home'].map((k) => (
               <button key={k} onClick={() => setWho(k)}
-                className={`py-2.5 rounded-xl text-xs font-bold border ${who === k ? 'bg-amber-400 text-black border-amber-400' : 'bg-zinc-900 text-zinc-300 border-zinc-800'}`}>
+                className={`py-2.5 rounded-xl text-xs font-bold border ${who === k ? 'bg-purple-600 text-white border-purple-600' : 'bg-white text-zinc-700 border-zinc-200'}`}>
                 {t(`advisor.${k}`)}
               </button>
             ))}
           </div>
         </div>
         <div className="space-y-2">
-          <div className="flex items-center justify-between text-xs font-bold text-zinc-300">
+          <div className="flex items-center justify-between text-xs font-bold text-zinc-700">
             <span>{t('advisor.budget')}</span>
-            <span className="text-amber-400">{fmtPrice(budget)}</span>
+            <span className="text-purple-600">{fmtPrice(budget)}</span>
           </div>
           <input type="range" min={50} max={1500} step={10} value={budget} onChange={(e) => setBudget(Number(e.target.value))}
-            className="w-full accent-amber-400" />
+            className="w-full accent-purple-600" />
         </div>
-        <p className="text-sm font-black text-white">{t('advisor.results', { n: fmtNum(results.length) })}</p>
+        <p className="text-sm font-black text-zinc-900">{t('advisor.results', { n: fmtNum(results.length) })}</p>
         {results.length === 0 ? (
-          <p className="text-xs text-zinc-400 bg-zinc-900/60 border border-zinc-800 rounded-2xl p-4">{t('advisor.none')}</p>
+          <p className="text-xs text-zinc-500 bg-white border border-zinc-200 rounded-2xl p-4">{t('advisor.none')}</p>
         ) : (
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
             {results.map((p) => <ProductCard key={p.id} p={p} />)}
@@ -761,32 +815,32 @@ function FavoritesTab() {
     const list = favItems;
     return (
       <div className="p-4 md:p-6 space-y-5">
-        <h2 className="text-xl font-black text-white flex items-center gap-2">
+        <h2 className="text-xl font-black text-zinc-900 flex items-center gap-2">
           <Heart className="w-5 h-5 text-rose-400" /><span>{t('fav.title')}</span>
         </h2>
         {list.length === 0 ? (
-          <div className="bg-zinc-900/60 border border-zinc-800 rounded-3xl p-8 text-center space-y-3">
-            <Gift className="w-12 h-12 text-zinc-600 mx-auto" />
-            <p className="text-sm font-bold text-zinc-300">{t('fav.empty')}</p>
+          <div className="bg-white border border-zinc-200 rounded-3xl p-8 text-center space-y-3">
+            <Gift className="w-12 h-12 text-zinc-300 mx-auto" />
+            <p className="text-sm font-bold text-zinc-700">{t('fav.empty')}</p>
             <p className="text-xs text-zinc-500">{t('fav.emptyHint')}</p>
-            <button onClick={() => go('store')} className="mt-2 px-5 py-2.5 rounded-xl bg-amber-400 text-black font-black text-xs">{t('fav.browse')}</button>
+            <button onClick={() => go('store')} className="mt-2 px-5 py-2.5 rounded-xl bg-purple-600 text-white font-black text-xs">{t('fav.browse')}</button>
           </div>
         ) : (
           <div className="space-y-3">
             {list.map((p) => (
-              <div key={p.id} className="bg-zinc-900 border border-zinc-800 rounded-2xl p-3 flex items-center gap-3">
+              <div key={p.id} className="bg-white border border-zinc-200 rounded-2xl p-3 flex items-center gap-3">
                 <button onClick={() => openProduct(p)} className="w-16 h-16 rounded-xl bg-white flex items-center justify-center shrink-0 overflow-hidden">
                   <ProductImage product={p} alt={nameOf(p)} className="w-14 h-14" />
                 </button>
                 <div className="flex-1 min-w-0 space-y-1">
-                  <h3 className="text-xs font-extrabold text-white line-clamp-2">{nameOf(p)}</h3>
-                  <span className="text-sm font-black text-amber-400">{fmtPrice(p.price, p.currency)}</span>
+                  <h3 className="text-xs font-extrabold text-zinc-900 line-clamp-2">{nameOf(p)}</h3>
+                  <span className="text-sm font-black text-purple-600">{fmtPrice(p.price, p.currency)}</span>
                 </div>
                 <div className="flex flex-col gap-1.5 shrink-0">
-                  <button onClick={() => buy(p)} className="px-3 py-1.5 rounded-xl bg-amber-400 text-black text-[11px] font-black flex items-center gap-1">
+                  <button onClick={() => buy(p)} className="px-3 py-1.5 rounded-xl bg-purple-600 text-white text-[11px] font-black flex items-center gap-1">
                     {t('product.buy')} <ExternalLink className="w-3 h-3" />
                   </button>
-                  <button onClick={() => toggleFavorite(p)} className="px-3 py-1.5 rounded-xl bg-zinc-800 text-zinc-300 text-[11px] font-bold flex items-center gap-1">
+                  <button onClick={() => toggleFavorite(p)} className="px-3 py-1.5 rounded-xl bg-zinc-100 text-zinc-700 text-[11px] font-bold flex items-center gap-1">
                     <Trash2 className="w-3 h-3" /> {t('fav.remove')}
                   </button>
                 </div>
@@ -802,16 +856,16 @@ function SettingsTab() {
   const { t, lang, dir, BackIcon, fmtNum, fmtPrice, fmtDate, catalog, products, isDemo, nameOf, category, setCategory, favorites, setLang, toggleFavorite, buy, openProduct, go, fileRef, uploadedImage, message, setMessage, shownMessage, visible, setSelected, showToast, favItems, query, canInstall, install } = useApp();
     return (
       <div className="p-4 md:p-6 space-y-5">
-        <h2 className="text-xl font-black text-white flex items-center gap-2">
-          <Settings className="w-5 h-5 text-amber-400" /><span>{t('settings.title')}</span>
+        <h2 className="text-xl font-black text-zinc-900 flex items-center gap-2">
+          <Settings className="w-5 h-5 text-purple-600" /><span>{t('settings.title')}</span>
         </h2>
 
-        <section className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 space-y-3">
-          <p className="text-xs font-bold text-zinc-300 flex items-center gap-1.5"><Globe className="w-4 h-4 text-amber-400" />{t('settings.language')}</p>
+        <section className="bg-white border border-zinc-200 rounded-2xl p-4 space-y-3">
+          <p className="text-xs font-bold text-zinc-700 flex items-center gap-1.5"><Globe className="w-4 h-4 text-purple-600" />{t('settings.language')}</p>
           <div className="grid grid-cols-3 gap-2">
             {Object.entries(LANGS).map(([code, info]) => (
               <button key={code} onClick={() => setLang(code)} lang={code} dir={info.dir}
-                className={`py-3 rounded-xl text-sm font-bold border flex items-center justify-center gap-1.5 ${lang === code ? 'bg-amber-400 text-black border-amber-400' : 'bg-zinc-950 text-zinc-300 border-zinc-800'}`}>
+                className={`py-3 rounded-xl text-sm font-bold border flex items-center justify-center gap-1.5 ${lang === code ? 'bg-purple-600 text-white border-purple-600' : 'bg-zinc-50 text-zinc-700 border-zinc-200'}`}>
                 {lang === code && <Check className="w-4 h-4" />}
                 {info.name}
               </button>
@@ -819,14 +873,14 @@ function SettingsTab() {
           </div>
         </section>
 
-        <section className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 space-y-3">
-          <p className="text-xs font-bold text-zinc-300 flex items-center gap-1.5"><Smartphone className="w-4 h-4 text-amber-400" />{t('install.title')}</p>
+        <section className="bg-white border border-zinc-200 rounded-2xl p-4 space-y-3">
+          <p className="text-xs font-bold text-zinc-700 flex items-center gap-1.5"><Smartphone className="w-4 h-4 text-purple-600" />{t('install.title')}</p>
           {canInstall ? (
-            <button onClick={install} className="w-full py-2.5 rounded-xl bg-amber-400 text-black font-black text-xs flex items-center justify-center gap-1.5">
+            <button onClick={install} className="w-full py-2.5 rounded-xl bg-purple-600 text-white font-black text-xs flex items-center justify-center gap-1.5">
               <Download className="w-4 h-4" />{t('install.button')}
             </button>
           ) : (
-            <p className="text-[11px] text-zinc-400 leading-relaxed">{t('install.hint')}</p>
+            <p className="text-[11px] text-zinc-500 leading-relaxed">{t('install.hint')}</p>
           )}
         </section>
 
@@ -962,29 +1016,35 @@ export default function App() {
 
   return (
     <AppCtx.Provider value={ctx}>
-    <div dir={dir} lang={lang} className={`min-h-screen bg-[#09090B] text-zinc-100 flex justify-center ${lang === 'he' ? 'font-[Heebo,Cairo,sans-serif]' : 'font-sans'}`}>
-      <div className="w-full max-w-md md:max-w-2xl lg:max-w-5xl bg-[#0D0D12] min-h-screen border-x border-zinc-800/80 flex flex-col relative pb-24">
+    <div dir={dir} lang={lang} className={`min-h-screen bg-[#F2F2F5] text-zinc-900 flex justify-center ${lang === 'he' ? 'font-[Heebo,Cairo,sans-serif]' : 'font-sans'}`}>
+      <div className="w-full max-w-md md:max-w-2xl lg:max-w-5xl bg-[#F2F2F5] min-h-screen flex flex-col relative pb-24">
         {toast && (
-          <div className="fixed top-20 inset-x-0 mx-auto z-50 bg-gradient-to-r from-amber-500 to-amber-600 text-black font-bold px-5 py-3 rounded-2xl shadow-2xl flex items-center gap-2 text-sm animate-toast w-[90%] max-w-md justify-center">
+          <div className="fixed top-20 inset-x-0 mx-auto z-50 bg-zinc-900/90 text-white font-bold px-5 py-3 rounded-2xl shadow-2xl flex items-center gap-2 text-sm animate-toast w-[90%] max-w-md justify-center">
             <Sparkles className="w-4 h-4 shrink-0" /><span>{toast}</span>
           </div>
         )}
 
-        <header className="sticky top-0 z-40 bg-[#0D0D12]/95 backdrop-blur-xl border-b border-zinc-800/80 px-4 pt-3 pb-2.5 space-y-2.5">
+        <header className="sticky top-0 z-40 bg-gradient-to-r from-purple-700 via-fuchsia-600 to-pink-500 px-3 pt-3 pb-3 space-y-2.5 shadow-md">
           <div className="flex items-center justify-between gap-2">
             <button className="flex items-center gap-2" onClick={() => { setQueryInput(''); go('store'); }}>
-              <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-400 via-amber-500 to-purple-600 flex items-center justify-center">
-                <Sparkles className="w-5 h-5 text-black" />
+              <div className="w-9 h-9 rounded-xl bg-white flex items-center justify-center shadow">
+                <Sparkles className="w-5 h-5 text-fuchsia-600" />
               </div>
               <div className="text-start">
-                <h1 className="text-base font-black bg-gradient-to-l from-amber-200 via-amber-400 to-purple-300 bg-clip-text text-transparent leading-tight">{t('app.name')}</h1>
-                <p className="text-[10px] text-zinc-400">{t('app.tagline')}</p>
+                <h1 className="text-base font-black text-white leading-tight">{t('app.name')}</h1>
+                <p className="text-[10px] text-white/80">{t('app.tagline')}</p>
               </div>
+            </button>
+            <button onClick={() => go('favorites')} aria-label={t('nav.favorites')} className="relative p-2 text-white">
+              <Heart className="w-6 h-6" />
+              {favorites.length > 0 && (
+                <span className="absolute top-0.5 end-0.5 min-w-4 h-4 px-1 rounded-full bg-white text-rose-600 text-[10px] font-black flex items-center justify-center">{fmtNum(favorites.length)}</span>
+              )}
             </button>
           </div>
           {/* شريط البحث */}
           <form role="search" onSubmit={(e) => { e.preventDefault(); setQuery(queryInput.trim().slice(0, 80)); go('store'); }}
-            className="flex items-center gap-2 bg-zinc-900 border border-zinc-700 focus-within:border-amber-400 rounded-2xl px-3">
+            className="flex items-center gap-1 bg-white rounded-full p-1 ps-3.5 shadow">
             <Search className="w-4 h-4 text-zinc-400 shrink-0" />
             <input
               type="search"
@@ -995,13 +1055,16 @@ export default function App() {
               placeholder={t('search.placeholder')}
               aria-label={t('search.placeholder')}
               enterKeyHint="search"
-              className="flex-1 bg-transparent py-2.5 text-sm text-white outline-none placeholder:text-zinc-500 min-w-0"
+              className="flex-1 bg-transparent py-1.5 text-sm text-zinc-900 outline-none placeholder:text-zinc-400 min-w-0"
             />
             {queryInput && (
               <button type="button" aria-label={t('search.clear')} onClick={() => { setQueryInput(''); setQuery(''); }} className="p-1 text-zinc-400">
                 <X className="w-4 h-4" />
               </button>
             )}
+            <button type="submit" className="shrink-0 rounded-full bg-gradient-to-r from-purple-600 to-pink-500 text-white text-xs font-black px-4 py-2">
+              {t('search.button')}
+            </button>
           </form>
         </header>
 
@@ -1019,19 +1082,19 @@ export default function App() {
           )}
         </main>
 
-        <p className="px-4 pt-3 text-center text-[10px] text-zinc-500">{t('disclosure')}</p>
+        <p className="px-4 pt-3 text-center text-[10px] text-zinc-400">{t('disclosure')}</p>
         <p className="px-4 pb-3 pt-1 text-center text-[10px] text-zinc-500 space-x-3 rtl:space-x-reverse">
           <a href="./about.html" className="underline">{t('footer.about')}</a>
           <a href="./privacy.html" className="underline">{t('footer.privacy')}</a>
         </p>
 
-        <nav className="fixed bottom-0 inset-x-0 mx-auto w-full max-w-md md:max-w-2xl lg:max-w-5xl bg-[#0D0D12]/95 backdrop-blur-xl border-t border-zinc-800/90 px-2 py-2 z-40">
+        <nav className="fixed bottom-0 inset-x-0 mx-auto w-full max-w-md md:max-w-2xl lg:max-w-5xl bg-white/95 backdrop-blur-xl border-t border-zinc-200 px-2 py-2 z-40">
           <div className="grid grid-cols-5 gap-1">
             {navItems.map(({ id, icon: Icon, count }) => {
               const active = !selected && tab === id;
               return (
                 <button key={id} onClick={() => go(id)}
-                  className={`relative flex flex-col items-center justify-center py-1.5 rounded-2xl transition ${active ? 'text-amber-400 bg-amber-500/10' : 'text-zinc-400'}`}>
+                  className={`relative flex flex-col items-center justify-center py-1.5 rounded-2xl transition ${active ? 'text-purple-700' : 'text-zinc-500'}`}>
                   <Icon className="w-5 h-5" />
                   <span className="text-[10px] font-bold mt-1 leading-tight text-center">{t(`nav.${id}`)}</span>
                   {count > 0 && (
