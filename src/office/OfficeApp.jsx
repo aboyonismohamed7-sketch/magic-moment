@@ -15,7 +15,8 @@ const VAULT_URL = '../data/office.enc';
 const loadVault = () => fetch(VAULT_URL, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
 const MAX_TRIES = 5;
 const LOCK_MINUTES = 15;
-const DEMO_STEP_MS = 1600;
+// العرض كله بياخد حوالي نص دقيقة مهما كبر الفريق
+const DEMO_STEP_MS = Math.max(150, Math.round(30000 / STAFF.length));
 
 const store = {
   get(k, f) { try { const v = localStorage.getItem(k); return v == null ? f : JSON.parse(v); } catch { return f; } },
@@ -39,6 +40,7 @@ const localParams = (t, params = {}) => ({
   ...(params.page ? { page: t(`page.${params.page}`) } : {}),
   ...(params.id && t(`season.${params.id}`) !== `season.${params.id}` ? { name: t(`season.${params.id}`) } : {}),
   ...(params.cat && t(`cat.${params.cat}`) !== `cat.${params.cat}` ? { cat: t(`cat.${params.cat}`) } : {}),
+  ...(params.what ? { what: t(`psy.what.${params.what}`) } : {}),
   ...(params.lang && LANGS[params.lang] ? { lang: LANGS[params.lang].name } : {})
 });
 
@@ -206,6 +208,7 @@ function OfficeFloor({ t, status, fmtDate, earnings }) {
   };
   const night = now.getHours() < 6 || now.getHours() >= 19;
   const finished = playing && demoStep >= STAFF.length;
+  const [openDepts, setOpenDepts] = useState({});
   const totals = status?.totals || {};
 
   return (
@@ -276,13 +279,16 @@ function OfficeFloor({ t, status, fmtDate, earnings }) {
 
       {/* الأقسام */}
       {DEPARTMENTS.map((dept) => {
-        const members = STAFF.map((m, i) => ({ ...m, i })).filter((m) => m.dept === dept);
+        const all = STAFF.map((m, i) => ({ ...m, i })).filter((m) => m.dept === dept);
+        // الأقسام الكبيرة بتبيّن أول 8 وبتنفتح بكبسة
+        const big = all.length > 12;
+        const members = big && !openDepts[dept] ? all.slice(0, 8) : all;
         return (
           <section key={dept} className="rounded-3xl border border-zinc-800 bg-gradient-to-b from-[#171C22] to-[#0F1316] p-3 space-y-3">
             <h2 className="text-sm font-black text-white flex items-center gap-2 px-1">
               {dept === 'management' ? <Crown className="w-4 h-4 text-amber-400" /> : <Building2 className="w-4 h-4 text-emerald-400" />}
               {t(`dept.${dept}`)}
-              <span className="text-[10px] font-bold text-zinc-500">({members.length})</span>
+              <span className="text-[10px] font-bold text-zinc-500">({all.length})</span>
             </h2>
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
               {members.map((m) => {
@@ -306,6 +312,12 @@ function OfficeFloor({ t, status, fmtDate, earnings }) {
                 );
               })}
             </div>
+            {big && (
+              <button onClick={() => setOpenDepts((o) => ({ ...o, [dept]: !o[dept] }))}
+                className="w-full py-2 rounded-xl border border-zinc-700 text-xs font-bold text-emerald-300">
+                {openDepts[dept] ? t('office.showLess') : t('office.showAll', { n: all.length })}
+              </button>
+            )}
           </section>
         );
       })}

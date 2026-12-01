@@ -11,7 +11,7 @@ import { sanitizeList, sanitizeProduct, sanitizeSeason } from './security.js';
 // =====================================================================
 // إعدادات عامة
 // =====================================================================
-const APP_VERSION = '4.0.0';
+const APP_VERSION = '4.1.0';
 // رابط خدمة البحث المباشر (اختياري). بدونه التطبيق بيشتغل بالمنتجات اللي جابها الفريق
 const API_URL = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
 const PAGE_SIZE = 20;
@@ -1062,7 +1062,7 @@ function TryCamera({ p, onClose }) {
 
 function AdvisorTab() {
   const { t, lang, dir, BackIcon, fmtNum, fmtPrice, fmtDate, catalog, products, isDemo, nameOf, category, setCategory, favorites, setLang, toggleFavorite, buy, openProduct, go, fileRef, uploadedImage, message, setMessage, shownMessage, visible, setSelected, showToast, favItems, query, canInstall, install } = useApp();
-    const [who, setWho] = useState('her');
+    const { advisorWho: who, setAdvisorWho: setWho } = useApp();
     const [budget, setBudget] = useState(400);
     const map = { her: ['girls', 'frames', 'cameras', 'printers'], kids: ['cameras', 'printers', 'accessories'], photo: ['cameras', 'printers', 'accessories'], home: ['frames', 'printers'] };
     const results = products
@@ -1245,6 +1245,26 @@ export default function App() {
   const [favItems, setFavItems] = useState(() => sanitizeList(store.get('mm.favItems', [])));
   const favorites = useMemo(() => favItems.map((p) => p.id), [favItems]);
   const [query, setQuery] = useState('');
+  const [advisorWho, setAdvisorWho] = useState('her');
+  // شاشة الترحيب لأول زيارة (سؤال صغير بيخلّي الزائر يكمّل)
+  const [welcome, setWelcome] = useState(() => !store.get('mm.welcomed', false));
+  const closeWelcome = (pick) => {
+    store.set('mm.welcomed', true);
+    setWelcome(false);
+    if (pick) { setAdvisorWho(pick); setTab('advisor'); }
+  };
+  // تذكير التثبيت بعد ما الزائر يتصفّح شوي (مش أول ما يفتح)
+  const [nudge, setNudge] = useState(false);
+  useEffect(() => {
+    if (welcome) return undefined;
+    const visits = store.get('mm.visits', 0) + 1;
+    store.set('mm.visits', visits);
+    const dismissed = store.get('mm.nudgeAt', 0);
+    if (Date.now() - dismissed < 3 * 864e5) return undefined;
+    const id = setTimeout(() => setNudge(true), visits > 1 ? 8000 : 40000);
+    return () => clearTimeout(id);
+  }, [welcome]);
+  const closeNudge = () => { store.set('mm.nudgeAt', Date.now()); setNudge(false); };
   const [queryInput, setQueryInput] = useState('');
   const [installEvent, setInstallEvent] = useState(null);
   const [toast, setToast] = useState(null);
@@ -1338,7 +1358,7 @@ export default function App() {
   // =====================================================================
   // الهيكل
   // =====================================================================
-  const ctx = { t, lang, dir, BackIcon, fmtNum, fmtPrice, fmtDate, catalog, products, isDemo, nameOf, category, setCategory, favorites, favItems, setLang, toggleFavorite, buy, openProduct, go, fileRef, uploadedImage, message, setMessage, shownMessage, visible, setSelected, showToast, query, canInstall, install, boxItems, inBox, toggleBox, removeFromBox, clearBox, addManyToBox };
+  const ctx = { t, lang, dir, BackIcon, fmtNum, fmtPrice, fmtDate, catalog, products, isDemo, nameOf, category, setCategory, favorites, favItems, setLang, toggleFavorite, buy, openProduct, go, fileRef, uploadedImage, message, setMessage, shownMessage, visible, setSelected, showToast, query, canInstall, install, boxItems, inBox, toggleBox, removeFromBox, clearBox, addManyToBox, advisorWho, setAdvisorWho };
 
   const navItems = [
     { id: 'store', icon: Home },
@@ -1408,6 +1428,38 @@ export default function App() {
             ))}
           </div>
         </header>
+
+        {welcome && (
+          <div className="fixed inset-0 z-[70] bg-gradient-to-b from-orange-400 via-rose-500 to-fuchsia-700 flex flex-col items-center justify-center p-6 text-white text-center animate-fadeIn">
+            <img src="./icons/logo.svg" alt="" className="w-28 h-28 rounded-[2rem] shadow-2xl animate-popIn" />
+            <h2 className="mt-5 text-2xl font-black">{t('welcome.title')}</h2>
+            <p className="mt-1 text-sm text-white/90 max-w-xs">{t('welcome.subtitle')}</p>
+            <p className="mt-7 text-base font-black">{t('welcome.ask')}</p>
+            <div className="mt-3 grid grid-cols-2 gap-2.5 w-full max-w-xs">
+              {[['her', '💝'], ['kids', '🧸'], ['photo', '📸'], ['home', '🏡']].map(([k, emoji]) => (
+                <button key={k} onClick={() => closeWelcome(k)} className="bg-white text-zinc-900 rounded-2xl py-3.5 font-black text-sm shadow-lg active:scale-95 transition">
+                  <span className="block text-2xl mb-0.5">{emoji}</span>{t(`advisor.${k}`)}
+                </button>
+              ))}
+            </div>
+            <button onClick={() => closeWelcome(null)} className="mt-5 text-sm font-bold text-white/90 underline underline-offset-4">{t('welcome.skip')}</button>
+            <p className="mt-6 text-[11px] text-white/80">{t('welcome.trust')}</p>
+          </div>
+        )}
+
+        {nudge && !welcome && (
+          <div className="fixed bottom-[76px] inset-x-0 mx-auto z-50 w-[94%] max-w-sm bg-white rounded-2xl shadow-2xl border border-zinc-100 p-3 flex items-center gap-3 animate-popIn">
+            <img src="./icons/logo.svg" alt="" className="w-12 h-12 rounded-xl shrink-0" />
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-black text-zinc-900">{t('nudge.title')}</p>
+              <p className="text-[11px] text-zinc-500 leading-snug">{t('nudge.text')}</p>
+            </div>
+            <div className="flex flex-col gap-1 shrink-0">
+              <button onClick={() => { if (canInstall) install(); else go('account'); closeNudge(); }} className="px-3 py-1.5 rounded-full bg-gradient-to-r from-orange-600 to-rose-600 text-white text-xs font-black">{t('install.button')}</button>
+              <button onClick={closeNudge} className="text-[11px] text-zinc-500">{t('nudge.later')}</button>
+            </div>
+          </div>
+        )}
 
         <input ref={fileRef} type="file" accept="image/*" onChange={onUpload} className="hidden" />
 
