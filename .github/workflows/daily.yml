@@ -22,6 +22,7 @@ jobs:
     timeout-minutes: 120
     permissions:
       contents: write
+      issues: write
     steps:
       - uses: actions/checkout@v4
 
@@ -43,16 +44,8 @@ jobs:
           ALIEXPRESS_APP_SECRET: ${{ secrets.ALIEXPRESS_APP_SECRET }}
           ALIEXPRESS_TRACKING_ID: ${{ secrets.ALIEXPRESS_TRACKING_ID }}
           FAL_KEY: ${{ secrets.FAL_KEY }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: npm run team
-
-      - name: Save the team's work
-        if: github.event_name != 'push'
-        run: |
-          git config user.name "magic-moment-team"
-          git config user.email "team@users.noreply.github.com"
-          git add public/data public/videos || true
-          git diff --cached --quiet || git commit -m "Daily products update $(date -u +%F)"
-          git push || true
 
       - name: Build app
         env:
@@ -64,6 +57,26 @@ jobs:
             export VITE_ADMIN_PIN_HASH=$(printf %s "$ADMIN_PIN" | sha256sum | cut -d' ' -f1)
           fi
           npm run build
+
+      - name: Install browser for the design check
+        run: npx playwright install --with-deps chromium
+        continue-on-error: true
+
+      - name: Design check (Nadine)
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node pipeline/designer.js
+        continue-on-error: true
+
+      - name: Save the team's work
+        if: github.event_name != 'push'
+        run: |
+          git config user.name "magic-moment-team"
+          git config user.email "team@users.noreply.github.com"
+          git add public/data public/videos || true
+          git diff --cached --quiet || git commit -m "Daily products update $(date -u +%F)"
+          git push || true
+
 
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

@@ -10,6 +10,7 @@ import {
 } from './config.js';
 import { hasAliExpressKeys, hotProducts, affiliateLink } from './aliexpress.js';
 import { hasFalKey, generateVideo, downloadTo } from './video.js';
+import { loadRequests, replyAndClose } from './requests.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DATA_DIR = path.join(ROOT, 'public', 'data');
@@ -62,12 +63,20 @@ async function main() {
   const prevById = new Map(previous.products.map((p) => [p.id, p]));
 
   E.manager.start();
+  // طلبات صاحب المتجر من الدردشة
+  let requests = [];
+  try { requests = await loadRequests(); } catch (err) { E.manager.log('error', { message: `requests: ${err.message}` }); }
   if (!hasAliExpressKeys()) {
     for (const id of STAFF) { E[id].log('waitingKeys'); E[id].done(0, 'waiting'); }
-    await writeStatus({ t0, mode: 'demo', totals: { products: previous.products.length, newProducts: 0, videosMade: 0, videoCostUsd: 0 } });
+    await writeStatus({
+      t0, mode: 'demo',
+      totals: { products: previous.products.length, newProducts: 0, videosMade: 0, videoCostUsd: 0 },
+      requests: requests.map((r) => ({ number: r.number, query: r.query, status: 'pending', found: 0 }))
+    });
     return;
   }
   E.manager.log('started');
+  if (requests.length) E.manager.log('requests', { count: requests.length });
 
   // 1) صيّاد المنتجات
   E.scout.start();
@@ -81,6 +90,16 @@ async function main() {
         for (const it of found) items.push({ id: String(it.product_id), category: cat.id, en: it });
       } catch (err) { E.scout.log('error', { message: `${kw}: ${err.message}` }); }
     }
+  }
+  // طلبات البحث الخاصة من صاحب المتجر
+  for (const r of requests) {
+    try {
+      const found = await hotProducts({ keywords: r.query, language: LANGUAGES.en, currency: CURRENCY, shipTo: SHIP_TO_COUNTRY });
+      queries++;
+      // نحطهم بأول القائمة عشان مزيل التكرار يخلّي نسخة الطلب
+      items.unshift(...found.map((it) => ({ id: String(it.product_id), category: 'girls', en: it, request: r.number })));
+      E.scout.log('searchedRequest', { query: r.query, count: found.length });
+    } catch (err) { E.scout.log('error', { message: `${r.query}: ${err.message}` }); }
   }
   E.scout.log('found', { count: items.length, queries });
   E.scout.done(items.length, items.length ? 'done' : 'error');
@@ -123,8 +142,15 @@ async function main() {
     if (k.positive < QUALITY.minPositiveRate || k.sales < QUALITY.minSales || !k.en.product_main_image_url) { rejected++; continue; }
     (byCat[k.category] ||= []).push(k);
   }
-  let kept = Object.values(byCat).flatMap((list) => list.sort((a, b) => b.sales - a.sales).slice(0, QUALITY.perCategory));
-  kept = kept.sort((a, b) => b.sales - a.sales).slice(0, QUALITY.maxTotal);
+  // منتجات الطلبات الخاصة بتنحفظ لحالها (لحد 6 لكل طلب) فوق السقف العادي
+  const requested = [];
+  for (const r of requests) {
+    const mine = Object.values(byCat).flat().filter((k) => k.request === r.number).sort((a, b) => b.sales - a.sales).slice(0, 6);
+    requested.push(...mine);
+  }
+  const requestedIds = new Set(requested.map((k) => k.id));
+  let kept = Object.values(byCat).flatMap((list) => list.filter((k) => !requestedIds.has(k.id)).sort((a, b) => b.sales - a.sales).slice(0, QUALITY.perCategory));
+  kept = [...requested, ...kept.sort((a, b) => b.sales - a.sales).slice(0, QUALITY.maxTotal)];
   E.curator.log('kept', { kept: kept.length, rejected });
   E.curator.done(kept.length);
 
@@ -311,6 +337,7 @@ async function main() {
       commissionRate: num(e.commission_rate) / 100,
       videos: (videos.get(k.id) || []).filter(Boolean),
       deal: dealIds.has(k.id),
+      requested: Boolean(k.request),
       trending: trending.has(k.id),
       priceDrop: priceDrop.get(k.id) || 0,
       addedAt: prevById.get(k.id)?.addedAt || now,
@@ -374,10 +401,21 @@ async function main() {
   E.manager.log('finished', { seconds: Math.round((Date.now() - t0) / 1000), health });
   E.manager.done(STAFF.length - 1, health >= 80 ? 'done' : 'warning');
 
-  await writeStatus({ t0, mode: 'live', totals: { products: products.length, newProducts: added, videosMade, videoCostUsd, health } });
+  // المدير بيرد على كل طلب وبيسكّره
+  const requestResults = [];
+  for (const r of requests) {
+    const found = kept.filter((k) => k.request === r.number && keepIds.has(k.id)).length;
+    const text = found
+      ? `✅ سامي دوّر على «${r.query}» ولقى ${found} منتجاً، وصاروا بالمتجر.\n\n✅ סמי חיפש "${r.query}" ומצא ${found} מוצרים, והם כבר בחנות.\n\n✅ Sami searched for "${r.query}" and found ${found} products. They're now in the store.`
+      : `ℹ️ سامي دوّر على «${r.query}» بس ما لقى منتجات بجودة كافية.\n\nℹ️ סמי חיפש "${r.query}" אבל לא מצא מוצרים באיכות מספיקה.\n\nℹ️ Sami searched for "${r.query}" but found no products of good enough quality.`;
+    try { await replyAndClose(r.number, text); } catch (err) { E.manager.log('error', { message: `reply #${r.number}: ${err.message}` }); }
+    requestResults.push({ number: r.number, query: r.query, status: 'done', found });
+  }
+
+  await writeStatus({ t0, mode: 'live', totals: { products: products.length, newProducts: added, videosMade, videoCostUsd, health }, requests: requestResults });
 }
 
-async function writeStatus({ t0, mode, totals }) {
+async function writeStatus({ t0, mode, totals, requests = [] }) {
   const next = new Date();
   next.setUTCDate(next.getUTCDate() + 1);
   next.setUTCHours(3, 17, 0, 0);
@@ -388,6 +426,7 @@ async function writeStatus({ t0, mode, totals }) {
     durationSec: Math.round((Date.now() - t0) / 1000),
     mode,
     totals,
+    requests,
     employees: STAFF.map((id) => team[id])
   }, null, 2));
 }

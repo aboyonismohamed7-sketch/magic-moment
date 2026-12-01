@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   Building2, FileText, BarChart3, Settings, Play, Pause, Lock, LogOut, Globe, Check, Clock,
-  AlertTriangle, Smartphone, Download, ExternalLink, Sparkles, Crown
+  AlertTriangle, Smartphone, Download, ExternalLink, Sparkles, Crown, MessageCircle, Send
 } from 'lucide-react';
 import { LANGS } from '../i18n.js';
 import { sha256 } from '../security.js';
@@ -30,6 +30,14 @@ const detectLang = () => {
   const nav = navigator.language || 'ar';
   return nav.startsWith('he') || nav.startsWith('iw') ? 'he' : nav.startsWith('en') ? 'en' : 'ar';
 };
+
+// ترجمة قيم داخل الرسائل (نوع المشكلة، الصفحة، اللغة)
+const localParams = (t, params = {}) => ({
+  ...params,
+  ...(params.type ? { type: t(`dtype.${params.type}`) } : {}),
+  ...(params.page ? { page: t(`page.${params.page}`) } : {}),
+  ...(params.lang && LANGS[params.lang] ? { lang: LANGS[params.lang].name } : {})
+});
 
 const STATUS_DOT = { working: 'bg-sky-400 animate-pulse', done: 'bg-emerald-400', error: 'bg-rose-500', warning: 'bg-orange-400', waiting: 'bg-amber-400', idle: 'bg-zinc-500' };
 const STATUS_CHIP = {
@@ -168,7 +176,7 @@ function OfficeFloor({ t, status, fmtDate }) {
     if (!entry) return t('office.noNews');
     let key = entry.key === 'skipped' ? `log.skipped.${entry.params?.reason}` : `log.${entry.key}`;
     if (female && t(`${key}.f`) !== `${key}.f`) key = `${key}.f`;
-    return t(key, entry.params);
+    return t(key, localParams(t, entry.params));
   };
   const stateOf = (id, i) => {
     if (!playing) return real[id]?.status || 'idle';
@@ -289,7 +297,7 @@ function Reports({ t, status }) {
         const logText = (entry) => {
           let key = entry.key === 'skipped' ? `log.skipped.${entry.params?.reason}` : `log.${entry.key}`;
           if (m.female && t(`${key}.f`) !== `${key}.f`) key = `${key}.f`;
-          return t(key, entry.params);
+          return t(key, localParams(t, entry.params));
         };
         return (
           <div key={m.id} className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 space-y-2">
@@ -380,6 +388,172 @@ function OfficeSettings({ t, lang, setLang, logout, canInstall, install }) {
   );
 }
 
+// --- الدردشة مع الفريق: الأجوبة من تقارير الفريق الحقيقية (مش ذكاء اصطناعي) ---
+const REPO = import.meta.env.VITE_REPO || 'aboyonismohamed7-sketch/magic-moment';
+const REQUEST_PREFIX = '[طلب للفريق]';
+const INTENTS = [
+  ['search', /^(?:ابحث|ابحثي|دوّر|دور|فتّش|فتش|חפש|חפשי|search)(?:\s+(?:عن|על|for))?\s+(.{2,60})$/i],
+  ['products', /كم منتج|عدد المنتجات|كم المنتجات|כמה מוצרים|how many products|products count/i],
+  ['best', /الأكثر مبيع|اكثر مبيع|أكثر مبيع|רב.?המכר|best.?sell|top seller/i],
+  ['deals', /تنزيل|خصم|عروض|מבצע|הנח|deal|discount|sale/i],
+  ['commission', /عمول|ربح|أرباح|ارباح|עמל|רווח|commission|profit|earn/i],
+  ['design', /تصميم|ديكور|الشكل|עיצוב|design|decor|look/i],
+  ['videos', /فيديو|סרטו|וידאו|video/i],
+  ['problems', /مشاكل|مشكلة|خطأ|أخطاء|اخطاء|בעי|שגיא|problem|error|issue/i],
+  ['shift', /دوام|متى|משמרת|מתי|shift|when|next/i],
+  ['team', /فريق|موظف|مين|צוות|עובד|team|employee|staff|who/i],
+  ['hello', /مرحب|اهلا|أهلا|هاي|السلام|صباح|مساء|שלום|היי|בוקר|^hi\b|hello|hey/i]
+];
+
+function answer(text, { t, status, products, fmtDate, fmtMoney, lang }) {
+  const msg = text.trim();
+  const [intent, match] = INTENTS.map(([name, re]) => [name, msg.match(re)]).find(([, m]) => m) || ['unknown', null];
+  const byId = Object.fromEntries((status?.employees || []).map((e) => [e.id, e]));
+  const nameOf = (p) => p.names?.[lang] || p.names?.en || '';
+  const demo = status?.mode === 'demo';
+  switch (intent) {
+    case 'search': {
+      const q = match[1].replace(/[^\p{L}\p{N}\s-]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
+      return { from: 'scout', text: t('chat.a.search', { q }), request: q };
+    }
+    case 'products':
+      return { from: 'publisher', text: `${t('chat.a.products', { n: products.length })}${demo ? ` ${t('chat.a.demoNote')}` : ''}` };
+    case 'best': {
+      const top = [...products].sort((a, b) => (b.sales || 0) - (a.sales || 0))[0];
+      return top ? { from: 'scout', text: t('chat.a.best', { name: nameOf(top), sales: top.sales || 0 }) } : { from: 'scout', text: t('chat.a.waiting') };
+    }
+    case 'deals': {
+      const off = (p) => (p.originalPrice > p.price && p.price > 0 ? Math.round((1 - p.price / p.originalPrice) * 100) : 0);
+      const top = [...products].sort((a, b) => off(b) - off(a))[0];
+      return { from: 'dealHunter', text: top && off(top) ? t('chat.a.deals', { name: nameOf(top), n: off(top) }) : t('chat.a.noDeals') };
+    }
+    case 'commission': {
+      const sum = products.reduce((s, p) => s + (p.price || 0) * (p.commissionRate || 0), 0);
+      return { from: 'accountant', text: `${t('chat.a.commission', { amount: fmtMoney(sum) })}${demo ? ` ${t('chat.a.demoNote')}` : ''}` };
+    }
+    case 'design': {
+      const d = byId.designer;
+      if (!d || !d.log?.length) return { from: 'designer', text: t('chat.a.designNotYet') };
+      const issues = d.log.find((l) => l.key === 'designIssues');
+      return { from: 'designer', text: issues ? t('chat.a.designIssues', { n: issues.params.count }) : t('chat.a.designOk') };
+    }
+    case 'videos': {
+      const made = status?.totals?.videosMade || 0;
+      const off = byId.director?.log?.some((l) => l.key === 'skipped' || l.key === 'waitingKeys');
+      return { from: 'director', text: made ? t('chat.a.videosMade', { n: made }) : off || demo ? t('chat.a.videosOff') : t('chat.a.videosMade', { n: 0 }) };
+    }
+    case 'problems': {
+      if (demo) return { from: 'manager', text: t('chat.a.waiting') };
+      const errors = (status?.employees || []).flatMap((e) => e.log.filter((l) => l.key === 'error'));
+      return { from: 'manager', text: errors.length ? t('chat.a.errors', { n: errors.length, msg: errors[errors.length - 1].params?.message || '' }) : t('chat.a.ok') };
+    }
+    case 'shift':
+      return { from: 'manager', text: t('chat.a.shift', { date: status?.nextRun ? fmtDate(status.nextRun) : '—', last: status?.lastRun ? fmtDate(status.lastRun) : '—' }) };
+    case 'team':
+      return { from: 'manager', text: t('chat.a.team', { n: STAFF.length }) };
+    case 'hello':
+      return { from: 'manager', text: t('chat.a.hello') };
+    default:
+      return { from: 'manager', text: t('chat.a.unknown') };
+  }
+}
+
+const requestUrl = (q) => {
+  const title = `${REQUEST_PREFIX} ابحث عن: ${q}`;
+  const body = `طلب بحث من تطبيق المكتب: ${q}\n\n<!-- team:search=${q} -->`;
+  return `https://github.com/${REPO}/issues/new?title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`;
+};
+
+function Chat({ t, status, products, fmtDate, fmtMoney, lang }) {
+  const [messages, setMessages] = useState(() => store.get('mmo.chat', []));
+  const [input, setInput] = useState('');
+  const endRef = React.useRef(null);
+  useEffect(() => { store.set('mmo.chat', messages.slice(-60)); endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }); }, [messages]);
+
+  const send = (text) => {
+    const clean = String(text || '').trim().slice(0, 300);
+    if (!clean) return;
+    const reply = answer(clean, { t, status, products, fmtDate, fmtMoney, lang });
+    setMessages((m) => [...m, { me: true, text: clean }, { from: reply.from, text: reply.text, request: reply.request }]);
+    setInput('');
+  };
+  const look = (id) => STAFF.find((m) => m.id === id)?.look || STAFF[0].look;
+  const requests = status?.requests || [];
+
+  return (
+    <div className="space-y-3">
+      <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-3">
+        <h2 className="text-sm font-black text-white">{t('chat.title')}</h2>
+        <p className="text-[11px] text-zinc-400 mt-1 leading-relaxed">{t('chat.note')}</p>
+      </div>
+
+      {requests.length > 0 && (
+        <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-3 space-y-1.5">
+          <p className="text-xs font-bold text-zinc-300">{t('chat.requests')}</p>
+          {requests.map((r) => (
+            <p key={r.number} className="text-[11px] text-zinc-300">
+              #{r.number} · {r.status === 'done' ? t('chat.req.done', { q: r.query, n: r.found }) : t('chat.req.pending', { q: r.query })}
+            </p>
+          ))}
+        </div>
+      )}
+
+      <div className="space-y-3 min-h-[200px]">
+        {messages.length === 0 && (
+          <div className="flex items-end gap-2">
+            <span className="w-8 h-8 rounded-full shrink-0 flex items-center justify-center text-xs font-black text-white" style={{ background: look('manager').shirt }}>{t('emp.manager.name').slice(0, 1)}</span>
+            <div className="bg-zinc-800 rounded-2xl rounded-es-sm px-3 py-2 max-w-[80%]">
+              <p className="text-[10px] font-bold text-emerald-300">{t('emp.manager.name')} · {t('emp.manager.job')}</p>
+              <p className="text-sm text-zinc-100 leading-relaxed">{t('chat.a.hello')}</p>
+            </div>
+          </div>
+        )}
+        {messages.map((m, i) => m.me ? (
+          <div key={i} className="flex justify-end">
+            <div className="bg-emerald-500 text-black rounded-2xl rounded-ee-sm px-3 py-2 max-w-[80%] text-sm font-semibold whitespace-pre-wrap break-words">{m.text}</div>
+          </div>
+        ) : (
+          <div key={i} className="flex items-end gap-2">
+            <span className="w-8 h-8 rounded-full shrink-0 flex items-center justify-center text-xs font-black text-white" style={{ background: look(m.from).shirt }}>{t(`emp.${m.from}.name`).slice(0, 1)}</span>
+            <div className="bg-zinc-800 rounded-2xl rounded-es-sm px-3 py-2 max-w-[80%] space-y-2">
+              <p className="text-[10px] font-bold text-emerald-300">{t(`emp.${m.from}.name`)} · {t(`emp.${m.from}.job`)}</p>
+              <p className="text-sm text-zinc-100 leading-relaxed">{m.text}</p>
+              {m.request && (
+                <div className="space-y-1">
+                  <a href={requestUrl(m.request)} target="_blank" rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500 text-black text-xs font-black">
+                    <ExternalLink className="w-3.5 h-3.5" />{t('chat.sendRequest')}
+                  </a>
+                  <p className="text-[10px] text-zinc-400">{t('chat.requestHint')}</p>
+                </div>
+              )}
+            </div>
+          </div>
+        ))}
+        <div ref={endRef} />
+      </div>
+
+      <div className="flex gap-2 overflow-x-auto no-scrollbar">
+        {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
+          <button key={n} onClick={() => send(t(`chat.s${n}`))}
+            className="shrink-0 text-[11px] font-bold px-3 py-1.5 rounded-full bg-zinc-900 border border-zinc-700 text-zinc-200">{t(`chat.s${n}`)}</button>
+        ))}
+      </div>
+
+      <form onSubmit={(e) => { e.preventDefault(); send(input); }} className="flex gap-2 sticky bottom-20">
+        <input value={input} onChange={(e) => setInput(e.target.value)} maxLength={300} placeholder={t('chat.placeholder')} aria-label={t('chat.placeholder')}
+          className="flex-1 min-w-0 bg-zinc-900 border border-zinc-700 focus:border-emerald-400 rounded-2xl px-4 py-3 text-sm text-white outline-none" />
+        <button type="submit" aria-label={t('chat.send')} className="px-4 rounded-2xl bg-emerald-500 text-black font-black flex items-center justify-center">
+          <Send className="w-4 h-4 rtl:-scale-x-100" />
+        </button>
+      </form>
+      {messages.length > 0 && (
+        <button onClick={() => setMessages([])} className="text-[11px] text-zinc-500 underline">{t('chat.clear')}</button>
+      )}
+    </div>
+  );
+}
+
 export default function OfficeApp() {
   const [lang, setLangState] = useState(detectLang);
   const setLang = (l) => { setLangState(l); store.set('mmo.lang', l); };
@@ -389,6 +563,7 @@ export default function OfficeApp() {
   const [tab, setTab] = useState('office');
   const [status, setStatus] = useState(null);
   const [history, setHistory] = useState(null);
+  const [products, setProducts] = useState([]);
   const [installEvent, setInstallEvent] = useState(null);
 
   useEffect(() => {
@@ -403,6 +578,7 @@ export default function OfficeApp() {
     const load = () => {
       fetch('../data/team-status.json', { cache: 'no-store' }).then((r) => r.json()).then(setStatus).catch(() => setStatus(null));
       fetch('../data/history.json', { cache: 'no-store' }).then((r) => r.json()).then(setHistory).catch(() => setHistory(null));
+      fetch('../data/products.json', { cache: 'no-store' }).then((r) => r.json()).then((d) => setProducts(Array.isArray(d.products) ? d.products : [])).catch(() => setProducts([]));
     };
     load();
     const id = setInterval(load, 60_000);
@@ -415,6 +591,7 @@ export default function OfficeApp() {
     return () => window.removeEventListener('beforeinstallprompt', onPrompt);
   }, []);
 
+  const fmtMoney = (n) => { try { return new Intl.NumberFormat(locale, { style: 'currency', currency: 'ILS' }).format(n); } catch { return `${n.toFixed(2)} ILS`; } };
   const fmtDate = (iso) => { try { return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso)); } catch { return iso; } };
   const enter = () => { session.set('mmo.auth', true); setAuthed(true); };
   const logout = () => { session.set('mmo.auth', false); setAuthed(false); };
@@ -425,7 +602,7 @@ export default function OfficeApp() {
     return <div dir={dir} lang={lang} className={`bg-[#0B1012] text-zinc-100 ${font}`}><Gate t={t} onEnter={enter} lang={lang} setLang={setLang} /></div>;
   }
 
-  const tabs = [['office', Building2], ['reports', FileText], ['stats', BarChart3], ['settings', Settings]];
+  const tabs = [['office', Building2], ['chat', MessageCircle], ['reports', FileText], ['stats', BarChart3], ['settings', Settings]];
   return (
     <div dir={dir} lang={lang} className={`min-h-screen bg-[#0B1012] text-zinc-100 flex justify-center ${font}`}>
       <div className="w-full max-w-md md:max-w-3xl lg:max-w-6xl min-h-screen border-x border-zinc-800/80 pb-24">
@@ -438,12 +615,13 @@ export default function OfficeApp() {
         </header>
         <main className="p-4">
           {tab === 'office' && <OfficeFloor t={t} status={status} fmtDate={fmtDate} />}
+          {tab === 'chat' && <Chat t={t} status={status} products={products} fmtDate={fmtDate} fmtMoney={fmtMoney} lang={lang} />}
           {tab === 'reports' && <Reports t={t} status={status} />}
           {tab === 'stats' && <Stats t={t} history={history} locale={locale} />}
           {tab === 'settings' && <OfficeSettings t={t} lang={lang} setLang={setLang} logout={logout} canInstall={Boolean(installEvent)} install={install} />}
         </main>
         <nav className="fixed bottom-0 inset-x-0 mx-auto w-full max-w-md md:max-w-3xl lg:max-w-6xl bg-[#0B1012]/95 backdrop-blur-xl border-t border-zinc-800 px-2 py-2 z-30">
-          <div className="grid grid-cols-4 gap-1">
+          <div className="grid grid-cols-5 gap-1">
             {tabs.map(([id, Icon]) => (
               <button key={id} onClick={() => { setTab(id); window.scrollTo({ top: 0 }); }}
                 className={`flex flex-col items-center py-1.5 rounded-2xl ${tab === id ? 'text-emerald-400 bg-emerald-500/10' : 'text-zinc-400'}`}>
