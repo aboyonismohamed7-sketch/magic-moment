@@ -38,7 +38,8 @@ const clampNum = (v, min = 0, max = 1e7) => {
 };
 
 const CATEGORIES = new Set(['cameras', 'printers', 'frames', 'girls', 'accessories']);
-const CURRENCIES = new Set(['ILS', 'USD', 'EUR']);
+const NAME_LANGS = ['ar', 'he', 'en', 'es', 'pt', 'fr', 'ru', 'tr', 'de'];
+const CURRENCIES = new Set(['ILS', 'USD', 'EUR', 'GBP', 'SAR', 'AED', 'BRL', 'TRY', 'PLN']);
 
 // ينظّف منتج واحد؛ إذا ما إله رابط شراء سليم بنرفضه
 export function sanitizeProduct(p) {
@@ -46,7 +47,7 @@ export function sanitizeProduct(p) {
   const link = safeLink(p.link);
   if (!link) return null;
   const names = {};
-  for (const lang of ['ar', 'he', 'en']) names[lang] = clampText(p.names?.[lang]);
+  for (const lang of NAME_LANGS) { const v = clampText(p.names?.[lang]); if (v || ['ar', 'he', 'en'].includes(lang)) names[lang] = v; }
   const tagline = {};
   for (const lang of ['ar', 'he', 'en']) tagline[lang] = clampText(p.tagline?.[lang], 160);
   return {

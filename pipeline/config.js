@@ -27,7 +27,7 @@ export const CATEGORIES = [
 ];
 
 // اللغات اللي بنجيب فيها أسماء المنتجات (أكواد AliExpress)
-export const LANGUAGES = { ar: 'AR', he: 'HE', en: 'EN' };
+export const LANGUAGES = { ar: 'AR', he: 'HE', en: 'EN', es: 'ES', pt: 'PT', fr: 'FR', ru: 'RU', tr: 'TR', de: 'DE' };
 
 // البلد والعملة (إسرائيل/فلسطين → شيكل)
 export const SHIP_TO_COUNTRY = 'IL';

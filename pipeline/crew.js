@@ -187,7 +187,7 @@ async function main() {
   });
   await job('langAuditor', (me) => {
     const keys = new Set(Object.values(STRINGS).flatMap((t) => Object.keys(t)));
-    const missing = [...keys].filter((k) => ['ar', 'he', 'en'].some((l) => !STRINGS[l]?.[k])).length;
+    const missing = [...keys].filter((k) => Object.keys(STRINGS).some((l) => !STRINGS[l]?.[k])).length;
     me.log(missing ? 'crew.langsMissing' : 'crew.langsOk', { count: missing || keys.size });
     return { count: keys.size, warn: missing > 0 };
   });

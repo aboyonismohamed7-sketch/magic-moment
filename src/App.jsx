@@ -3,7 +3,7 @@ import {
   Sparkles, Gift, Heart, Star, Upload, Scan, Wand2, Settings, ChevronRight, ChevronLeft,
   ExternalLink, ShieldCheck, Volume2, Pause, Lock, Users, Check, Globe, LogOut, Clock,
   TrendingUp, Package, Film, AlertTriangle, Loader2, Trash2, Search, X, Play, Percent,
-  ShoppingCart, Smartphone, Download, Zap, LayoutGrid, Camera, Printer, Gem, Image as ImageIcon, Share2, RefreshCw, Flame, Home, User
+  ShoppingCart, Smartphone, Download, Zap, LayoutGrid, Camera, Printer, Gem, Image as ImageIcon, Share2, RefreshCw, Flame, Home, User, Banknote
 } from 'lucide-react';
 import { LANGS, translate } from './i18n.js';
 import { sanitizeList, sanitizeProduct, sanitizeSeason } from './security.js';
@@ -11,7 +11,7 @@ import { sanitizeList, sanitizeProduct, sanitizeSeason } from './security.js';
 // =====================================================================
 // إعدادات عامة
 // =====================================================================
-const APP_VERSION = '4.1.0';
+const APP_VERSION = '5.0.0';
 // رابط خدمة البحث المباشر (اختياري). بدونه التطبيق بيشتغل بالمنتجات اللي جابها الفريق
 const API_URL = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
 const PAGE_SIZE = 20;
@@ -28,13 +28,28 @@ const store = {
   }
 };
 
+// لغة الزبون حسب تلفونه (أول لغة مدعومة بقائمة لغاته)
 const detectLang = () => {
   const saved = store.get('mm.lang', null);
   if (saved && LANGS[saved]) return saved;
-  const nav = (typeof navigator !== 'undefined' && navigator.language) || 'ar';
-  if (nav.startsWith('he') || nav.startsWith('iw')) return 'he';
-  if (nav.startsWith('en')) return 'en';
-  return 'ar';
+  const prefs = (typeof navigator !== 'undefined' && (navigator.languages?.length ? navigator.languages : [navigator.language])) || [];
+  for (const raw of prefs) {
+    const code = String(raw || '').toLowerCase().split('-')[0].replace('iw', 'he');
+    if (LANGS[code]) return code;
+  }
+  return 'en';
+};
+
+// العملات المدعومة، والعملة الافتراضية حسب بلد الزبون أو لغته
+const CURRENCIES = ['ILS', 'USD', 'EUR', 'GBP', 'SAR', 'AED', 'BRL', 'TRY', 'PLN'];
+const REGION_CURRENCY = { IL: 'ILS', PS: 'ILS', US: 'USD', GB: 'GBP', SA: 'SAR', AE: 'AED', BR: 'BRL', TR: 'TRY', PL: 'PLN',
+  DE: 'EUR', FR: 'EUR', ES: 'EUR', IT: 'EUR', PT: 'EUR', NL: 'EUR', BE: 'EUR', AT: 'EUR', IE: 'EUR', FI: 'EUR', GR: 'EUR' };
+const LANG_CURRENCY = { ar: 'ILS', he: 'ILS', en: 'USD', es: 'EUR', pt: 'BRL', fr: 'EUR', ru: 'USD', tr: 'TRY', de: 'EUR' };
+const detectCurrency = (lang) => {
+  const saved = store.get('mm.currency', null);
+  if (saved && CURRENCIES.includes(saved)) return saved;
+  const region = String((typeof navigator !== 'undefined' && navigator.language) || '').split('-')[1]?.toUpperCase();
+  return REGION_CURRENCY[region] || LANG_CURRENCY[lang] || 'USD';
 };
 
 // =====================================================================
@@ -1163,7 +1178,7 @@ function FavoritesTab() {
 }
 
 function SettingsTab() {
-  const { t, lang, dir, BackIcon, fmtNum, fmtPrice, fmtDate, catalog, products, isDemo, nameOf, category, setCategory, favorites, setLang, toggleFavorite, buy, openProduct, go, fileRef, uploadedImage, message, setMessage, shownMessage, visible, setSelected, showToast, favItems, query, canInstall, install } = useApp();
+  const { t, lang, setLang, canInstall, install, currency, setCurrency, availableCurrencies } = useApp();
     return (
       <div className="p-4 md:p-6 space-y-5">
         <h2 className="text-xl font-black text-zinc-900 flex items-center gap-2">
@@ -1182,6 +1197,21 @@ function SettingsTab() {
             ))}
           </div>
         </section>
+
+        {availableCurrencies.length > 1 && (
+          <section className="bg-white border border-zinc-200 rounded-2xl p-4 space-y-3">
+            <p className="text-xs font-bold text-zinc-700 flex items-center gap-1.5"><Banknote className="w-4 h-4 text-teal-600" />{t('settings.currency')}</p>
+            <div className="grid grid-cols-3 gap-2">
+              {availableCurrencies.map((c) => (
+                <button key={c} onClick={() => setCurrency(c)} dir="ltr"
+                  className={`py-2.5 rounded-xl text-sm font-bold border ${currency === c ? 'bg-teal-600 text-white border-teal-600' : 'bg-zinc-50 text-zinc-700 border-zinc-200'}`}>
+                  {c}
+                </button>
+              ))}
+            </div>
+            <p className="text-[11px] text-zinc-500">{t('settings.currencyNote')}</p>
+          </section>
+        )}
 
         <section className="bg-white border border-zinc-200 rounded-2xl p-4 space-y-3">
           <p className="text-xs font-bold text-zinc-700 flex items-center gap-1.5"><Smartphone className="w-4 h-4 text-teal-600" />{t('install.title')}</p>
@@ -1216,10 +1246,25 @@ export default function App() {
 
   const fmtNum = useCallback((n, digits = 0) =>
     new Intl.NumberFormat(locale, { maximumFractionDigits: digits, minimumFractionDigits: digits }).format(n), [locale]);
-  const fmtPrice = useCallback((n, currency = 'ILS') => {
-    try { return new Intl.NumberFormat(locale, { style: 'currency', currency, maximumFractionDigits: 2 }).format(n); }
-    catch { return `${n} ${currency}`; }
-  }, [locale]);
+  // العملة: الأسعار بتيجي بالشيكل، وبنحوّلها لعملة الزبون بسعر صرف اليوم (data/rates.json)
+  const [currency, setCurrencyState] = useState(() => detectCurrency(lang));
+  const setCurrency = (c) => { if (CURRENCIES.includes(c)) { setCurrencyState(c); store.set('mm.currency', c); } };
+  const [rates, setRates] = useState(null);
+  useEffect(() => {
+    fetch('./data/rates.json', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((d) => {
+      const clean = {};
+      for (const c of CURRENCIES) { const v = Number(d?.rates?.[c]); if (v > 0 && Number.isFinite(v)) clean[c] = v; }
+      if (Object.keys(clean).length > 1) setRates(clean);
+    }).catch(() => {});
+  }, []);
+  const availableCurrencies = rates ? CURRENCIES.filter((c) => rates[c]) : ['ILS'];
+  const fmtPrice = useCallback((n, from = 'ILS') => {
+    let amount = Number(n) || 0;
+    let cur = from || 'ILS';
+    if (rates && rates[cur] && rates[currency] && cur !== currency) { amount = (amount / rates[cur]) * rates[currency]; cur = currency; }
+    try { return new Intl.NumberFormat(locale, { style: 'currency', currency: cur, maximumFractionDigits: 2 }).format(amount); }
+    catch { return `${amount.toFixed(2)} ${cur}`; }
+  }, [locale, rates, currency]);
   const fmtDate = useCallback((iso) => {
     try { return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso)); }
     catch { return iso; }
@@ -1358,7 +1403,7 @@ export default function App() {
   // =====================================================================
   // الهيكل
   // =====================================================================
-  const ctx = { t, lang, dir, BackIcon, fmtNum, fmtPrice, fmtDate, catalog, products, isDemo, nameOf, category, setCategory, favorites, favItems, setLang, toggleFavorite, buy, openProduct, go, fileRef, uploadedImage, message, setMessage, shownMessage, visible, setSelected, showToast, query, canInstall, install, boxItems, inBox, toggleBox, removeFromBox, clearBox, addManyToBox, advisorWho, setAdvisorWho };
+  const ctx = { t, lang, dir, BackIcon, fmtNum, fmtPrice, fmtDate, catalog, products, isDemo, nameOf, category, setCategory, favorites, favItems, setLang, toggleFavorite, buy, openProduct, go, fileRef, uploadedImage, message, setMessage, shownMessage, visible, setSelected, showToast, query, canInstall, install, currency, setCurrency, availableCurrencies, boxItems, inBox, toggleBox, removeFromBox, clearBox, addManyToBox, advisorWho, setAdvisorWho };
 
   const navItems = [
     { id: 'store', icon: Home },
@@ -1500,7 +1545,7 @@ export default function App() {
                 <button key={id} onClick={() => go(id)}
                   className={`relative flex flex-col items-center justify-center py-1.5 rounded-2xl transition ${active ? 'text-teal-700' : 'text-zinc-500'}`}>
                   <Icon className="w-5 h-5" />
-                  <span className="text-[10px] font-bold mt-1 leading-tight text-center">{t(`nav.${id}`)}</span>
+                  <span className="text-[10px] font-bold mt-1 leading-tight text-center max-w-full truncate px-0.5">{t(`nav.${id}`)}</span>
                   {count > 0 && (
                     <span className="absolute top-0.5 end-1/4 min-w-4 h-4 px-1 rounded-full bg-rose-500 text-white text-[10px] font-black flex items-center justify-center">{fmtNum(count)}</span>
                   )}

@@ -56,6 +56,10 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: npm run team
 
+      - name: Daily exchange rates
+        run: node pipeline/rates.js
+        continue-on-error: true
+
       - name: Build app
         env:
           VITE_API_URL: ${{ vars.API_URL }}
