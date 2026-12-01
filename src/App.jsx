@@ -272,7 +272,7 @@ function ProductDetail({ p }) {
             {/* الصور الحقيقية */}
             <div className="rounded-3xl bg-white p-3 flex items-center justify-center min-h-[280px] relative">
               <ProductImage product={p} index={imgIndex} alt={nameOf(p)} className="w-full h-72" />
-              {isDemo && (
+              {(isDemo || p.demo) && (
                 <span className="absolute top-3 start-3 text-[10px] font-bold bg-zinc-900 text-amber-300 px-2 py-0.5 rounded-full">{t('product.demo')}</span>
               )}
             </div>

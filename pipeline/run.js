@@ -18,6 +18,7 @@ const VIDEO_DIR = path.join(ROOT, 'public', 'videos');
 const PRODUCTS_FILE = path.join(DATA_DIR, 'products.json');
 const STATUS_FILE = path.join(DATA_DIR, 'team-status.json');
 const HISTORY_FILE = path.join(DATA_DIR, 'history.json');
+const MANUAL_FILE = path.join(DATA_DIR, 'manual-products.json');
 
 const readJson = async (file, fallback) => {
   try { return JSON.parse(await fs.readFile(file, 'utf8')); } catch { return fallback; }
@@ -64,14 +65,59 @@ async function main() {
 
   E.manager.start();
   // طلبات صاحب المتجر من الدردشة
-  let requests = [];
-  try { requests = await loadRequests(); } catch (err) { E.manager.log('error', { message: `requests: ${err.message}` }); }
+  let allRequests = [];
+  try { allRequests = await loadRequests(); } catch (err) { E.manager.log('error', { message: `requests: ${err.message}` }); }
+  const addRequests = allRequests.filter((r) => r.type === 'add');
+  const requests = allRequests.filter((r) => r.type === 'search');
+
+  // منتجات بيضيفها صاحب المتجر بإيده (بتشتغل حتى بدون مفاتيح API)
+  const manualStore = await readJson(MANUAL_FILE, { products: [] });
+  const nowIso = new Date().toISOString();
+  const addResults = [];
+  for (const r of addRequests) {
+    const m = r.product;
+    const product = {
+      id: `m${r.number}`,
+      category: m.category,
+      names: { ar: m.name, he: m.name, en: m.name },
+      price: m.price,
+      originalPrice: m.originalPrice,
+      currency: CURRENCY,
+      sales: 0,
+      images: m.image ? [m.image] : [],
+      link: m.link,
+      commissionRate: 0,
+      videos: [],
+      manual: true,
+      addedAt: nowIso,
+      updatedAt: nowIso
+    };
+    manualStore.products = [product, ...manualStore.products.filter((p) => p.id !== product.id)].slice(0, 500);
+    E.publisher.log('addedManual', { name: m.name });
+    addResults.push({ number: r.number, query: m.name, status: 'added', found: 1 });
+    const text = `✅ مايا أضافت «${m.name}» للمتجر.\n\n✅ מאיה הוסיפה את "${m.name}" לחנות.\n\n✅ Maya added "${m.name}" to the store.`;
+    try { await replyAndClose(r.number, text); } catch (err) { E.manager.log('error', { message: `reply #${r.number}: ${err.message}` }); }
+  }
+  if (addRequests.length) {
+    await fs.mkdir(DATA_DIR, { recursive: true });
+    await fs.writeFile(MANUAL_FILE, JSON.stringify(manualStore, null, 2));
+  }
+  const manualProducts = manualStore.products;
+
   if (!hasAliExpressKeys()) {
     for (const id of STAFF) { E[id].log('waitingKeys'); E[id].done(0, 'waiting'); }
+    // المتجر = منتجاتك اليدوية + منتجات تجريبية لحد ما يصير عندك 4 منتجات أو أكثر
+    const seeds = previous.products.filter((p) => p.demo || String(p.id).startsWith('seed-')).map((p) => ({ ...p, demo: true }));
+    const catalog = manualProducts.length >= 4 ? manualProducts : [...manualProducts, ...seeds];
+    if (addRequests.length) {
+      await fs.writeFile(PRODUCTS_FILE, JSON.stringify({ generatedAt: nowIso, demo: false, products: catalog }, null, 2));
+      E.publisher.log('published', { total: catalog.length, added: addRequests.length, removed: 0 });
+      E.publisher.done(catalog.length);
+    }
     await writeStatus({
       t0, mode: 'demo',
-      totals: { products: previous.products.length, newProducts: 0, videosMade: 0, videoCostUsd: 0 },
-      requests: requests.map((r) => ({ number: r.number, query: r.query, status: 'pending', found: 0 }))
+      totals: { products: catalog.length, newProducts: addRequests.length, videosMade: 0, videoCostUsd: 0, manual: manualProducts.length },
+      requests: [...addResults, ...requests.map((r) => ({ number: r.number, query: r.query, status: 'pending', found: 0 }))]
     });
     return;
   }
@@ -345,6 +391,10 @@ async function main() {
     };
   });
 
+  // منتجاتك اليدوية دايماً بأول المتجر
+  const autoIds = new Set(products.map((p) => p.link));
+  products = [...manualProducts.filter((p) => !autoIds.has(p.link)), ...products];
+
   // 16) حارس الأمن: فحص أخير قبل النشر
   E.securityGuard.start();
   const beforeSec = products.length;
@@ -412,7 +462,7 @@ async function main() {
     requestResults.push({ number: r.number, query: r.query, status: 'done', found });
   }
 
-  await writeStatus({ t0, mode: 'live', totals: { products: products.length, newProducts: added, videosMade, videoCostUsd, health }, requests: requestResults });
+  await writeStatus({ t0, mode: 'live', totals: { products: products.length, newProducts: added, videosMade, videoCostUsd, health }, requests: [...addResults, ...requestResults] });
 }
 
 async function writeStatus({ t0, mode, totals, requests = [] }) {

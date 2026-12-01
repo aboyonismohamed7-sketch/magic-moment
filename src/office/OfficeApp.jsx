@@ -464,6 +464,71 @@ const requestUrl = (q) => {
   return `https://github.com/${REPO}/issues/new?title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`;
 };
 
+// --- نموذج إضافة منتج: بيفتح طلب على GitHub والفريق بيضيفه للمتجر خلال دقيقتين ---
+const ADD_CATS = ['cameras', 'printers', 'frames', 'girls', 'accessories'];
+const isAliLink = (u) => { try { const { protocol, hostname } = new URL(u.trim()); return protocol === 'https:' && /(^|\.)aliexpress\.(com|us|ru)$/.test(hostname); } catch { return false; } };
+const toBase64 = (str) => { const bytes = new TextEncoder().encode(str); let bin = ''; bytes.forEach((b) => { bin += String.fromCharCode(b); }); return btoa(bin); };
+
+function AddProduct({ t }) {
+  const [open, setOpen] = useState(false);
+  const [f, setF] = useState({ link: '', name: '', price: '', originalPrice: '', image: '', category: 'cameras' });
+  const [error, setError] = useState('');
+  const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
+  const field = 'w-full bg-zinc-950 border border-zinc-700 focus:border-emerald-400 rounded-xl px-3 py-2.5 text-sm text-white outline-none';
+
+  const submit = (e) => {
+    e.preventDefault();
+    const price = parseFloat(f.price);
+    if (!isAliLink(f.link)) return setError(t('add.errLink'));
+    if (!f.name.trim()) return setError(t('add.errName'));
+    if (!(price > 0)) return setError(t('add.errPrice'));
+    setError('');
+    const data = { link: f.link.trim(), name: f.name.trim().slice(0, 150), price, originalPrice: parseFloat(f.originalPrice) || 0, image: f.image.trim(), category: f.category };
+    const title = `${REQUEST_PREFIX} أضف منتج: ${data.name.slice(0, 60)}`;
+    const body = `طلب إضافة منتج من تطبيق المكتب: ${data.name}\n\n<!-- team:add=${toBase64(JSON.stringify(data))} -->`;
+    window.open(`https://github.com/${REPO}/issues/new?title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`, '_blank', 'noopener,noreferrer');
+    setF({ link: '', name: '', price: '', originalPrice: '', image: '', category: f.category });
+  };
+
+  return (
+    <div className="bg-gradient-to-b from-emerald-950/50 to-zinc-900 border border-emerald-500/40 rounded-2xl p-3 space-y-3">
+      <button onClick={() => setOpen((o) => !o)} className="w-full text-start text-sm font-black text-emerald-300">{t('add.title')}</button>
+      {open && (
+        <form onSubmit={submit} className="space-y-2.5">
+          <p className="text-[11px] text-zinc-400 leading-relaxed">{t('add.help')}</p>
+          <input dir="ltr" value={f.link} onChange={set('link')} placeholder={t('add.link')} aria-label={t('add.link')} className={field} />
+          <input value={f.name} onChange={set('name')} maxLength={150} placeholder={t('add.name')} aria-label={t('add.name')} className={field} />
+          <div className="grid grid-cols-2 gap-2">
+            <input type="number" inputMode="decimal" step="0.01" min="0" value={f.price} onChange={set('price')} placeholder={t('add.price')} aria-label={t('add.price')} className={field} />
+            <input type="number" inputMode="decimal" step="0.01" min="0" value={f.originalPrice} onChange={set('originalPrice')} placeholder={t('add.originalPrice')} aria-label={t('add.originalPrice')} className={field} />
+          </div>
+          <input dir="ltr" value={f.image} onChange={set('image')} placeholder={t('add.image')} aria-label={t('add.image')} className={field} />
+          <p className="text-[10px] text-zinc-500">{t('add.imageHelp')}</p>
+          <label className="block text-[11px] text-zinc-400">{t('add.category')}
+            <select value={f.category} onChange={set('category')} className={`${field} mt-1`}>
+              {ADD_CATS.map((c) => <option key={c} value={c}>{t(`cat.${c}`)}</option>)}
+            </select>
+          </label>
+          {f.image.startsWith('https://') && (
+            <div className="flex items-center gap-3 bg-white rounded-xl p-2">
+              <img src={f.image} alt={t('add.preview')} referrerPolicy="no-referrer" className="w-16 h-16 object-contain" />
+              <div className="min-w-0">
+                <p className="text-xs font-bold text-zinc-900 line-clamp-2">{f.name || t('add.name')}</p>
+                {f.price && <p className="text-sm font-black text-amber-600" dir="ltr">₪{f.price}</p>}
+              </div>
+            </div>
+          )}
+          {error && <p className="text-xs text-rose-400">{error}</p>}
+          <button type="submit" className="w-full py-3 rounded-xl bg-emerald-500 text-black font-black text-sm flex items-center justify-center gap-2">
+            <ExternalLink className="w-4 h-4" />{t('add.send')}
+          </button>
+          <p className="text-[10px] text-zinc-400">{t('add.after')}</p>
+        </form>
+      )}
+    </div>
+  );
+}
+
 function Chat({ t, status, products, fmtDate, fmtMoney, lang }) {
   const [messages, setMessages] = useState(() => store.get('mmo.chat', []));
   const [input, setInput] = useState('');
@@ -482,6 +547,8 @@ function Chat({ t, status, products, fmtDate, fmtMoney, lang }) {
 
   return (
     <div className="space-y-3">
+      <AddProduct t={t} />
+
       <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-3">
         <h2 className="text-sm font-black text-white">{t('chat.title')}</h2>
         <p className="text-[11px] text-zinc-400 mt-1 leading-relaxed">{t('chat.note')}</p>
@@ -492,7 +559,7 @@ function Chat({ t, status, products, fmtDate, fmtMoney, lang }) {
           <p className="text-xs font-bold text-zinc-300">{t('chat.requests')}</p>
           {requests.map((r) => (
             <p key={r.number} className="text-[11px] text-zinc-300">
-              #{r.number} · {r.status === 'done' ? t('chat.req.done', { q: r.query, n: r.found }) : t('chat.req.pending', { q: r.query })}
+              #{r.number} · {r.status === 'added' ? t('chat.req.added', { q: r.query }) : r.status === 'done' ? t('chat.req.done', { q: r.query, n: r.found }) : t('chat.req.pending', { q: r.query })}
             </p>
           ))}
         </div>

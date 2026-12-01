@@ -5,6 +5,8 @@ on:
   schedule:
     - cron: '17 3 * * *'   # كل يوم 05:17 بتوقيت فلسطين/إسرائيل (شتوي)
   workflow_dispatch: {}     # زر "Run workflow" لتشغيله يدوياً بأي وقت
+  issues:
+    types: [opened]         # طلب جديد من تطبيق المكتب = الفريق بيشتغل فوراً
   push:
     branches: [main]
 
@@ -18,6 +20,8 @@ concurrency:
 
 jobs:
   work:
+    # من الطلبات: بس اللي فتحها صاحب المستودع وعنوانها طلب للفريق
+    if: github.event_name != 'issues' || (startsWith(github.event.issue.title, '[طلب للفريق]') && github.event.issue.author_association == 'OWNER')
     runs-on: ubuntu-latest
     timeout-minutes: 120
     permissions:

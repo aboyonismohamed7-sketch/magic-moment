@@ -52,6 +52,7 @@ export function sanitizeProduct(p) {
   return {
     tagline,
     deal: p.deal === true,
+    demo: p.demo === true,
     trending: p.trending === true,
     priceDrop: clampNum(p.priceDrop, 0, 100),
     id: clampText(p.id, 40).replace(/[^A-Za-z0-9_-]/g, ''),

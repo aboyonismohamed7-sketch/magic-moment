@@ -1,6 +1,6 @@
 {
   "generatedAt": "2026-12-01T00:00:00.000Z",
-  "demo": true,
+  "demo": false,
   "products": [
     {
       "id": "seed-instax12",
@@ -10,10 +10,16 @@
         "he": "מצלמת פוג'יפילם אינסטקס מיני 12 מקורית עם 20 דפי פילם ואביזרים",
         "en": "Original Fujifilm Instax Mini 12 with 20 film sheets and accessories"
       },
-      "price": 369.08, "originalPrice": 588.18, "currency": "ILS",
-      "rating": 4.8, "sales": 220, "images": [],
+      "price": 369.08,
+      "originalPrice": 588.18,
+      "currency": "ILS",
+      "rating": 4.8,
+      "sales": 220,
+      "images": [],
       "link": "https://www.aliexpress.com/w/wholesale-instax-mini-12.html",
-      "commissionRate": 0.03, "videos": []
+      "commissionRate": 0.03,
+      "videos": [],
+      "demo": true
     },
     {
       "id": "seed-instaxfilm",
@@ -23,10 +29,16 @@
         "he": "נייר צילום פוג'יפילם אינסטקס מיני לבן (10 עד 80 גיליונות)",
         "en": "Fujifilm Instax Mini white instant film (10 to 80 sheets)"
       },
-      "price": 61.05, "originalPrice": 125.29, "currency": "ILS",
-      "rating": 5.0, "sales": 435, "images": [],
+      "price": 61.05,
+      "originalPrice": 125.29,
+      "currency": "ILS",
+      "rating": 5.0,
+      "sales": 435,
+      "images": [],
       "link": "https://www.aliexpress.com/w/wholesale-instax-mini-film.html",
-      "commissionRate": 0.03, "videos": []
+      "commissionRate": 0.03,
+      "videos": [],
+      "demo": true
     },
     {
       "id": "seed-kidscam",
@@ -36,10 +48,16 @@
         "he": "מצלמת הדפסה מיידית לילדים עם מדפסת תרמית קטנה",
         "en": "Kids instant print camera with mini thermal printer"
       },
-      "price": 58.70, "originalPrice": 158.21, "currency": "ILS",
-      "rating": 4.9, "sales": 1000, "images": [],
+      "price": 58.7,
+      "originalPrice": 158.21,
+      "currency": "ILS",
+      "rating": 4.9,
+      "sales": 1000,
+      "images": [],
       "link": "https://www.aliexpress.com/w/wholesale-kids-instant-print-camera.html",
-      "commissionRate": 0.03, "videos": []
+      "commissionRate": 0.03,
+      "videos": [],
+      "demo": true
     },
     {
       "id": "seed-guimeet",
@@ -49,10 +67,16 @@
         "he": "מצלמת אקשן קומפקטית בגודל כיס 4K, ‏12MP, עמידה למים",
         "en": "Pocket-size 4K action camera, 12MP, waterproof"
       },
-      "price": 888.90, "originalPrice": 0, "currency": "ILS",
-      "rating": 0, "sales": 152, "images": [],
+      "price": 888.9,
+      "originalPrice": 0,
+      "currency": "ILS",
+      "rating": 0,
+      "sales": 152,
+      "images": [],
       "link": "https://www.aliexpress.com/w/wholesale-guimeet-go5.html",
-      "commissionRate": 0.03, "videos": []
+      "commissionRate": 0.03,
+      "videos": [],
+      "demo": true
     },
     {
       "id": "seed-insta360",
@@ -62,10 +86,16 @@
         "he": "מצלמת ולוגינג Insta360 GO Ultra מקורית 4K",
         "en": "Original Insta360 GO Ultra 4K vlog camera"
       },
-      "price": 1338.92, "originalPrice": 1860.07, "currency": "ILS",
-      "rating": 4.0, "sales": 19, "images": [],
+      "price": 1338.92,
+      "originalPrice": 1860.07,
+      "currency": "ILS",
+      "rating": 4.0,
+      "sales": 19,
+      "images": [],
       "link": "https://www.aliexpress.com/w/wholesale-insta360-go-ultra.html",
-      "commissionRate": 0.03, "videos": []
+      "commissionRate": 0.03,
+      "videos": [],
+      "demo": true
     }
   ]
 }
