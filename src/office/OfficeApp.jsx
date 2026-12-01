@@ -38,6 +38,7 @@ const localParams = (t, params = {}) => ({
   ...(params.type ? { type: t(`dtype.${params.type}`) } : {}),
   ...(params.page ? { page: t(`page.${params.page}`) } : {}),
   ...(params.id && t(`season.${params.id}`) !== `season.${params.id}` ? { name: t(`season.${params.id}`) } : {}),
+  ...(params.cat && t(`cat.${params.cat}`) !== `cat.${params.cat}` ? { cat: t(`cat.${params.cat}`) } : {}),
   ...(params.lang && LANGS[params.lang] ? { lang: LANGS[params.lang].name } : {})
 });
 

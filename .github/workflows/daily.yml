@@ -83,6 +83,10 @@ jobs:
         run: node pipeline/seo.js
         continue-on-error: true
 
+      - name: Growth and ideas team (Rana, Adam, Tala, Lama)
+        run: node pipeline/strategists.js
+        continue-on-error: true
+
       - name: Lock the office vault (encrypt reports)
         env:
           ADMIN_PIN: ${{ secrets.ADMIN_PIN }}
