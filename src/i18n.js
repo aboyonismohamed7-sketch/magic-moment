@@ -207,6 +207,10 @@ export const STRINGS = {
     'product.priceDrop': 'نزل السعر {n}%',
     'footer.about': 'من نحن',
     'footer.privacy': 'سياسة الخصوصية',
+    'season.pick': 'هدايا مختارة للمناسبة',
+    'season.newyear': 'رأس السنة 🎉', 'season.valentine': 'عيد الحب ❤️', 'season.mothersDay': 'عيد الأم 💐', 'season.ramadan': 'رمضان 🌙',
+    'season.eidFitr': 'عيد الفطر 🎁', 'season.eidAdha': 'عيد الأضحى 🎁', 'season.graduation': 'موسم التخرج 🎓', 'season.singlesDay': 'تنزيلات 11.11 🛍️',
+    'season.blackFriday': 'الجمعة السوداء 🖤', 'season.hanukkah': 'حانوكا 🕎', 'season.christmas': 'عيد الميلاد 🎄',
     'common.loading': 'جارٍ التحميل...'
   },
 
@@ -408,6 +412,10 @@ export const STRINGS = {
     'product.priceDrop': 'המחיר ירד ב-{n}%',
     'footer.about': 'מי אנחנו',
     'footer.privacy': 'מדיניות פרטיות',
+    'season.pick': 'מתנות שנבחרו במיוחד לחג',
+    'season.newyear': 'השנה החדשה 🎉', 'season.valentine': 'ולנטיין ❤️', 'season.mothersDay': 'יום האם 💐', 'season.ramadan': 'רמדאן 🌙',
+    'season.eidFitr': 'עיד אל-פיטר 🎁', 'season.eidAdha': 'עיד אל-אדחא 🎁', 'season.graduation': 'עונת סיום הלימודים 🎓', 'season.singlesDay': 'מבצעי 11.11 🛍️',
+    'season.blackFriday': 'בלאק פריידי 🖤', 'season.hanukkah': 'חנוכה 🕎', 'season.christmas': 'חג המולד 🎄',
     'common.loading': 'טוען...'
   },
 
@@ -609,6 +617,10 @@ export const STRINGS = {
     'product.priceDrop': 'Price down {n}%',
     'footer.about': 'About us',
     'footer.privacy': 'Privacy policy',
+    'season.pick': 'Gifts picked for the occasion',
+    'season.newyear': 'New Year 🎉', 'season.valentine': "Valentine's Day ❤️", 'season.mothersDay': "Mother's Day 💐", 'season.ramadan': 'Ramadan 🌙',
+    'season.eidFitr': 'Eid al-Fitr 🎁', 'season.eidAdha': 'Eid al-Adha 🎁', 'season.graduation': 'Graduation season 🎓', 'season.singlesDay': '11.11 deals 🛍️',
+    'season.blackFriday': 'Black Friday 🖤', 'season.hanukkah': 'Hanukkah 🕎', 'season.christmas': 'Christmas 🎄',
     'common.loading': 'Loading...'
   }
 };

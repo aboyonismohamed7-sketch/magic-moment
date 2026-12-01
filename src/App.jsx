@@ -6,7 +6,7 @@ import {
   ShoppingCart, Smartphone, Download
 } from 'lucide-react';
 import { LANGS, translate } from './i18n.js';
-import { sanitizeList, sanitizeProduct } from './security.js';
+import { sanitizeList, sanitizeProduct, sanitizeSeason } from './security.js';
 
 // =====================================================================
 // إعدادات عامة
@@ -505,7 +505,7 @@ function SectionTitle({ icon: Icon, children, color = 'text-amber-400' }) {
 }
 
 function StoreTab() {
-  const { t, fmtNum, catalog, products, category, setCategory, query, lang, nameOf, canInstall, install } = useApp();
+  const { fmtDate, t, fmtNum, catalog, products, category, setCategory, query, lang, nameOf, canInstall, install } = useApp();
   const [extra, setExtra] = useState([]);      // منتجات إضافية من البحث المباشر
   const [page, setPage] = useState(0);
   const [hasMore, setHasMore] = useState(true);
@@ -517,7 +517,7 @@ function StoreTab() {
   // البحث المحلي: بيدوّر بأسماء المنتج باللغات الثلاث
   const localMatches = useMemo(() => {
     const needle = q.toLowerCase();
-    return products.filter((p) =>
+    return [...products].sort((a, b) => Number(b.season) - Number(a.season)).filter((p) =>
       (category === 'all' || p.category === category) &&
       (!needle || Object.values(p.names).some((n) => n.toLowerCase().includes(needle))));
   }, [products, category, q]);
@@ -573,6 +573,16 @@ function StoreTab() {
           <Smartphone className="w-6 h-6 text-amber-300 shrink-0" />
           <p className="flex-1 text-xs font-bold text-zinc-100">{t('install.title')}</p>
           <button onClick={install} className="px-3 py-1.5 rounded-xl bg-amber-400 text-black text-xs font-black">{t('install.button')}</button>
+        </div>
+      )}
+
+      {!q && catalog?.season && (
+        <div className="mx-4 rounded-2xl bg-gradient-to-r from-rose-500/25 via-amber-500/20 to-purple-500/25 border border-rose-400/40 p-3 flex items-center justify-between gap-3">
+          <div>
+            <p className="text-sm font-black text-white">{t(`season.${catalog.season.id}`)}</p>
+            <p className="text-[11px] text-zinc-300">{t('season.pick')}</p>
+          </div>
+          <span className="text-[11px] font-bold text-amber-200 shrink-0">{fmtDate(`${catalog.season.date}T12:00:00Z`).split(',')[0]}</span>
         </div>
       )}
 
@@ -856,7 +866,7 @@ export default function App() {
   useEffect(() => {
     fetch('./data/products.json', { cache: 'no-store' })
       .then((r) => r.json())
-      .then((d) => setCatalog({ ...d, products: sanitizeList(d.products) }))
+      .then((d) => setCatalog({ demo: Boolean(d.demo), season: sanitizeSeason(d.season), products: sanitizeList(d.products) }))
       .catch(() => setCatalog({ products: [] }));
   }, []);
   const products = catalog?.products || [];

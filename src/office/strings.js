@@ -5,6 +5,8 @@
 // ترتيب الدوام نفسه اللي بملف pipeline/run.js
 export const STAFF = [
   { id: 'manager', dept: 'management', female: false, look: { shirt: '#F59E0B', hair: '#2B1B10', skin: '#D9A074' } },
+  { id: 'seasonPlanner', dept: 'products', female: true, look: { shirt: '#F97316', hair: '#3A1E0A', skin: '#EFC49C' } },
+  { id: 'healthMonitor', dept: 'quality', female: false, look: { shirt: '#22C55E', hair: '#1B1B1B', skin: '#CC9268' } },
   { id: 'scout', dept: 'products', female: false, look: { shirt: '#FB923C', hair: '#1F1300', skin: '#E8B58A' } },
   { id: 'deduper', dept: 'products', female: false, look: { shirt: '#0EA5E9', hair: '#111111', skin: '#C98E64' } },
   { id: 'categorizer', dept: 'products', female: true, look: { shirt: '#14B8A6', hair: '#3B1F0E', skin: '#F1C7A0' } },
@@ -14,6 +16,7 @@ export const STAFF = [
   { id: 'copywriter', dept: 'content', female: true, look: { shirt: '#F472B6', hair: '#7A3E12', skin: '#EDC3A0' } },
   { id: 'linker', dept: 'money', female: false, look: { shirt: '#3B82F6', hair: '#111111', skin: '#C98E64' } },
   { id: 'linkGuard', dept: 'quality', female: false, look: { shirt: '#0F766E', hair: '#2A2A2A', skin: '#B97F58' } },
+  { id: 'linkCleaner', dept: 'quality', female: false, look: { shirt: '#78716C', hair: '#2A2A2A', skin: '#C58A60' } },
   { id: 'priceWatcher', dept: 'products', female: true, look: { shirt: '#EAB308', hair: '#3A2414', skin: '#F0C8A4' } },
   { id: 'trendAnalyst', dept: 'products', female: false, look: { shirt: '#F43F5E', hair: '#151515', skin: '#DDA77E' } },
   { id: 'dealHunter', dept: 'products', female: true, look: { shirt: '#E11D48', hair: '#24140A', skin: '#E9BD96' } },
@@ -23,14 +26,37 @@ export const STAFF = [
   { id: 'securityGuard', dept: 'quality', female: false, look: { shirt: '#1E293B', hair: '#0A0A0A', skin: '#B67A52' } },
   { id: 'publisher', dept: 'money', female: true, look: { shirt: '#EC4899', hair: '#1A0F08', skin: '#F3CFAE' } },
   { id: 'accountant', dept: 'money', female: false, look: { shirt: '#64748B', hair: '#6B6B6B', skin: '#D6A27A' } },
+  { id: 'profitAccountant', dept: 'money', female: true, look: { shirt: '#059669', hair: '#2B1406', skin: '#F1C9A5' } },
   { id: 'archivist', dept: 'money', female: true, look: { shirt: '#8B5CF6', hair: '#4A2A12', skin: '#EFC6A2' } },
   // نادين بتشتغل بعد بناء التطبيق (pipeline/designer.js)
-  { id: 'designer', dept: 'content', female: true, look: { shirt: '#06B6D4', hair: '#2B1406', skin: '#F0C6A0' } }
+  { id: 'designer', dept: 'content', female: true, look: { shirt: '#06B6D4', hair: '#2B1406', skin: '#F0C6A0' } },
+  // إياد بيشتغل بعد البناء (pipeline/seo.js)
+  { id: 'seoExpert', dept: 'content', female: false, look: { shirt: '#4F46E5', hair: '#151515', skin: '#D49B70' } }
 ];
 
 export const DEPARTMENTS = ['management', 'products', 'quality', 'content', 'money'];
 
 const ar = {
+  'gate.unlocking': 'جارٍ فك التشفير...',
+  'gate.noData': 'لا توجد تقارير مشفّرة بعد. ستظهر بعد أول دوام بعد إضافة ADMIN_PIN.',
+  'gate.secure': '🔒 تقارير المكتب مشفّرة، ولا يمكن فتحها إلا برمزك.',
+  'sum.earnings': 'أرباحك الحقيقية (30 يوماً)', 'sum.orders': 'عدد الطلبات: {n}', 'sum.season': 'الموسم القادم',
+  'chat.a.earnings': 'في آخر 30 يوماً: عدد الطلبات {orders}، وعمولتك الحقيقية {amount}.',
+  'season.newyear': 'رأس السنة 🎉', 'season.valentine': 'عيد الحب ❤️', 'season.mothersDay': 'عيد الأم 💐', 'season.ramadan': 'رمضان 🌙',
+  'season.eidFitr': 'عيد الفطر 🎁', 'season.eidAdha': 'عيد الأضحى 🎁', 'season.graduation': 'موسم التخرج 🎓', 'season.singlesDay': 'تنزيلات 11.11 🛍️',
+  'season.blackFriday': 'الجمعة السوداء 🖤', 'season.hanukkah': 'حانوكا 🕎', 'season.christmas': 'عيد الميلاد 🎄',
+  'emp.seasonPlanner.name': 'جنى', 'emp.seasonPlanner.job': 'مخططة المواسم', 'emp.seasonPlanner.role': 'تراقب المناسبات القادمة وتجهّز هدايا الموسم وتضعها أول المتجر.',
+  'emp.healthMonitor.name': 'باسل', 'emp.healthMonitor.job': 'مراقب الصحة', 'emp.healthMonitor.role': 'يتأكد كل ساعة أن المتجر والمكتب يعملان، ويفتح تقريراً إذا حدث عطل.',
+  'emp.linkCleaner.name': 'مراد', 'emp.linkCleaner.job': 'منظف الروابط', 'emp.linkCleaner.role': 'يفحص روابط منتجاتك اليدوية، ويزيل الرابط الذي يفشل 3 أيام متتالية.',
+  'emp.profitAccountant.name': 'وعد', 'emp.profitAccountant.job': 'محاسبة الأرباح الحقيقية', 'emp.profitAccountant.role': 'تجلب من AliExpress الطلبات التي بيعت فعلاً والعمولة الحقيقية.',
+  'emp.seoExpert.name': 'إياد', 'emp.seoExpert.job': 'خبير جوجل', 'emp.seoExpert.role': 'يصنع صفحة لكل منتج وخريطة للموقع حتى تظهر المنتجات في بحث جوجل.',
+  'demo.seasonPlanner': 'أبحث عن المناسبة القادمة...', 'demo.healthMonitor': 'أتأكد أن الموقع يعمل...', 'demo.linkCleaner': 'أفحص روابط المنتجات...',
+  'demo.profitAccountant': 'أجمع الأرباح الحقيقية...', 'demo.seoExpert': 'أجهّز صفحات المنتجات لجوجل...',
+  'log.season': 'حدّدت الموسم القادم: {name} ({date})', 'log.noSeason': 'لا توجد مناسبة خلال الأسابيع الثلاثة القادمة',
+  'log.healthOk': 'فحص {checked} صفحات وكلها تعمل ✅', 'log.healthFail': 'فحص {checked} صفحات، و{failed} منها لا تعمل',
+  'log.linksCleaned': 'فحص {checked} رابطاً يدوياً وأزال {removed} رابطاً ميتاً',
+  'log.earnings': 'آخر 30 يوماً: عدد الطلبات {orders}، والعمولة {amount} {currency}', 'log.earningsUnavailable': 'لم تتمكن من جلب الأرباح اليوم',
+  'log.seoDone': 'جهّز {pages} صفحة لجوجل وخريطة للموقع',
   'add.title': '➕ أضف منتج للمتجر',
   'add.help': 'في AliExpress Portals ← Link generator: الصق رابط المنتج واضغط Get tracking link، ثم انسخ الرابط الناتج هنا.',
   'add.link': 'رابط العمولة (s.click.aliexpress.com)',
@@ -231,6 +257,26 @@ const ar = {
 };
 
 const he = {
+  'gate.unlocking': 'מפענח...',
+  'gate.noData': 'עדיין אין דוחות מוצפנים. הם יופיעו אחרי המשמרת הראשונה שאחרי הוספת ADMIN_PIN.',
+  'gate.secure': '🔒 דוחות המשרד מוצפנים, ואפשר לפתוח אותם רק עם הקוד שלכם.',
+  'sum.earnings': 'הרווחים האמיתיים שלכם (30 יום)', 'sum.orders': 'מספר הזמנות: {n}', 'sum.season': 'העונה הבאה',
+  'chat.a.earnings': 'ב-30 הימים האחרונים: {orders} הזמנות, והעמלה האמיתית שלכם {amount}.',
+  'season.newyear': 'השנה החדשה 🎉', 'season.valentine': 'ולנטיין ❤️', 'season.mothersDay': 'יום האם 💐', 'season.ramadan': 'רמדאן 🌙',
+  'season.eidFitr': 'עיד אל-פיטר 🎁', 'season.eidAdha': 'עיד אל-אדחא 🎁', 'season.graduation': 'עונת סיום הלימודים 🎓', 'season.singlesDay': 'מבצעי 11.11 🛍️',
+  'season.blackFriday': 'בלאק פריידי 🖤', 'season.hanukkah': 'חנוכה 🕎', 'season.christmas': 'חג המולד 🎄',
+  'emp.seasonPlanner.name': "ג'נא", 'emp.seasonPlanner.job': 'מתכננת העונות', 'emp.seasonPlanner.role': 'עוקבת אחרי החגים הקרובים, מכינה מתנות לעונה ומציבה אותן בראש החנות.',
+  'emp.healthMonitor.name': 'באסל', 'emp.healthMonitor.job': 'שומר התקינות', 'emp.healthMonitor.role': 'בודק כל שעה שהחנות והמשרד עובדים, ופותח דוח אם יש תקלה.',
+  'emp.linkCleaner.name': 'מוראד', 'emp.linkCleaner.job': 'מנקה הקישורים', 'emp.linkCleaner.role': 'בודק את הקישורים של המוצרים הידניים שלכם, ומסיר קישור שנכשל 3 ימים ברציפות.',
+  'emp.profitAccountant.name': 'ועד', 'emp.profitAccountant.job': 'רואת חשבון הרווחים', 'emp.profitAccountant.role': 'מביאה מ-AliExpress את ההזמנות שנמכרו בפועל ואת העמלה האמיתית.',
+  'emp.seoExpert.name': 'איאד', 'emp.seoExpert.job': 'מומחה גוגל', 'emp.seoExpert.role': 'יוצר עמוד לכל מוצר ומפת אתר, כדי שהמוצרים יופיעו בחיפוש בגוגל.',
+  'demo.seasonPlanner': 'מחפשת את החג הקרוב...', 'demo.healthMonitor': 'בודק שהאתר עובד...', 'demo.linkCleaner': 'בודק את קישורי המוצרים...',
+  'demo.profitAccountant': 'אוספת את הרווחים האמיתיים...', 'demo.seoExpert': 'מכין את עמודי המוצרים לגוגל...',
+  'log.season': 'קבעה את העונה הבאה: {name} ({date})', 'log.noSeason': 'אין חג בשלושת השבועות הקרובים',
+  'log.healthOk': 'בדק {checked} עמודים וכולם עובדים ✅', 'log.healthFail': 'בדק {checked} עמודים, ו-{failed} מהם לא עובדים',
+  'log.linksCleaned': 'בדק {checked} קישורים ידניים והסיר {removed} קישורים מתים',
+  'log.earnings': 'ב-30 הימים האחרונים: {orders} הזמנות, ועמלה של {amount} {currency}', 'log.earningsUnavailable': 'לא הצליחה להביא את הרווחים היום',
+  'log.seoDone': 'הכין {pages} עמודים לגוגל ומפת אתר',
   'add.title': '➕ הוספת מוצר לחנות',
   'add.help': 'ב-AliExpress Portals ← Link generator: הדביקו את קישור המוצר, לחצו Get tracking link והעתיקו לכאן את הקישור שנוצר.',
   'add.link': 'קישור העמלה (s.click.aliexpress.com)',
@@ -431,6 +477,26 @@ const he = {
 };
 
 const en = {
+  'gate.unlocking': 'Decrypting...',
+  'gate.noData': 'No encrypted reports yet. They will appear after the first shift once ADMIN_PIN is added.',
+  'gate.secure': '🔒 Office reports are encrypted and can only be opened with your PIN.',
+  'sum.earnings': 'Your real earnings (30 days)', 'sum.orders': 'Orders: {n}', 'sum.season': 'Next season',
+  'chat.a.earnings': 'In the last 30 days: {orders} orders, and your real commission is {amount}.',
+  'season.newyear': 'New Year 🎉', 'season.valentine': "Valentine's Day ❤️", 'season.mothersDay': "Mother's Day 💐", 'season.ramadan': 'Ramadan 🌙',
+  'season.eidFitr': 'Eid al-Fitr 🎁', 'season.eidAdha': 'Eid al-Adha 🎁', 'season.graduation': 'Graduation season 🎓', 'season.singlesDay': '11.11 deals 🛍️',
+  'season.blackFriday': 'Black Friday 🖤', 'season.hanukkah': 'Hanukkah 🕎', 'season.christmas': 'Christmas 🎄',
+  'emp.seasonPlanner.name': 'Jana', 'emp.seasonPlanner.job': 'Season planner', 'emp.seasonPlanner.role': 'Watches upcoming holidays, prepares seasonal gifts and puts them at the top of the store.',
+  'emp.healthMonitor.name': 'Basel', 'emp.healthMonitor.job': 'Health monitor', 'emp.healthMonitor.role': 'Checks every hour that the store and office are up, and opens a report if something breaks.',
+  'emp.linkCleaner.name': 'Murad', 'emp.linkCleaner.job': 'Link cleaner', 'emp.linkCleaner.role': 'Checks your manual product links and removes any link that fails 3 days in a row.',
+  'emp.profitAccountant.name': 'Waad', 'emp.profitAccountant.job': 'Profit accountant', 'emp.profitAccountant.role': 'Gets the orders that actually sold and your real commission from AliExpress.',
+  'emp.seoExpert.name': 'Iyad', 'emp.seoExpert.job': 'Google expert', 'emp.seoExpert.role': 'Builds a page for every product and a sitemap so products show up in Google search.',
+  'demo.seasonPlanner': 'Looking for the next holiday...', 'demo.healthMonitor': 'Checking the site is up...', 'demo.linkCleaner': 'Checking product links...',
+  'demo.profitAccountant': 'Collecting real earnings...', 'demo.seoExpert': 'Preparing product pages for Google...',
+  'log.season': 'Set the next season: {name} ({date})', 'log.noSeason': 'No holiday in the next three weeks',
+  'log.healthOk': 'Checked {checked} pages; all working ✅', 'log.healthFail': 'Checked {checked} pages; {failed} are down',
+  'log.linksCleaned': 'Checked {checked} manual links and removed {removed} dead ones',
+  'log.earnings': 'Last 30 days: {orders} orders, {amount} {currency} commission', 'log.earningsUnavailable': 'Could not fetch earnings today',
+  'log.seoDone': 'Prepared {pages} pages for Google plus a sitemap',
   'add.title': '➕ Add a product to the store',
   'add.help': 'In AliExpress Portals → Link generator: paste the product link, tap Get tracking link, then copy the generated link here.',
   'add.link': 'Commission link (s.click.aliexpress.com)',

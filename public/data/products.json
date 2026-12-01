@@ -1,6 +1,10 @@
 {
-  "generatedAt": "2026-12-01T00:00:00.000Z",
+  "generatedAt": "2026-12-01T11:17:14.574Z",
   "demo": false,
+  "season": {
+    "id": "hanukkah",
+    "date": "2026-12-04"
+  },
   "products": [
     {
       "id": "seed-instax12",
@@ -32,7 +36,7 @@
       "price": 61.05,
       "originalPrice": 125.29,
       "currency": "ILS",
-      "rating": 5.0,
+      "rating": 5,
       "sales": 435,
       "images": [],
       "link": "https://www.aliexpress.com/w/wholesale-instax-mini-film.html",
@@ -89,7 +93,7 @@
       "price": 1338.92,
       "originalPrice": 1860.07,
       "currency": "ILS",
-      "rating": 4.0,
+      "rating": 4,
       "sales": 19,
       "images": [],
       "link": "https://www.aliexpress.com/w/wholesale-insta360-go-ultra.html",

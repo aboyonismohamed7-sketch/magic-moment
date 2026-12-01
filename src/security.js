@@ -53,6 +53,7 @@ export function sanitizeProduct(p) {
     tagline,
     deal: p.deal === true,
     demo: p.demo === true,
+    season: p.season === true,
     trending: p.trending === true,
     priceDrop: clampNum(p.priceDrop, 0, 100),
     id: clampText(p.id, 40).replace(/[^A-Za-z0-9_-]/g, ''),
@@ -80,3 +81,6 @@ export async function sha256(text) {
   const hash = await crypto.subtle.digest('SHA-256', data);
   return [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
+
+const SEASON_IDS = new Set(['newyear', 'valentine', 'mothersDay', 'ramadan', 'eidFitr', 'eidAdha', 'graduation', 'singlesDay', 'blackFriday', 'hanukkah', 'christmas']);
+export const sanitizeSeason = (x) => (x && SEASON_IDS.has(x.id) && /^\d{4}-\d{2}-\d{2}$/.test(String(x.date)) ? { id: x.id, date: x.date } : null);

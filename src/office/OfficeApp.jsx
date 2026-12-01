@@ -4,14 +4,15 @@ import {
   AlertTriangle, Smartphone, Download, ExternalLink, Sparkles, Crown, MessageCircle, Send
 } from 'lucide-react';
 import { LANGS } from '../i18n.js';
-import { sha256 } from '../security.js';
+import { openData } from '../shared/vault.js';
 import { STAFF, DEPARTMENTS, translateOffice } from './strings.js';
 
 // =====================================================================
 // تطبيق المكتب: منفصل عن المتجر، بس لصاحب المتجر
 // =====================================================================
-const DEFAULT_PIN_HASH = 'a1fb4e703a9ef1fa4936801721ff285a97ac85330856674412e054892afe6972';
-const ADMIN_PIN_HASH = import.meta.env.VITE_ADMIN_PIN_HASH || DEFAULT_PIN_HASH;
+// تقارير المكتب مشفّرة بملف office.enc — الرمز هو مفتاح فك التشفير (مش موجود بالتطبيق أبداً)
+const VAULT_URL = '../data/office.enc';
+const loadVault = () => fetch(VAULT_URL, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
 const MAX_TRIES = 5;
 const LOCK_MINUTES = 15;
 const DEMO_STEP_MS = 1600;
@@ -36,6 +37,7 @@ const localParams = (t, params = {}) => ({
   ...params,
   ...(params.type ? { type: t(`dtype.${params.type}`) } : {}),
   ...(params.page ? { page: t(`page.${params.page}`) } : {}),
+  ...(params.id && t(`season.${params.id}`) !== `season.${params.id}` ? { name: t(`season.${params.id}`) } : {}),
   ...(params.lang && LANGS[params.lang] ? { lang: LANGS[params.lang].name } : {})
 });
 
@@ -106,26 +108,36 @@ function DeskScene({ look, state, female, boss }) {
   );
 }
 
-// --- شاشة الدخول ---
+// --- شاشة الدخول: الرمز بيفك تشفير التقارير ---
 function Gate({ t, onEnter, lang, setLang }) {
   const [pin, setPin] = useState('');
   const [error, setError] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [noData, setNoData] = useState(false);
   const [lockUntil, setLockUntil] = useState(() => store.get('mmo.lock', { tries: 0, until: 0 }).until);
   const locked = lockUntil > Date.now();
   const minutes = Math.max(1, Math.ceil((lockUntil - Date.now()) / 60000));
 
   const submit = async (e) => {
     e.preventDefault();
-    if (locked || !pin) return;
-    const ok = (await sha256(pin)) === ADMIN_PIN_HASH;
+    if (locked || !pin || busy) return;
+    setBusy(true);
+    const box = await loadVault();
+    if (!box) { setNoData(true); setBusy(false); return; }
+    try {
+      const data = await openData(box, pin);
+      store.set('mmo.lock', { tries: 0, until: 0 });
+      onEnter(pin, data);
+    } catch {
+      const st = store.get('mmo.lock', { tries: 0, until: 0 });
+      const tries = (st.tries || 0) + 1;
+      const until = tries >= MAX_TRIES ? Date.now() + LOCK_MINUTES * 60000 : 0;
+      store.set('mmo.lock', { tries: until ? 0 : tries, until });
+      setLockUntil(until);
+      setError(true);
+    }
     setPin('');
-    if (ok) { store.set('mmo.lock', { tries: 0, until: 0 }); onEnter(); return; }
-    const st = store.get('mmo.lock', { tries: 0, until: 0 });
-    const tries = (st.tries || 0) + 1;
-    const until = tries >= MAX_TRIES ? Date.now() + LOCK_MINUTES * 60000 : 0;
-    store.set('mmo.lock', { tries: until ? 0 : tries, until });
-    setLockUntil(until);
-    setError(true);
+    setBusy(false);
   };
 
   return (
@@ -139,15 +151,17 @@ function Gate({ t, onEnter, lang, setLang }) {
           <p className="text-xs text-zinc-400 mt-1">{t('gate.subtitle')}</p>
         </div>
         <form onSubmit={submit} className="space-y-3">
-          <input type="password" inputMode="numeric" autoComplete="off" maxLength={32} disabled={locked} value={pin} dir="ltr"
+          <input type="password" inputMode="numeric" autoComplete="off" maxLength={64} disabled={locked || busy} value={pin} dir="ltr"
             onChange={(e) => setPin(e.target.value)} placeholder={t('gate.pin')} aria-label={t('gate.pin')}
             className={`w-full text-center tracking-[0.4em] bg-zinc-900 border rounded-2xl px-4 py-3 text-lg text-white outline-none ${error ? 'border-rose-500' : 'border-zinc-700 focus:border-emerald-400'}`} />
-          <button type="submit" disabled={locked} className="w-full py-3 rounded-2xl bg-emerald-500 disabled:opacity-40 text-black font-black flex items-center justify-center gap-2">
-            <Lock className="w-4 h-4" />{t('gate.enter')}
+          <button type="submit" disabled={locked || busy} className="w-full py-3 rounded-2xl bg-emerald-500 disabled:opacity-40 text-black font-black flex items-center justify-center gap-2">
+            <Lock className="w-4 h-4" />{busy ? t('gate.unlocking') : t('gate.enter')}
           </button>
         </form>
         {locked && <p className="text-xs text-rose-400">{t('gate.locked', { n: minutes })}</p>}
         {error && !locked && <p className="text-xs text-rose-400">{t('gate.wrong')}</p>}
+        {noData && <p className="text-xs text-amber-300">{t('gate.noData')}</p>}
+        <p className="text-[11px] text-zinc-500">{t('gate.secure')}</p>
         <div className="flex justify-center gap-2">
           {Object.entries(LANGS).map(([code, info]) => (
             <button key={code} onClick={() => setLang(code)} className={`px-3 py-1.5 rounded-xl text-xs font-bold border ${lang === code ? 'bg-zinc-100 text-black border-zinc-100' : 'border-zinc-700 text-zinc-300'}`}>{info.name}</button>
@@ -159,7 +173,7 @@ function Gate({ t, onEnter, lang, setLang }) {
 }
 
 // --- المكتب ---
-function OfficeFloor({ t, status, fmtDate }) {
+function OfficeFloor({ t, status, fmtDate, earnings }) {
   const [demoStep, setDemoStep] = useState(-1);
   const [now, setNow] = useState(() => new Date());
   const playing = demoStep >= 0;
@@ -229,6 +243,18 @@ function OfficeFloor({ t, status, fmtDate }) {
             <p className="text-lg font-black text-white" dir="ltr">{v}</p>
           </div>
         ))}
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <div className="bg-gradient-to-br from-emerald-900/60 to-zinc-900 border border-emerald-500/40 rounded-2xl p-3">
+          <p className="text-[10px] text-emerald-300">{t('sum.earnings')}</p>
+          <p className="text-lg font-black text-white" dir="ltr">{earnings?.days30 ? `$${Number(earnings.days30.amount).toFixed(2)}` : '—'}</p>
+          {earnings?.days30 && <p className="text-[10px] text-zinc-400">{t('sum.orders', { n: earnings.days30.orders })}</p>}
+        </div>
+        <div className="bg-gradient-to-br from-rose-900/50 to-zinc-900 border border-rose-500/40 rounded-2xl p-3">
+          <p className="text-[10px] text-rose-300">{t('sum.season')}</p>
+          <p className="text-sm font-black text-white">{totals.season ? t(`season.${totals.season.id}`) : '—'}</p>
+          {totals.season && <p className="text-[10px] text-zinc-400" dir="ltr">{totals.season.date}</p>}
+        </div>
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-1 text-[11px] text-zinc-400">
         <p className="flex items-center gap-1.5"><Clock className="w-3.5 h-3.5" />{t('team.lastRun')}: <span className="text-zinc-200">{status?.lastRun ? fmtDate(status.lastRun) : '—'}</span></p>
@@ -375,9 +401,6 @@ function OfficeSettings({ t, lang, setLang, logout, canInstall, install }) {
           ? <button onClick={install} className="w-full py-2.5 rounded-xl bg-emerald-500 text-black font-black text-xs flex items-center justify-center gap-1.5"><Download className="w-4 h-4" />{t('install.button')}</button>
           : <p className="text-[11px] text-zinc-400 leading-relaxed">{t('install.hint')}</p>}
       </section>
-      {ADMIN_PIN_HASH === DEFAULT_PIN_HASH && (
-        <p className="text-[11px] text-amber-300 flex items-start gap-1.5 bg-amber-500/10 border border-amber-500/30 rounded-xl p-3"><AlertTriangle className="w-4 h-4 shrink-0" />{t('gate.defaultPin')}</p>
-      )}
       <a href="../" className="w-full py-3 rounded-2xl bg-zinc-900 border border-zinc-700 text-zinc-200 font-bold text-sm flex items-center justify-center gap-2">
         <ExternalLink className="w-4 h-4" />{t('settings.openStore')}
       </a>
@@ -405,7 +428,7 @@ const INTENTS = [
   ['hello', /مرحب|اهلا|أهلا|هاي|السلام|صباح|مساء|שלום|היי|בוקר|^hi\b|hello|hey/i]
 ];
 
-function answer(text, { t, status, products, fmtDate, fmtMoney, lang }) {
+function answer(text, { t, status, products, fmtDate, fmtMoney, lang, earnings }) {
   const msg = text.trim();
   const [intent, match] = INTENTS.map(([name, re]) => [name, msg.match(re)]).find(([, m]) => m) || ['unknown', null];
   const byId = Object.fromEntries((status?.employees || []).map((e) => [e.id, e]));
@@ -428,6 +451,7 @@ function answer(text, { t, status, products, fmtDate, fmtMoney, lang }) {
       return { from: 'dealHunter', text: top && off(top) ? t('chat.a.deals', { name: nameOf(top), n: off(top) }) : t('chat.a.noDeals') };
     }
     case 'commission': {
+      if (earnings?.days30) return { from: 'profitAccountant', text: t('chat.a.earnings', { orders: earnings.days30.orders, amount: `$${Number(earnings.days30.amount).toFixed(2)}` }) };
       const sum = products.reduce((s, p) => s + (p.price || 0) * (p.commissionRate || 0), 0);
       return { from: 'accountant', text: `${t('chat.a.commission', { amount: fmtMoney(sum) })}${demo ? ` ${t('chat.a.demoNote')}` : ''}` };
     }
@@ -529,7 +553,7 @@ function AddProduct({ t }) {
   );
 }
 
-function Chat({ t, status, products, fmtDate, fmtMoney, lang }) {
+function Chat({ t, status, products, fmtDate, fmtMoney, lang, earnings }) {
   const [messages, setMessages] = useState(() => store.get('mmo.chat', []));
   const [input, setInput] = useState('');
   const endRef = React.useRef(null);
@@ -538,7 +562,7 @@ function Chat({ t, status, products, fmtDate, fmtMoney, lang }) {
   const send = (text) => {
     const clean = String(text || '').trim().slice(0, 300);
     if (!clean) return;
-    const reply = answer(clean, { t, status, products, fmtDate, fmtMoney, lang });
+    const reply = answer(clean, { t, status, products, fmtDate, fmtMoney, lang, earnings });
     setMessages((m) => [...m, { me: true, text: clean }, { from: reply.from, text: reply.text, request: reply.request }]);
     setInput('');
   };
@@ -626,10 +650,13 @@ export default function OfficeApp() {
   const setLang = (l) => { setLangState(l); store.set('mmo.lang', l); };
   const { dir, locale } = LANGS[lang];
   const t = useCallback((key, params) => translateOffice(lang, key, params), [lang]);
-  const [authed, setAuthed] = useState(() => session.get('mmo.auth'));
+  // الرمز بيضل بالذاكرة بس (مش محفوظ بأي مكان)، وبيروح لما تسكّر الصفحة
+  const pinRef = React.useRef('');
+  const [authed, setAuthed] = useState(false);
   const [tab, setTab] = useState('office');
   const [status, setStatus] = useState(null);
   const [history, setHistory] = useState(null);
+  const [earnings, setEarnings] = useState(null);
   const [products, setProducts] = useState([]);
   const [installEvent, setInstallEvent] = useState(null);
 
@@ -643,12 +670,14 @@ export default function OfficeApp() {
   useEffect(() => {
     if (!authed) return undefined;
     const load = () => {
-      fetch('../data/team-status.json', { cache: 'no-store' }).then((r) => r.json()).then(setStatus).catch(() => setStatus(null));
-      fetch('../data/history.json', { cache: 'no-store' }).then((r) => r.json()).then(setHistory).catch(() => setHistory(null));
+      loadVault().then(async (box) => {
+        if (!box || !pinRef.current) return;
+        try { applyData(await openData(box, pinRef.current)); } catch { /* الرمز تغيّر: بيضل اللي معنا */ }
+      });
       fetch('../data/products.json', { cache: 'no-store' }).then((r) => r.json()).then((d) => setProducts(Array.isArray(d.products) ? d.products : [])).catch(() => setProducts([]));
     };
     load();
-    const id = setInterval(load, 60_000);
+    const id = setInterval(load, 5 * 60_000);
     return () => clearInterval(id);
   }, [authed]);
 
@@ -660,8 +689,13 @@ export default function OfficeApp() {
 
   const fmtMoney = (n) => { try { return new Intl.NumberFormat(locale, { style: 'currency', currency: 'ILS' }).format(n); } catch { return `${n.toFixed(2)} ILS`; } };
   const fmtDate = (iso) => { try { return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso)); } catch { return iso; } };
-  const enter = () => { session.set('mmo.auth', true); setAuthed(true); };
-  const logout = () => { session.set('mmo.auth', false); setAuthed(false); };
+  function applyData(data) {
+    setStatus(data?.status || null);
+    setHistory(data?.history || null);
+    setEarnings(data?.earnings || null);
+  }
+  const enter = (pin, data) => { pinRef.current = pin; applyData(data); setAuthed(true); };
+  const logout = () => { pinRef.current = ''; applyData(null); setAuthed(false); };
   const install = async () => { if (!installEvent) return; installEvent.prompt(); try { await installEvent.userChoice; } catch { /* تجاهل */ } setInstallEvent(null); };
 
   const font = lang === 'he' ? 'font-[Heebo,Cairo,sans-serif]' : 'font-sans';
@@ -681,8 +715,8 @@ export default function OfficeApp() {
           </div>
         </header>
         <main className="p-4">
-          {tab === 'office' && <OfficeFloor t={t} status={status} fmtDate={fmtDate} />}
-          {tab === 'chat' && <Chat t={t} status={status} products={products} fmtDate={fmtDate} fmtMoney={fmtMoney} lang={lang} />}
+          {tab === 'office' && <OfficeFloor t={t} status={status} fmtDate={fmtDate} earnings={earnings} />}
+          {tab === 'chat' && <Chat t={t} status={status} products={products} fmtDate={fmtDate} fmtMoney={fmtMoney} lang={lang} earnings={earnings} />}
           {tab === 'reports' && <Reports t={t} status={status} />}
           {tab === 'stats' && <Stats t={t} history={history} locale={locale} />}
           {tab === 'settings' && <OfficeSettings t={t} lang={lang} setLang={setLang} logout={logout} canInstall={Boolean(installEvent)} install={install} />}

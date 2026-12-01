@@ -9,10 +9,11 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { openIssue, hasOpenIssue } from './requests.js';
+import { appendEmployee } from './office-store.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = path.join(ROOT, 'dist');
-const STATUS_FILES = [path.join(ROOT, 'public', 'data', 'team-status.json'), path.join(DIST, 'data', 'team-status.json')];
+const PIN = process.env.ADMIN_PIN || '';
 const ISSUE_PREFIX = '[تصميم]';
 
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.mp4': 'video/mp4', '.svg': 'image/svg+xml' };
@@ -35,7 +36,7 @@ function serve() {
 
 const KEY_PATTERN = /\b(?:app|nav|store|cat|product|frame|magic|advisor|fav|settings|search|home|install|footer|office|gate|tab|dept|sum|team|mode|stats|status|emp|log|demo|toast|common|disclosure)\.[A-Za-z][\w.]*\b/g;
 
-async function checkPage(browser, url, lang, expectedDir, initScript) {
+async function checkPage(browser, url, lang, expectedDir, initScript, pin = '') {
   const issues = [];
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
   await context.addInitScript(initScript);
@@ -45,6 +46,12 @@ async function checkPage(browser, url, lang, expectedDir, initScript) {
   page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text()); });
   await page.goto(url, { waitUntil: 'load', timeout: 20000 }).catch(() => {});
   await page.waitForTimeout(1500);
+  // المكتب مقفل: نادين بتفتحه بالرمز عشان تفحص الشاشات من جوّا
+  if (pin && (await page.locator('input[type=password]').count())) {
+    await page.fill('input[type=password]', pin);
+    await page.click('button[type=submit]');
+    await page.waitForTimeout(6000);
+  }
 
   const result = await page.evaluate((pattern) => {
     const text = document.body.innerText || '';
@@ -93,7 +100,7 @@ async function main() {
   try {
     for (const [lang, dir] of Object.entries(langs)) {
       const store = await checkPage(browser, `${base}/`, lang, dir, `localStorage.setItem('mm.lang', JSON.stringify('${lang}'));`);
-      const office = await checkPage(browser, `${base}/office/`, lang, dir, `localStorage.setItem('mmo.lang', JSON.stringify('${lang}')); sessionStorage.setItem('mmo.auth','1');`);
+      const office = await checkPage(browser, `${base}/office/`, lang, dir, `localStorage.setItem('mmo.lang', JSON.stringify('${lang}'));`, PIN);
       all.push(...store.map((i) => ({ ...i, page: 'store' })), ...office.map((i) => ({ ...i, page: 'office' })));
       pages += 2;
     }
@@ -131,13 +138,7 @@ async function main() {
 
 async function finish(entry) {
   entry.finishedAt = new Date().toISOString();
-  for (const file of STATUS_FILES) {
-    try {
-      const status = JSON.parse(await fs.readFile(file, 'utf8'));
-      status.employees = [...(status.employees || []).filter((e) => e.id !== 'designer'), entry];
-      await fs.writeFile(file, JSON.stringify(status, null, 2));
-    } catch { /* الملف مش موجود بهالمكان */ }
-  }
+  await appendEmployee(entry);
 }
 
 main().catch(async (err) => {

@@ -11,13 +11,16 @@ import {
 import { hasAliExpressKeys, hotProducts, affiliateLink } from './aliexpress.js';
 import { hasFalKey, generateVideo, downloadTo } from './video.js';
 import { loadRequests, replyAndClose } from './requests.js';
+import { STATUS_FILE, HISTORY_FILE, EARNINGS_FILE, writeJson } from './office-store.js';
+import { upcomingSeason } from './seasons.js';
+import { checkHealth } from './health.js';
+import { callApi } from './aliexpress.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DATA_DIR = path.join(ROOT, 'public', 'data');
 const VIDEO_DIR = path.join(ROOT, 'public', 'videos');
 const PRODUCTS_FILE = path.join(DATA_DIR, 'products.json');
-const STATUS_FILE = path.join(DATA_DIR, 'team-status.json');
-const HISTORY_FILE = path.join(DATA_DIR, 'history.json');
+// تقارير المكتب (team-status, history) صارت بـ .office وبتتشفّر بآخر الدوام
 const MANUAL_FILE = path.join(DATA_DIR, 'manual-products.json');
 
 const readJson = async (file, fallback) => {
@@ -30,9 +33,9 @@ const num = (v) => {
 
 // --- الموظفين بترتيب الدوام ---
 export const STAFF = [
-  'manager', 'scout', 'deduper', 'categorizer', 'curator', 'imageChecker', 'translator', 'copywriter',
-  'linker', 'linkGuard', 'priceWatcher', 'trendAnalyst', 'dealHunter', 'budgetGuard', 'director',
-  'director2', 'securityGuard', 'publisher', 'accountant', 'archivist'
+  'manager', 'seasonPlanner', 'healthMonitor', 'scout', 'deduper', 'categorizer', 'curator', 'imageChecker',
+  'translator', 'copywriter', 'linker', 'linkGuard', 'linkCleaner', 'priceWatcher', 'trendAnalyst', 'dealHunter',
+  'budgetGuard', 'director', 'director2', 'securityGuard', 'publisher', 'accountant', 'profitAccountant', 'archivist'
 ];
 
 const team = {};
@@ -102,21 +105,58 @@ async function main() {
     await fs.mkdir(DATA_DIR, { recursive: true });
     await fs.writeFile(MANUAL_FILE, JSON.stringify(manualStore, null, 2));
   }
-  const manualProducts = manualStore.products;
+  // --- موظفين بيشتغلوا حتى بدون مفاتيح API ---
+
+  // جنى (مخططة المواسم): أقرب مناسبة هدايا
+  E.seasonPlanner.start();
+  const season = upcomingSeason();
+  if (season) E.seasonPlanner.log('season', { id: season.id, date: season.date });
+  else E.seasonPlanner.log('noSeason');
+  E.seasonPlanner.done(season ? 1 : 0);
+
+  // باسل (مراقب الصحة): هل الموقع المنشور شغّال؟
+  E.healthMonitor.start();
+  try {
+    const h = await checkHealth();
+    E.healthMonitor.log(h.failed ? 'healthFail' : 'healthOk', { checked: h.checked, failed: h.failed });
+    E.healthMonitor.done(h.checked, h.failed ? 'warning' : 'done');
+  } catch (err) { E.healthMonitor.log('error', { message: err.message }); E.healthMonitor.done(0, 'error'); }
+
+  // مراد (منظف الروابط): روابطك اليدوية لازم تفتح؛ 3 مرات فشل ورا بعض = بينشال
+  E.linkCleaner.start();
+  let cleaned = 0;
+  for (const p of manualStore.products) {
+    let ok = false;
+    try {
+      const res = await fetch(p.link, { redirect: 'follow', signal: AbortSignal.timeout(12000) });
+      ok = res.status < 400;
+    } catch { ok = false; }
+    p.failCount = ok ? 0 : (p.failCount || 0) + 1;
+  }
+  const beforeClean = manualStore.products.length;
+  manualStore.products = manualStore.products.filter((p) => (p.failCount || 0) < 3);
+  cleaned = beforeClean - manualStore.products.length;
+  if (beforeClean) await writeJson(MANUAL_FILE, manualStore);
+  E.linkCleaner.log('linksCleaned', { checked: beforeClean, removed: cleaned });
+  E.linkCleaner.done(beforeClean);
+
+  const manualProducts = manualStore.products.map(({ failCount, ...p }) => p);
+  const seasonMeta = season ? { id: season.id, date: season.date } : null;
 
   if (!hasAliExpressKeys()) {
-    for (const id of STAFF) { E[id].log('waitingKeys'); E[id].done(0, 'waiting'); }
+    const preKeys = new Set(['seasonPlanner', 'healthMonitor', 'linkCleaner']);
+    for (const id of STAFF) { if (preKeys.has(id)) continue; E[id].log('waitingKeys'); E[id].done(0, 'waiting'); }
     // المتجر = منتجاتك اليدوية + منتجات تجريبية لحد ما يصير عندك 4 منتجات أو أكثر
     const seeds = previous.products.filter((p) => p.demo || String(p.id).startsWith('seed-')).map((p) => ({ ...p, demo: true }));
     const catalog = manualProducts.length >= 4 ? manualProducts : [...manualProducts, ...seeds];
-    if (addRequests.length) {
-      await fs.writeFile(PRODUCTS_FILE, JSON.stringify({ generatedAt: nowIso, demo: false, products: catalog }, null, 2));
+    if (addRequests.length || cleaned || JSON.stringify(previous.season || null) !== JSON.stringify(seasonMeta)) {
+      await fs.writeFile(PRODUCTS_FILE, JSON.stringify({ generatedAt: nowIso, demo: false, season: seasonMeta, products: catalog }, null, 2));
       E.publisher.log('published', { total: catalog.length, added: addRequests.length, removed: 0 });
       E.publisher.done(catalog.length);
     }
     await writeStatus({
       t0, mode: 'demo',
-      totals: { products: catalog.length, newProducts: addRequests.length, videosMade: 0, videoCostUsd: 0, manual: manualProducts.length },
+      totals: { products: catalog.length, newProducts: addRequests.length, videosMade: 0, videoCostUsd: 0, manual: manualProducts.length, season: seasonMeta },
       requests: [...addResults, ...requests.map((r) => ({ number: r.number, query: r.query, status: 'pending', found: 0 }))]
     });
     return;
@@ -137,6 +177,17 @@ async function main() {
       } catch (err) { E.scout.log('error', { message: `${kw}: ${err.message}` }); }
     }
   }
+  // كلمات الموسم من جنى
+  if (season) {
+    for (const kw of season.keywords) {
+      try {
+        const found = await hotProducts({ keywords: kw, language: LANGUAGES.en, currency: CURRENCY, shipTo: SHIP_TO_COUNTRY });
+        queries++;
+        for (const it of found) items.push({ id: String(it.product_id), category: 'girls', en: it, season: true });
+      } catch (err) { E.scout.log('error', { message: `${kw}: ${err.message}` }); }
+    }
+  }
+
   // طلبات البحث الخاصة من صاحب المتجر
   for (const r of requests) {
     try {
@@ -384,6 +435,7 @@ async function main() {
       videos: (videos.get(k.id) || []).filter(Boolean),
       deal: dealIds.has(k.id),
       requested: Boolean(k.request),
+      season: Boolean(k.season),
       trending: trending.has(k.id),
       priceDrop: priceDrop.get(k.id) || 0,
       addedAt: prevById.get(k.id)?.addedAt || now,
@@ -399,7 +451,7 @@ async function main() {
   E.securityGuard.start();
   const beforeSec = products.length;
   products = products.filter((p) => isAliLink(p.link) && p.images.every(isHttps) && p.videos.every((v) => /^videos\/[A-Za-z0-9_-]+\.mp4$/.test(v)));
-  const output = JSON.stringify({ generatedAt: now, demo: false, products }, null, 2);
+  const output = JSON.stringify({ generatedAt: now, demo: false, season: seasonMeta, products }, null, 2);
   const leaks = SECRET_PATTERNS.filter((secret) => output.includes(secret)).length;
   E.securityGuard.log('secured', { checked: beforeSec, removed: beforeSec - products.length, leaks });
   E.securityGuard.done(products.length, leaks ? 'error' : 'done');
@@ -434,14 +486,35 @@ async function main() {
   E.accountant.log('report', { commission: commission.toFixed(2), currency: CURRENCY, cost: videoCostUsd.toFixed(2) });
   E.accountant.done(products.length);
 
+  // وعد (محاسبة الأرباح الحقيقية): الطلبات اللي انباعت فعلاً بآخر 30 يوم
+  E.profitAccountant.start();
+  let earnings = null;
+  try {
+    const end = new Date();
+    const start = new Date(end.getTime() - 30 * 86_400_000);
+    const fmt = (d) => d.toISOString().slice(0, 19).replace('T', ' ');
+    const res = await callApi('aliexpress.affiliate.order.list', {
+      start_time: fmt(start), end_time: fmt(end), status: 'Payment Completed', page_no: 1, page_size: 50
+    });
+    const orders = res?.orders?.order || [];
+    const amount = orders.reduce((sum, o) => sum + num(o.estimated_paid_commission ?? o.estimated_finished_commission ?? o.commission ?? 0), 0);
+    earnings = { updatedAt: now, days30: { orders: orders.length, amount: Number(amount.toFixed(2)), currency: 'USD' } };
+    await writeJson(EARNINGS_FILE, earnings);
+    E.profitAccountant.log('earnings', { orders: orders.length, amount: amount.toFixed(2), currency: 'USD' });
+    E.profitAccountant.done(orders.length);
+  } catch (err) {
+    E.profitAccountant.log('earningsUnavailable');
+    E.profitAccountant.done(0, 'warning');
+  }
+
   // 19) أمينة الأرشيف: تقرير يومي للإحصائيات
   E.archivist.start();
   const history = await readJson(HISTORY_FILE, { days: [] });
   const today = now.slice(0, 10);
   history.days = history.days.filter((d) => d.date !== today);
-  history.days.push({ date: today, products: products.length, added, videos: videosMade, videoCostUsd: Number(videoCostUsd.toFixed(2)), commission: Number(commission.toFixed(2)), deals: dealIds.size, trending: trending.size });
+  history.days.push({ date: today, products: products.length, added, videos: videosMade, videoCostUsd: Number(videoCostUsd.toFixed(2)), commission: Number(commission.toFixed(2)), deals: dealIds.size, trending: trending.size, earnings: earnings?.days30?.amount ?? null });
   history.days = history.days.slice(-HISTORY_DAYS);
-  await fs.writeFile(HISTORY_FILE, JSON.stringify(history, null, 2));
+  await writeJson(HISTORY_FILE, history);
   E.archivist.log('archived', { days: history.days.length });
   E.archivist.done(history.days.length);
 
@@ -462,15 +535,14 @@ async function main() {
     requestResults.push({ number: r.number, query: r.query, status: 'done', found });
   }
 
-  await writeStatus({ t0, mode: 'live', totals: { products: products.length, newProducts: added, videosMade, videoCostUsd, health }, requests: [...addResults, ...requestResults] });
+  await writeStatus({ t0, mode: 'live', totals: { products: products.length, newProducts: added, videosMade, videoCostUsd, health, earnings: earnings?.days30 || null, season: seasonMeta }, requests: [...addResults, ...requestResults] });
 }
 
 async function writeStatus({ t0, mode, totals, requests = [] }) {
   const next = new Date();
   next.setUTCDate(next.getUTCDate() + 1);
   next.setUTCHours(3, 17, 0, 0);
-  await fs.mkdir(DATA_DIR, { recursive: true });
-  await fs.writeFile(STATUS_FILE, JSON.stringify({
+  await writeJson(STATUS_FILE, ({
     lastRun: new Date().toISOString(),
     nextRun: next.toISOString(),
     durationSec: Math.round((Date.now() - t0) / 1000),
@@ -478,7 +550,7 @@ async function writeStatus({ t0, mode, totals, requests = [] }) {
     totals,
     requests,
     employees: STAFF.map((id) => team[id])
-  }, null, 2));
+  }));
 }
 
 main().catch(async (err) => {

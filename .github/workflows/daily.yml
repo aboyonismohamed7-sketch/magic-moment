@@ -41,6 +41,11 @@ jobs:
         run: npm audit --audit-level=high --omit=dev
         continue-on-error: true
 
+      - name: Open the office vault (decrypt reports)
+        env:
+          ADMIN_PIN: ${{ secrets.ADMIN_PIN }}
+        run: node pipeline/vault-cli.js open
+
       - name: Team shift (products + videos)
         if: github.event_name != 'push'
         env:
@@ -53,14 +58,15 @@ jobs:
 
       - name: Build app
         env:
-          ADMIN_PIN: ${{ secrets.ADMIN_PIN }}
           VITE_API_URL: ${{ vars.API_URL }}
-        run: |
-          # الرمز السري ما بينحط بالتطبيق، بس "بصمته" (SHA-256)
-          if [ -n "$ADMIN_PIN" ]; then
-            export VITE_ADMIN_PIN_HASH=$(printf %s "$ADMIN_PIN" | sha256sum | cut -d' ' -f1)
-          fi
-          npm run build
+          VITE_REPO: ${{ github.repository }}
+        # الرمز السري ما بيدخل التطبيق أبداً، ولا حتى بصمته: هو بس مفتاح فك التشفير
+        run: npm run build
+
+      - name: Lock the vault (so Nadine can check the office from inside)
+        env:
+          ADMIN_PIN: ${{ secrets.ADMIN_PIN }}
+        run: node pipeline/vault-cli.js seal
 
       - name: Install browser for the design check
         run: npx playwright install --with-deps chromium
@@ -69,14 +75,25 @@ jobs:
       - name: Design check (Nadine)
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ADMIN_PIN: ${{ secrets.ADMIN_PIN }}
         run: node pipeline/designer.js
         continue-on-error: true
+
+      - name: Google pages and sitemap (Iyad)
+        run: node pipeline/seo.js
+        continue-on-error: true
+
+      - name: Lock the office vault (encrypt reports)
+        env:
+          ADMIN_PIN: ${{ secrets.ADMIN_PIN }}
+        run: node pipeline/vault-cli.js seal
 
       - name: Save the team's work
         if: github.event_name != 'push'
         run: |
           git config user.name "magic-moment-team"
           git config user.email "team@users.noreply.github.com"
+          git rm --cached --ignore-unmatch -q public/data/team-status.json public/data/history.json public/data/earnings.json || true
           git add public/data public/videos || true
           git diff --cached --quiet || git commit -m "Daily products update $(date -u +%F)"
           git push || true
