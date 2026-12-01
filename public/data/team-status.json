@@ -1,5 +1,5 @@
 {
-  "lastRun": "2026-12-01T05:13:21.274Z",
+  "lastRun": "2026-12-01T09:12:45.640Z",
   "nextRun": "2026-12-02T03:17:00.000Z",
   "durationSec": 0,
   "mode": "demo",
@@ -9,6 +9,7 @@
     "videosMade": 0,
     "videoCostUsd": 0
   },
+  "requests": [],
   "employees": [
     {
       "id": "manager",
@@ -18,11 +19,11 @@
         {
           "key": "waitingKeys",
           "params": {},
-          "at": "2026-12-01T05:13:21.268Z"
+          "at": "2026-12-01T09:12:45.637Z"
         }
       ],
-      "startedAt": "2026-12-01T05:13:21.267Z",
-      "finishedAt": "2026-12-01T05:13:21.271Z"
+      "startedAt": "2026-12-01T09:12:45.238Z",
+      "finishedAt": "2026-12-01T09:12:45.638Z"
     },
     {
       "id": "scout",
@@ -32,11 +33,11 @@
         {
           "key": "waitingKeys",
           "params": {},
-          "at": "2026-12-01T05:13:21.271Z"
+          "at": "2026-12-01T09:12:45.638Z"
         }
       ],
       "startedAt": null,
-      "finishedAt": "2026-12-01T05:13:21.271Z"
+      "finishedAt": "2026-12-01T09:12:45.638Z"
     },
     {
       "id": "deduper",
@@ -46,11 +47,11 @@
         {
           "key": "waitingKeys",
           "params": {},
-          "at": "2026-12-01T05:13:21.271Z"
+          "at": "2026-12-01T09:12:45.638Z"
         }
       ],
       "startedAt": null,
-      "finishedAt": "2026-12-01T05:13:21.271Z"
+      "finishedAt": "2026-12-01T09:12:45.638Z"
     },
     {
       "id": "categorizer",
@@ -60,11 +61,11 @@
         {
           "key": "waitingKeys",
           "params": {},
-          "at": "2026-12-01T05:13:21.271Z"
+          "at": "2026-12-01T09:12:45.638Z"
         }
       ],
       "startedAt": null,
-      "finishedAt": "2026-12-01T05:13:21.271Z"
+      "finishedAt": "2026-12-01T09:12:45.638Z"
     },
     {
       "id": "curator",
@@ -74,11 +75,11 @@
         {
           "key": "waitingKeys",
           "params": {},
-          "at": "2026-12-01T05:13:21.271Z"
+          "at": "2026-12-01T09:12:45.638Z"
         }
       ],
       "startedAt": null,
-      "finishedAt": "2026-12-01T05:13:21.272Z"
+      "finishedAt": "2026-12-01T09:12:45.638Z"
     },
     {
       "id": "imageChecker",
@@ -88,11 +89,11 @@
         {
           "key": "waitingKeys",
           "params": {},
-          "at": "2026-12-01T05:13:21.272Z"
+          "at": "2026-12-01T09:12:45.638Z"
         }
       ],
       "startedAt": null,
-      "finishedAt": "2026-12-01T05:13:21.272Z"
+      "finishedAt": "2026-12-01T09:12:45.638Z"
     },
     {
       "id": "translator",
@@ -102,11 +103,11 @@
         {
           "key": "waitingKeys",
           "params": {},
-          "at": "2026-12-01T05:13:21.272Z"
+          "at": "2026-12-01T09:12:45.638Z"
         }
       ],
       "startedAt": null,
-      "finishedAt": "2026-12-01T05:13:21.272Z"
+      "finishedAt": "2026-12-01T09:12:45.639Z"
     },
     {
       "id": "copywriter",
@@ -116,11 +117,11 @@
         {
           "key": "waitingKeys",
           "params": {},
-          "at": "2026-12-01T05:13:21.272Z"
+          "at": "2026-12-01T09:12:45.639Z"
         }
       ],
       "startedAt": null,
-      "finishedAt": "2026-12-01T05:13:21.272Z"
+      "finishedAt": "2026-12-01T09:12:45.639Z"
     },
     {
       "id": "linker",
@@ -130,11 +131,11 @@
         {
           "key": "waitingKeys",
           "params": {},
-          "at": "2026-12-01T05:13:21.272Z"
+          "at": "2026-12-01T09:12:45.639Z"
         }
       ],
       "startedAt": null,
-      "finishedAt": "2026-12-01T05:13:21.272Z"
+      "finishedAt": "2026-12-01T09:12:45.639Z"
     },
     {
       "id": "linkGuard",
@@ -144,11 +145,11 @@
         {
           "key": "waitingKeys",
           "params": {},
-          "at": "2026-12-01T05:13:21.272Z"
+          "at": "2026-12-01T09:12:45.639Z"
         }
       ],
       "startedAt": null,
-      "finishedAt": "2026-12-01T05:13:21.272Z"
+      "finishedAt": "2026-12-01T09:12:45.639Z"
     },
     {
       "id": "priceWatcher",
@@ -158,11 +159,11 @@
         {
           "key": "waitingKeys",
           "params": {},
-          "at": "2026-12-01T05:13:21.272Z"
+          "at": "2026-12-01T09:12:45.639Z"
         }
       ],
       "startedAt": null,
-      "finishedAt": "2026-12-01T05:13:21.272Z"
+      "finishedAt": "2026-12-01T09:12:45.639Z"
     },
     {
       "id": "trendAnalyst",
@@ -172,11 +173,11 @@
         {
           "key": "waitingKeys",
           "params": {},
-          "at": "2026-12-01T05:13:21.272Z"
+          "at": "2026-12-01T09:12:45.639Z"
         }
       ],
       "startedAt": null,
-      "finishedAt": "2026-12-01T05:13:21.272Z"
+      "finishedAt": "2026-12-01T09:12:45.639Z"
     },
     {
       "id": "dealHunter",
@@ -186,11 +187,11 @@
         {
           "key": "waitingKeys",
           "params": {},
-          "at": "2026-12-01T05:13:21.272Z"
+          "at": "2026-12-01T09:12:45.639Z"
         }
       ],
       "startedAt": null,
-      "finishedAt": "2026-12-01T05:13:21.272Z"
+      "finishedAt": "2026-12-01T09:12:45.639Z"
     },
     {
       "id": "budgetGuard",
@@ -200,11 +201,11 @@
         {
           "key": "waitingKeys",
           "params": {},
-          "at": "2026-12-01T05:13:21.272Z"
+          "at": "2026-12-01T09:12:45.639Z"
         }
       ],
       "startedAt": null,
-      "finishedAt": "2026-12-01T05:13:21.272Z"
+      "finishedAt": "2026-12-01T09:12:45.639Z"
     },
     {
       "id": "director",
@@ -214,11 +215,11 @@
         {
           "key": "waitingKeys",
           "params": {},
-          "at": "2026-12-01T05:13:21.272Z"
+          "at": "2026-12-01T09:12:45.639Z"
         }
       ],
       "startedAt": null,
-      "finishedAt": "2026-12-01T05:13:21.272Z"
+      "finishedAt": "2026-12-01T09:12:45.639Z"
     },
     {
       "id": "director2",
@@ -228,11 +229,11 @@
         {
           "key": "waitingKeys",
           "params": {},
-          "at": "2026-12-01T05:13:21.272Z"
+          "at": "2026-12-01T09:12:45.639Z"
         }
       ],
       "startedAt": null,
-      "finishedAt": "2026-12-01T05:13:21.273Z"
+      "finishedAt": "2026-12-01T09:12:45.639Z"
     },
     {
       "id": "securityGuard",
@@ -242,11 +243,11 @@
         {
           "key": "waitingKeys",
           "params": {},
-          "at": "2026-12-01T05:13:21.273Z"
+          "at": "2026-12-01T09:12:45.639Z"
         }
       ],
       "startedAt": null,
-      "finishedAt": "2026-12-01T05:13:21.273Z"
+      "finishedAt": "2026-12-01T09:12:45.639Z"
     },
     {
       "id": "publisher",
@@ -256,11 +257,11 @@
         {
           "key": "waitingKeys",
           "params": {},
-          "at": "2026-12-01T05:13:21.273Z"
+          "at": "2026-12-01T09:12:45.639Z"
         }
       ],
       "startedAt": null,
-      "finishedAt": "2026-12-01T05:13:21.273Z"
+      "finishedAt": "2026-12-01T09:12:45.639Z"
     },
     {
       "id": "accountant",
@@ -270,11 +271,11 @@
         {
           "key": "waitingKeys",
           "params": {},
-          "at": "2026-12-01T05:13:21.273Z"
+          "at": "2026-12-01T09:12:45.639Z"
         }
       ],
       "startedAt": null,
-      "finishedAt": "2026-12-01T05:13:21.273Z"
+      "finishedAt": "2026-12-01T09:12:45.639Z"
     },
     {
       "id": "archivist",
@@ -284,11 +285,27 @@
         {
           "key": "waitingKeys",
           "params": {},
-          "at": "2026-12-01T05:13:21.273Z"
+          "at": "2026-12-01T09:12:45.639Z"
         }
       ],
       "startedAt": null,
-      "finishedAt": "2026-12-01T05:13:21.273Z"
+      "finishedAt": "2026-12-01T09:12:45.639Z"
+    },
+    {
+      "id": "designer",
+      "status": "done",
+      "processed": 6,
+      "log": [
+        {
+          "key": "designOk",
+          "params": {
+            "pages": 6
+          },
+          "at": "2026-12-01T09:13:16.367Z"
+        }
+      ],
+      "startedAt": "2026-12-01T09:13:06.124Z",
+      "finishedAt": "2026-12-01T09:13:16.368Z"
     }
   ]
 }
