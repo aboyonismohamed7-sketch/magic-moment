@@ -3,7 +3,7 @@ import {
   Sparkles, Gift, Heart, Star, Upload, Scan, Wand2, Settings, ChevronRight, ChevronLeft,
   ExternalLink, ShieldCheck, Volume2, Pause, Lock, Users, Check, Globe, LogOut, Clock,
   TrendingUp, Package, Film, AlertTriangle, Loader2, Trash2, Search, X, Play, Percent,
-  ShoppingCart, Smartphone, Download, Zap, LayoutGrid, Camera, Printer, Gem, Image as ImageIcon, Share2, RefreshCw, Flame, Home, User, Banknote
+  ShoppingCart, Smartphone, Download, Zap, LayoutGrid, Camera, Printer, Gem, Image as ImageIcon, Share2, RefreshCw, Flame, Home, User, Banknote, Truck
 } from 'lucide-react';
 import { LANGS, translate } from './i18n.js';
 import { sanitizeList, sanitizeProduct, sanitizeSeason } from './security.js';
@@ -12,7 +12,7 @@ import { toShopProduct, PRICING } from './shared/pricing.js';
 // =====================================================================
 // إعدادات عامة
 // =====================================================================
-const APP_VERSION = '6.0.0';
+const APP_VERSION = '6.1.0';
 // رابط خدمة البحث المباشر (اختياري). بدونه التطبيق بيشتغل بالمنتجات اللي جابها الفريق
 const API_URL = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
 // البيع المباشر: بيشتغل بس لما يكون في خدمة دفع (ENABLE_CHECKOUT بـ GitHub)
@@ -926,40 +926,6 @@ function DealsTab() {
   );
 }
 
-function AccountTab() {
-  const { t, fmtNum, favorites, boxItems, go } = useApp();
-  return (
-    <div className="animate-fadeIn">
-      <div className="m-3 rounded-2xl bg-gradient-to-br from-teal-700 to-emerald-500 p-4 text-white flex items-center gap-3">
-        <img src="./icons/logo.svg" alt="" className="w-12 h-12 rounded-2xl shadow" />
-        <div className="flex-1">
-          <p className="text-lg font-black">{t('account.title')}</p>
-          <p className="text-xs text-white/85">{t('account.hello')}</p>
-        </div>
-      </div>
-      <div className="mx-3 grid grid-cols-2 gap-2">
-        <button onClick={() => go('favorites')} className="bg-white rounded-2xl p-3 text-center">
-          <p className="text-xl font-black text-rose-600">{fmtNum(favorites.length)}</p>
-          <p className="text-xs text-zinc-600">{t('account.favs')}</p>
-        </button>
-        <button onClick={() => go('box')} className="bg-white rounded-2xl p-3 text-center">
-          <p className="text-xl font-black text-orange-600">{fmtNum(boxItems.length)}</p>
-          <p className="text-xs text-zinc-600">{t('account.box')}</p>
-        </button>
-      </div>
-      <div className="p-3"><OccasionReminder /></div>
-      <SettingsTab />
-    </div>
-  );
-}
-
-// =====================================================================
-// صفحة الدفع (البيع المباشر): بيانات التوصيل + ملخص + الدفع عبر PayPal
-// السعر النهائي بيحسبه السيرفر، والتطبيق بس بيعرضه
-// =====================================================================
-const SHIP_COUNTRIES = ['IL', 'PS', 'SA', 'AE', 'JO', 'US', 'GB', 'DE', 'FR', 'ES', 'IT', 'NL', 'BR', 'TR', 'PL'];
-const EMPTY_FORM = { name: '', email: '', phone: '', country: 'IL', city: '', address: '', zip: '', notes: '' };
-
 function CheckoutTab() {
   const { t, lang, fmtNum, fmtPrice, boxItems, qtyOf, nameOf, go } = useApp();
   const [form, setForm] = useState(() => ({ ...EMPTY_FORM, ...(store.get('mm.address', {}) || {}) }));
@@ -1071,6 +1037,161 @@ function OrderDoneTab() {
       )}
       {orderDone?.error && <p className="text-sm font-bold text-rose-600">{t('shop.error')}</p>}
       <button onClick={() => go('store')} className="px-6 py-3 rounded-full bg-gradient-to-r from-orange-600 to-rose-600 text-white font-black text-sm">{t('shop.continue')}</button>
+    </div>
+  );
+}
+
+// =====================================================================
+// حسابي: نفس ترتيب صفحات الحساب بتطبيقات التسوق الكبيرة
+// طلبياتي (5 حالات) · شاهدتها مؤخراً · المفضلة · السلة · عجلة الحظ · الخدمات · قد يعجبك
+// =====================================================================
+const ORDER_GROUPS = [
+  { id: 'pending', icon: Clock, match: ['pending'] },
+  { id: 'processing', icon: Package, match: ['paid', 'ordered'] },
+  { id: 'shipped', icon: Truck, match: ['shipped'] },
+  { id: 'delivered', icon: Check, match: ['delivered'] },
+  { id: 'returns', icon: RefreshCw, match: ['cancelled', 'refunded'] }
+];
+
+function AccountTab() {
+  const { t, fmtNum, favorites, boxItems, go, myOrders, history, products, openProduct, nameOf, showToast } = useApp();
+  const countOf = (g) => myOrders.filter((o) => g.match.includes(o.status)).length;
+  const tile = (icon, label, onClick, badge) => {
+    const Icon = icon;
+    return (
+      <button onClick={onClick} className="relative flex flex-col items-center gap-1.5 py-1">
+        <Icon className="w-6 h-6 text-zinc-800" strokeWidth={1.6} />
+        <span className="text-[11px] text-zinc-700 leading-tight text-center">{label}</span>
+        {badge > 0 && <span className="absolute -top-1 end-3 min-w-4 h-4 px-1 rounded-full bg-rose-500 text-white text-[10px] font-black flex items-center justify-center">{fmtNum(badge)}</span>}
+      </button>
+    );
+  };
+  const suggestions = useMemo(() => [...products].sort((a, b) => (b.sales || 0) - (a.sales || 0)).slice(0, 6), [products]);
+
+  return (
+    <div className="pb-3 space-y-2.5 animate-fadeIn">
+      <div className="bg-white px-4 pt-4 pb-3 flex items-center gap-3">
+        <img src="./icons/logo.svg" alt="" className="w-14 h-14 rounded-full shadow" />
+        <div className="flex-1 min-w-0">
+          <p className="text-lg font-black text-zinc-900 truncate">{t('acct.guest')}</p>
+          <p className="text-xs text-zinc-500">{t('account.hello')}</p>
+        </div>
+        <button onClick={() => document.getElementById('lumi-settings')?.scrollIntoView({ behavior: 'smooth' })} aria-label={t('settings.title')} className="p-2 text-zinc-700"><Settings className="w-6 h-6" /></button>
+      </div>
+
+      {/* طلبياتي */}
+      <section className="bg-white px-3 py-3 space-y-2">
+        <div className="flex items-center justify-between">
+          <h2 className="text-base font-black text-zinc-900">{t('acct.orders')}</h2>
+          <button onClick={() => go('myorders')} className="text-xs text-zinc-500">{t('acct.viewAll')} ›</button>
+        </div>
+        <div className="grid grid-cols-5 gap-1">
+          {ORDER_GROUPS.map((g) => tile(g.icon, t(`acct.st.${g.id}`), () => (SHOP ? go('myorders') : showToast(t('acct.aliOrders'))), countOf(g)))}
+        </div>
+      </section>
+
+      <section className="bg-white px-3 py-3 grid grid-cols-4 gap-1">
+        {tile(Clock, t('acct.history'), () => go('history'), 0)}
+        {tile(Heart, t('account.favs'), () => go('favorites'), favorites.length)}
+        {tile(SHOP ? ShoppingCart : Gift, t(SHOP ? 'shop.cart' : 'box.title'), () => go('box'), boxItems.length)}
+        {tile(Flame, t('nav.deals'), () => go('deals'), 0)}
+      </section>
+
+      {/* عجلة الحظ (مكان العملات) */}
+      <button onClick={() => go('deals')} className="mx-3 w-[calc(100%-1.5rem)] rounded-2xl bg-gradient-to-r from-amber-100 to-orange-100 border border-amber-200 p-3 flex items-center gap-3 text-start">
+        <span className="w-11 h-11 rounded-full bg-gradient-to-br from-amber-300 to-orange-500 flex items-center justify-center shrink-0"><Sparkles className="w-6 h-6 text-white" /></span>
+        <span className="flex-1">
+          <span className="block text-sm font-black text-zinc-900">{t('wheel.title')}</span>
+          <span className="block text-[11px] text-zinc-600">{t('acct.wheelText')}</span>
+        </span>
+        <span className="px-3 py-1.5 rounded-full bg-white border border-orange-300 text-orange-600 text-xs font-black shrink-0">{t('wheel.spin')}</span>
+      </button>
+
+      {/* الخدمات */}
+      <section className="bg-white px-3 py-3 space-y-2">
+        <h2 className="text-base font-black text-zinc-900">{t('acct.services')}</h2>
+        <div className="grid grid-cols-4 gap-1">
+          {tile(Wand2, t('nav.advisor'), () => go('advisor'), 0)}
+          {tile(Globe, t('settings.language'), () => document.getElementById('lumi-settings')?.scrollIntoView({ behavior: 'smooth' }), 0)}
+          {tile(Users, t('footer.about'), () => { location.href = './about.html'; }, 0)}
+          {tile(ShieldCheck, t('footer.privacy'), () => { location.href = './privacy.html'; }, 0)}
+        </div>
+      </section>
+
+      <div className="px-3"><OccasionReminder /></div>
+
+      {history.length > 0 && (
+        <section className="bg-white px-3 py-3 space-y-2">
+          <div className="flex items-center justify-between">
+            <h2 className="text-base font-black text-zinc-900">{t('acct.history')}</h2>
+            <button onClick={() => go('history')} className="text-xs text-zinc-500">{t('acct.viewAll')} ›</button>
+          </div>
+          <div className="flex gap-2 overflow-x-auto no-scrollbar">
+            {history.slice(0, 10).map((p) => (
+              <button key={p.id} onClick={() => openProduct(p)} className="shrink-0 w-20 h-20 rounded-xl overflow-hidden bg-zinc-50">
+                <ProductImage product={p} alt={nameOf(p)} className="w-full h-full !rounded-none" />
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
+      <div id="lumi-settings"><SettingsTab /></div>
+
+      {suggestions.length > 0 && (
+        <section className="space-y-2.5">
+          <h2 className="flex items-center justify-center gap-2 text-[15px] font-black text-zinc-900 px-3">
+            <span className="h-px w-8 bg-zinc-300" />{t('home.moreToLove')}<span className="h-px w-8 bg-zinc-300" />
+          </h2>
+          <div className="grid grid-cols-2 gap-2 px-3">{suggestions.map((p) => <ProductCard key={p.id} p={p} />)}</div>
+        </section>
+      )}
+    </div>
+  );
+}
+
+function HistoryTab() {
+  const { t, history, clearHistory, go } = useApp();
+  return (
+    <div className="py-3 space-y-3 animate-fadeIn">
+      <div className="px-3 flex items-center justify-between">
+        <h2 className="text-xl font-black text-zinc-900 flex items-center gap-2"><Clock className="w-5 h-5 text-teal-600" />{t('acct.history')}</h2>
+        {history.length > 0 && <button onClick={clearHistory} className="text-xs font-bold text-zinc-500">{t('acct.clearHistory')}</button>}
+      </div>
+      {history.length === 0 ? (
+        <div className="mx-3 bg-white rounded-2xl p-8 text-center space-y-3">
+          <Clock className="w-10 h-10 text-zinc-300 mx-auto" />
+          <p className="text-sm text-zinc-600">{t('acct.historyEmpty')}</p>
+          <button onClick={() => go('store')} className="px-5 py-2.5 rounded-full bg-gradient-to-r from-orange-600 to-rose-600 text-white font-black text-xs">{t('fav.browse')}</button>
+        </div>
+      ) : (
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 px-3">{history.map((p) => <ProductCard key={p.id} p={p} />)}</div>
+      )}
+    </div>
+  );
+}
+
+function MyOrdersTab() {
+  const { t, myOrders, fmtPrice, fmtDate } = useApp();
+  return (
+    <div className="p-3 space-y-3 animate-fadeIn">
+      <h2 className="text-xl font-black text-zinc-900 flex items-center gap-2"><Package className="w-5 h-5 text-teal-600" />{t('acct.orders')}</h2>
+      {!SHOP && <p className="text-xs text-zinc-600 bg-white rounded-2xl p-3">{t('acct.aliOrders')}</p>}
+      {myOrders.length === 0 ? (
+        <p className="text-sm text-zinc-500 text-center py-8">{t('acct.noOrders')}</p>
+      ) : myOrders.map((o) => {
+        const group = ORDER_GROUPS.find((g) => g.match.includes(o.status)) || ORDER_GROUPS[0];
+        return (
+          <div key={o.number} className="bg-white rounded-2xl p-3 space-y-1">
+            <div className="flex items-center justify-between">
+              <span className="text-sm font-black text-zinc-900">{t('acct.order', { number: o.number })}</span>
+              <span className="text-[11px] font-bold text-teal-700 bg-teal-50 rounded-full px-2 py-0.5">{t(`acct.st.${group.id}`)}</span>
+            </div>
+            <p className="text-xs text-zinc-500">{fmtDate(o.date)} · {fmtPrice(o.total, 'ILS')}</p>
+            {o.tracking && <p className="text-xs text-zinc-700" dir="auto">{t('acct.tracking', { code: o.tracking })}</p>}
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -1562,7 +1683,13 @@ export default function App() {
     setTab('done');
     fetch(`${API_URL}/capture`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: token.slice(0, 40) }) })
       .then((r) => r.json())
-      .then((d) => { if (['paid', 'ordered', 'shipped', 'delivered'].includes(d?.status)) { setOrderDone({ number: String(d.number).slice(0, 40) }); setBoxItems([]); setQtyMap({}); } else setOrderDone({ error: true }); })
+      .then((d) => {
+        if (!['paid', 'ordered', 'shipped', 'delivered'].includes(d?.status)) { setOrderDone({ error: true }); return; }
+        const number = String(d.number).slice(0, 40);
+        setOrderDone({ number });
+        setMyOrders((list) => [{ number, status: d.status, date: new Date().toISOString(), total: Number(d.total) || 0, email: store.get('mm.address', {})?.email || '' }, ...list.filter((o) => o.number !== number)].slice(0, 50));
+        setBoxItems([]); setQtyMap({});
+      })
       .catch(() => setOrderDone({ error: true }));
   }, []);
   const addManyToBox = (items) => {
@@ -1579,7 +1706,26 @@ export default function App() {
     const safe = sanitizeProduct(p);
     if (safe) window.open(safe.link, '_blank', 'noopener,noreferrer');
   };
-  const openProduct = (p) => { setSelected(p); window.scrollTo?.({ top: 0 }); };
+  // شاهدتها مؤخراً (على الجهاز بس)
+  const [history, setHistory] = useState(() => sanitizeList(store.get('mm.history', [])).slice(0, 40));
+  useEffect(() => store.set('mm.history', history), [history]);
+  const clearHistory = () => setHistory([]);
+  const openProduct = (p) => {
+    setSelected(p);
+    const safe = sanitizeProduct(p);
+    if (safe) setHistory((h) => [safe, ...h.filter((x) => x.id !== safe.id)].slice(0, 40));
+    window.scrollTo?.({ top: 0 });
+  };
+  // طلبياتي (البيع المباشر): الأرقام محفوظة على الجهاز، والحالة بتنجاب من السيرفر
+  const [myOrders, setMyOrders] = useState(() => (store.get('mm.orders', []) || []).filter((o) => o && typeof o.number === 'string').slice(0, 50));
+  useEffect(() => store.set('mm.orders', myOrders), [myOrders]);
+  useEffect(() => {
+    if (!SHOP_LIVE || !myOrders.length) return;
+    const email = store.get('mm.address', {})?.email || '';
+    Promise.all(myOrders.map((o) => fetch(`${API_URL}/order-status?number=${encodeURIComponent(o.number)}&email=${encodeURIComponent(o.email || email)}`)
+      .then((r) => (r.ok ? r.json() : null)).catch(() => null)))
+      .then((res) => setMyOrders((list) => list.map((o, i) => (res[i]?.status ? { ...o, status: String(res[i].status).slice(0, 20), tracking: String(res[i].tracking || '').slice(0, 60) } : o))));
+  }, []);
   const go = (next) => { setSelected(null); setTab(next); window.scrollTo?.({ top: 0 }); };
 
   const onUpload = (e) => {
@@ -1601,7 +1747,7 @@ export default function App() {
   // =====================================================================
   // الهيكل
   // =====================================================================
-  const ctx = { t, lang, dir, BackIcon, fmtNum, fmtPrice, fmtDate, catalog, products, isDemo, nameOf, category, setCategory, favorites, favItems, setLang, toggleFavorite, buy, openProduct, go, fileRef, uploadedImage, message, setMessage, shownMessage, visible, setSelected, showToast, query, canInstall, install, currency, setCurrency, availableCurrencies, boxItems, inBox, toggleBox, removeFromBox, clearBox, addManyToBox, advisorWho, setAdvisorWho, qtyOf, setQty, addToCart, orderDone };
+  const ctx = { t, lang, dir, BackIcon, fmtNum, fmtPrice, fmtDate, catalog, products, isDemo, nameOf, category, setCategory, favorites, favItems, setLang, toggleFavorite, buy, openProduct, go, fileRef, uploadedImage, message, setMessage, shownMessage, visible, setSelected, showToast, query, canInstall, install, currency, setCurrency, availableCurrencies, boxItems, inBox, toggleBox, removeFromBox, clearBox, addManyToBox, advisorWho, setAdvisorWho, qtyOf, setQty, addToCart, orderDone, history, clearHistory, myOrders };
 
   const navItems = [
     { id: 'store', icon: Home },
@@ -1717,6 +1863,8 @@ export default function App() {
               {tab === 'settings' && <SettingsTab />}
               {tab === 'box' && <GiftBoxTab />}
               {tab === 'checkout' && <CheckoutTab />}
+              {tab === 'history' && <HistoryTab />}
+              {tab === 'myorders' && <MyOrdersTab />}
               {tab === 'done' && <OrderDoneTab />}
             </>
           )}

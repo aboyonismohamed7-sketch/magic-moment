@@ -117,7 +117,20 @@ export async function handleShop(request, env, path, reply) {
     order.status = 'paid';
     order.paidAt = new Date().toISOString();
     await env.ORDERS.put(`order:${number}`, JSON.stringify(order));
-    return reply({ number, status: 'paid' });
+    return reply({ number, status: 'paid', total: order.total });
+  }
+
+  // ---------- الزبون: حالة طلبيته (لازم رقم الطلبية + نفس الإيميل) ----------
+  if (path === '/order-status' && request.method === 'GET') {
+    const url = new URL(request.url);
+    const number = clean(url.searchParams.get('number'), 40);
+    const email = clean(url.searchParams.get('email'), 120).toLowerCase();
+    const order = number && JSON.parse(await env.ORDERS.get(`order:${number}`) || 'null');
+    if (!order || !email || order.customer?.email?.toLowerCase() !== email) {
+      await new Promise((r) => setTimeout(r, 400));
+      return reply({ error: 'not found' }, 404);
+    }
+    return reply({ number, status: order.status, tracking: order.tracking || '' });
   }
 
   // ---------- المكتب: الطلبيات (برمز سري) ----------
