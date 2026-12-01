@@ -884,7 +884,7 @@ function SettingsTab() {
     );
 }
 
-function TeamTab() {
+function TeamReports() {
   const { t, lang, dir, BackIcon, fmtNum, fmtPrice, fmtDate, catalog, products, isDemo, nameOf, category, setCategory, favorites, admin, setAdmin, setLang, toggleFavorite, buy, openProduct, go, fileRef, uploadedImage, message, setMessage, shownMessage, visible, setSelected, teamStatus, showToast, favItems, query, canInstall, install } = useApp();
     const s = teamStatus;
     const statusStyle = {
@@ -902,11 +902,7 @@ function TeamTab() {
     };
     if (!admin) return null;
     return (
-      <div className="p-4 md:p-6 space-y-5">
-        <div>
-          <h2 className="text-xl font-black text-white flex items-center gap-2"><Users className="w-5 h-5 text-emerald-400" />{t('team.title')}</h2>
-          <p className="text-xs text-zinc-400 mt-1">{t('team.subtitle')}</p>
-        </div>
+      <div className="space-y-5">
         {!s ? (
           <p className="text-sm text-zinc-400">{t('team.noStatus')}</p>
         ) : (
@@ -962,6 +958,216 @@ function TeamTab() {
     );
 }
 
+
+// =====================================================================
+// مكتب الفريق: كل موظف على مكتبه، وشاشته وفقاعة كلامه بتوريك شو بيعمل
+// =====================================================================
+const RUN_ORDER = ['scout', 'curator', 'translator', 'linker', 'director', 'publisher', 'accountant'];
+const LOOKS = {
+  scout: { shirt: '#F59E0B', hair: '#1F1300', skin: '#E8B58A' },
+  curator: { shirt: '#10B981', hair: '#3B1F0E', skin: '#F1C7A0' },
+  linker: { shirt: '#3B82F6', hair: '#111111', skin: '#C98E64' },
+  translator: { shirt: '#A855F7', hair: '#5A2D0C', skin: '#EBC09A' },
+  director: { shirt: '#EF4444', hair: '#222222', skin: '#D9A074' },
+  publisher: { shirt: '#EC4899', hair: '#1A0F08', skin: '#F3CFAE' },
+  accountant: { shirt: '#64748B', hair: '#6B6B6B', skin: '#D6A27A' }
+};
+
+function DeskScene({ id, state, female }) {
+  const look = LOOKS[id] || LOOKS.scout;
+  const working = state === 'working';
+  const screen = { working: '#0EA5E9', done: '#10B981', error: '#EF4444', warning: '#F97316', waiting: '#F59E0B', idle: '#3F3F46' }[state] || '#3F3F46';
+  return (
+    <svg viewBox="0 0 160 120" className="w-full h-auto" aria-hidden="true">
+      {/* الشخص (ورا المكتب) */}
+      <g className={working ? 'animate-bob' : ''}>
+        {female && <path d="M58 40 Q58 18 80 18 Q102 18 102 40 L104 70 L56 70 Z" fill={look.hair} />}
+        <rect x="62" y="58" width="36" height="34" rx="12" fill={look.shirt} />
+        <circle cx="80" cy="42" r="15" fill={look.skin} />
+        {female
+          ? <path d="M65 38 Q66 24 80 24 Q94 24 95 38 Q88 30 80 31 Q72 30 65 38 Z" fill={look.hair} />
+          : <path d="M65 40 Q64 25 80 25 Q96 25 95 40 Q92 31 80 32 Q68 31 65 40 Z" fill={look.hair} />}
+        <circle cx="74.5" cy="43" r="1.6" fill="#1F2937" />
+        <circle cx="85.5" cy="43" r="1.6" fill="#1F2937" />
+        {state === 'error'
+          ? <path d="M75 51 Q80 47 85 51" stroke="#1F2937" strokeWidth="1.6" fill="none" strokeLinecap="round" />
+          : <path d="M75 49 Q80 53 85 49" stroke="#1F2937" strokeWidth="1.6" fill="none" strokeLinecap="round" />}
+      </g>
+      {/* المكتب */}
+      <rect x="10" y="86" width="140" height="10" rx="3" fill="#8B5E34" />
+      <rect x="18" y="96" width="8" height="22" fill="#6B4423" />
+      <rect x="134" y="96" width="8" height="22" fill="#6B4423" />
+      {/* إيدين على الكيبورد */}
+      <g className={working ? 'animate-type' : ''}>
+        <ellipse cx="68" cy="84" rx="6" ry="3.5" fill={look.skin} />
+        <ellipse cx="92" cy="84" rx="6" ry="3.5" fill={look.skin} />
+      </g>
+      <rect x="62" y="82" width="36" height="4" rx="1.5" fill="#27272A" />
+      {/* الشاشة */}
+      <rect x="104" y="50" width="42" height="30" rx="3" fill="#18181B" stroke="#3F3F46" strokeWidth="1.5" />
+      <rect x="107" y="53" width="36" height="24" rx="1.5" fill={screen} opacity="0.9" />
+      {working && (
+        <g className="animate-screen">
+          <rect x="110" y="57" width="22" height="2.5" rx="1" fill="white" opacity="0.9" />
+          <rect x="110" y="62" width="28" height="2.5" rx="1" fill="white" opacity="0.7" />
+          <rect x="110" y="67" width="16" height="2.5" rx="1" fill="white" opacity="0.8" />
+          <rect x="110" y="72" width="25" height="2.5" rx="1" fill="white" opacity="0.6" />
+        </g>
+      )}
+      {state === 'done' && <path d="M117 65 L123 71 L134 59" stroke="white" strokeWidth="3" fill="none" strokeLinecap="round" />}
+      {state === 'error' && <text x="125" y="72" textAnchor="middle" fontSize="16" fontWeight="900" fill="white">!</text>}
+      {(state === 'waiting' || state === 'idle') && <text x="125" y="70" textAnchor="middle" fontSize="11" fontWeight="900" fill="white">z z</text>}
+      <rect x="122" y="80" width="6" height="6" fill="#3F3F46" />
+      {/* كاسة القهوة */}
+      <rect x="20" y="74" width="12" height="12" rx="2" fill="#F5F5F4" />
+      <path d="M32 77 Q37 80 32 83" stroke="#F5F5F4" strokeWidth="2" fill="none" />
+      {(state === 'waiting' || state === 'idle') && (
+        <g className="animate-steam" opacity="0.7">
+          <path d="M24 70 Q22 66 25 62" stroke="#A1A1AA" strokeWidth="1.5" fill="none" strokeLinecap="round" />
+          <path d="M28 70 Q26 65 29 61" stroke="#A1A1AA" strokeWidth="1.5" fill="none" strokeLinecap="round" />
+        </g>
+      )}
+      {/* نبتة */}
+      <rect x="40" y="78" width="9" height="8" rx="1.5" fill="#B45309" />
+      <path d="M44.5 78 Q40 70 43 66 M44.5 78 Q48 70 47 65" stroke="#22C55E" strokeWidth="2.5" fill="none" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function OfficeView() {
+  const { t, fmtDate, teamStatus } = useApp();
+  const [demoStep, setDemoStep] = useState(-1);   // -1 = الحالة الحقيقية
+  const [now, setNow] = useState(() => new Date());
+  const playing = demoStep >= 0;
+
+  useEffect(() => { const id = setInterval(() => setNow(new Date()), 1000); return () => clearInterval(id); }, []);
+  useEffect(() => {
+    if (!playing) return;
+    if (demoStep > RUN_ORDER.length) return;
+    const id = setTimeout(() => setDemoStep((s) => s + 1), 2600);
+    return () => clearTimeout(id);
+  }, [demoStep, playing]);
+
+  const real = Object.fromEntries((teamStatus?.employees || []).map((e) => [e.id, e]));
+  const logText = (entry) => {
+    if (!entry) return t('office.noNews');
+    const key = entry.key === 'skipped' ? `log.skipped.${entry.params?.reason}` : `log.${entry.key}`;
+    return t(key, entry.params);
+  };
+  const stateOf = (id) => {
+    if (!playing) return real[id]?.status || 'idle';
+    const i = RUN_ORDER.indexOf(id);
+    if (i < demoStep) return 'done';
+    if (i === demoStep) return 'working';
+    return 'waiting';
+  };
+  const bubbleOf = (id) => {
+    if (!playing) return logText(real[id]?.log?.[real[id].log.length - 1]);
+    const i = RUN_ORDER.indexOf(id);
+    if (i === demoStep) return t(`office.demo.${id}`);
+    if (i < demoStep) return '✅';
+    return '☕';
+  };
+  const hour = now.getHours();
+  const night = hour < 6 || hour >= 19;
+  const finished = playing && demoStep >= RUN_ORDER.length;
+
+  return (
+    <div className="space-y-4">
+      {/* جدار المكتب: شباك وساعة ولوحة الشركة */}
+      <div className="relative rounded-3xl overflow-hidden border border-zinc-800 bg-gradient-to-b from-[#2A2238] to-[#1A1625] p-4">
+        <div className="flex items-center justify-between gap-3">
+          <div className={`w-24 h-16 rounded-xl border-4 border-[#5B4636] relative overflow-hidden ${night ? 'bg-gradient-to-b from-indigo-950 to-indigo-800' : 'bg-gradient-to-b from-sky-400 to-sky-200'}`}>
+            <div className="absolute inset-y-0 left-1/2 w-1 bg-[#5B4636]" />
+            <div className={`absolute top-2 end-3 w-4 h-4 rounded-full ${night ? 'bg-zinc-100' : 'bg-amber-300'}`} />
+          </div>
+          <div className="text-center flex-1">
+            <div className="inline-flex items-center gap-1.5 bg-black/40 border border-amber-500/40 rounded-xl px-3 py-1.5">
+              <Sparkles className="w-4 h-4 text-amber-400" />
+              <span className="text-sm font-black text-amber-300">{t('app.name')}</span>
+            </div>
+            <p className="text-[10px] text-zinc-400 mt-1">{t('office.subtitle')}</p>
+          </div>
+          <div className="w-14 h-14 rounded-full bg-zinc-100 border-4 border-[#5B4636] flex items-center justify-center">
+            <span className="text-[11px] font-black text-zinc-900" dir="ltr">{now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</span>
+          </div>
+        </div>
+      </div>
+
+      <div className="flex items-center justify-between gap-2">
+        <span className={`text-[11px] font-bold px-2.5 py-1 rounded-full border ${playing ? 'bg-purple-500/15 text-purple-300 border-purple-500/40' : 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'}`}>
+          {playing ? t('office.demoBadge') : t('office.real')}
+        </span>
+        <button
+          onClick={() => setDemoStep(playing ? -1 : 0)}
+          className={`px-3 py-1.5 rounded-xl text-xs font-black flex items-center gap-1.5 ${playing ? 'bg-zinc-800 text-zinc-200' : 'bg-purple-500 text-white'}`}
+        >
+          {playing ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+          {playing ? t('office.stop') : t('office.play')}
+        </button>
+      </div>
+
+      {finished && (
+        <div className="rounded-2xl bg-emerald-500/15 border border-emerald-500/40 p-3 text-xs font-bold text-emerald-300 text-center">{t('office.demo.done')}</div>
+      )}
+
+      {/* المكاتب بترتيب الشغل */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        {RUN_ORDER.map((id, i) => {
+          const state = stateOf(id);
+          const female = FEMALE_EMPLOYEES.includes(id);
+          return (
+            <div key={id} className={`relative rounded-2xl border bg-gradient-to-b from-[#221C2E] to-[#15121C] p-2 pt-3 transition ${state === 'working' ? 'border-sky-400 shadow-[0_0_20px_rgba(56,189,248,0.25)]' : 'border-zinc-800'}`}>
+              <span className="absolute top-2 start-2 w-5 h-5 rounded-full bg-black/50 text-[10px] font-black text-zinc-300 flex items-center justify-center">{i + 1}</span>
+              <div className="mx-1 mb-1 min-h-[3.2rem] rounded-xl bg-white text-zinc-900 text-[10px] leading-snug font-semibold px-2 py-1.5 relative">
+                <span className="line-clamp-3">{bubbleOf(id)}</span>
+                <span className="absolute -bottom-1.5 start-1/2 w-3 h-3 bg-white rotate-45" />
+              </div>
+              <DeskScene id={id} state={state} female={female} />
+              <div className="flex items-center justify-between gap-1 px-1">
+                <div className="min-w-0">
+                  <p className="text-xs font-black text-white truncate">{t(`emp.${id}.name`)}</p>
+                  <p className="text-[9px] text-zinc-400 truncate">{t(`office.job.${id}`)}</p>
+                </div>
+                <span className={`shrink-0 w-2.5 h-2.5 rounded-full ${{ working: 'bg-sky-400 animate-pulse', done: 'bg-emerald-400', error: 'bg-rose-500', warning: 'bg-orange-400', waiting: 'bg-amber-400' }[state] || 'bg-zinc-500'}`} />
+              </div>
+            </div>
+          );
+        })}
+        {/* مكتب المدير */}
+        <div className="rounded-2xl border border-amber-500/40 bg-gradient-to-b from-[#2B2214] to-[#18130B] p-3 flex flex-col items-center justify-center text-center gap-1.5">
+          <span className="text-3xl">👑</span>
+          <p className="text-xs font-black text-amber-300">{t('office.boss')}</p>
+          <p className="text-[10px] text-zinc-400">{t('team.nextRun')}</p>
+          <p className="text-[10px] text-zinc-200">{teamStatus?.nextRun ? fmtDate(teamStatus.nextRun) : '—'}</p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function TeamTab() {
+  const { t, admin } = useApp();
+  const [view, setView] = useState('office');
+  if (!admin) return null;
+  return (
+    <div className="p-4 md:p-6 space-y-4">
+      <div>
+        <h2 className="text-xl font-black text-white flex items-center gap-2"><Users className="w-5 h-5 text-emerald-400" />{t('team.title')}</h2>
+        <p className="text-xs text-zinc-400 mt-1">{t('team.subtitle')}</p>
+      </div>
+      <div className="grid grid-cols-2 gap-2 bg-zinc-900 border border-zinc-800 rounded-2xl p-1">
+        {['office', 'reports'].map((v) => (
+          <button key={v} onClick={() => setView(v)}
+            className={`py-2 rounded-xl text-xs font-black ${view === v ? 'bg-amber-400 text-black' : 'text-zinc-400'}`}>
+            {t(`office.tab.${v}`)}
+          </button>
+        ))}
+      </div>
+      {view === 'office' ? <OfficeView /> : <TeamReports />}
+    </div>
+  );
+}
 
 export default function App() {
   const [lang, setLang] = useState(detectLang);

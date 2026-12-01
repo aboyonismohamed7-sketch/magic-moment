@@ -29,3 +29,13 @@ input[type='search']::-webkit-search-cancel-button { display: none; }
 @media (prefers-reduced-motion: reduce) {
   .animate-kenburns, .animate-spin3d, .animate-popOut, .animate-glow { animation: none; }
 }
+
+/* حركات المكتب */
+@keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-1.5px); } }
+@keyframes type { 0%, 100% { transform: translateY(0); } 25% { transform: translateY(-1.5px); } 75% { transform: translateY(1px); } }
+@keyframes screenScroll { 0% { transform: translateY(0); opacity: 1; } 100% { transform: translateY(-4px); opacity: .6; } }
+@keyframes steam { 0% { transform: translateY(2px); opacity: 0; } 50% { opacity: .8; } 100% { transform: translateY(-4px); opacity: 0; } }
+.animate-bob { animation: bob 1.2s ease-in-out infinite; }
+.animate-type { animation: type .35s linear infinite; }
+.animate-screen { animation: screenScroll .8s ease-in-out infinite alternate; }
+.animate-steam { animation: steam 2.2s ease-in-out infinite; }
