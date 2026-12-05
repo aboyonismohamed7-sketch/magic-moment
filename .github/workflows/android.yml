@@ -87,8 +87,10 @@ jobs:
           BT="$(ls -d "$SDK"/build-tools/* 2>>"$LOG" | sort -V | tail -1)"
           [ -n "$BT" ] || fail no-build-tools
           "$BT/zipalign" -p -f 4 "$APK" "$RUNNER_TEMP/aligned.apk" >> "$LOG" 2>&1 || fail zipalign
+          export KS_PASS="$(cat "$RUNNER_TEMP/sign/pass")"
+          echo "::add-mask::$KS_PASS"
           "$BT/apksigner" sign --ks "$RUNNER_TEMP/sign/lumi.jks" --ks-key-alias lumi \
-            --ks-pass "file:$RUNNER_TEMP/sign/pass" --key-pass "file:$RUNNER_TEMP/sign/pass" --out Lumi.apk "$RUNNER_TEMP/aligned.apk" >> "$LOG" 2>&1 || fail apksigner
+            --ks-pass env:KS_PASS --key-pass env:KS_PASS --out Lumi.apk "$RUNNER_TEMP/aligned.apk" >> "$LOG" 2>&1 || fail apksigner
           "$BT/apksigner" verify Lumi.apk >> "$LOG" 2>&1 || fail verify
           rm -rf "$RUNNER_TEMP/sign"
           ls -la Lumi.apk
