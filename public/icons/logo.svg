@@ -1,33 +1,18 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#FF8A3D"/><stop offset=".55" stop-color="#FF4D6D"/><stop offset="1" stop-color="#D6246E"/>
-    </linearGradient>
-    <radialGradient id="shine" cx=".3" cy=".2" r=".7">
-      <stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
-    </radialGradient>
-    <linearGradient id="box" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#FFE8EE"/>
-    </linearGradient>
-    <filter id="sh" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="14" stdDeviation="14" flood-color="#7A0F3A" flood-opacity=".35"/></filter>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FF7A00"/><stop offset=".6" stop-color="#F5361E"/><stop offset="1" stop-color="#D9113A"/></linearGradient>
+    <radialGradient id="sh" cx=".28" cy=".18" r=".75"><stop offset="0" stop-color="#fff" stop-opacity=".32"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+    <filter id="d" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="12" stdDeviation="12" flood-color="#7A0A1E" flood-opacity=".38"/></filter>
   </defs>
   <rect width="512" height="512" rx="116" fill="url(#bg)"/>
-  <rect width="512" height="512" rx="116" fill="url(#shine)"/>
-  <g filter="url(#sh)">
-    <!-- bow: two loops shaped like a heart -->
-    <path d="M256 168 C226 112 156 116 160 160 C164 196 222 186 256 168 Z" fill="#FFFFFF"/>
-    <path d="M256 168 C286 112 356 116 352 160 C348 196 290 186 256 168 Z" fill="#FFFFFF"/>
-    <circle cx="256" cy="170" r="17" fill="#FFD166"/>
-    <!-- lid -->
-    <rect x="112" y="182" width="288" height="66" rx="22" fill="url(#box)"/>
-    <!-- box -->
-    <rect x="132" y="240" width="248" height="170" rx="30" fill="url(#box)"/>
-    <!-- ribbon -->
-    <rect x="240" y="182" width="32" height="66" fill="#FFD166"/><circle cx="206" cy="298" r="14" fill="#7A0F3A"/><circle cx="306" cy="298" r="14" fill="#7A0F3A"/><circle cx="211" cy="293" r="4" fill="#fff"/><circle cx="311" cy="293" r="4" fill="#fff"/>
-    <!-- smile -->
-    <path d="M196 336 Q256 384 316 336" fill="none" stroke="#FF4D6D" stroke-width="20" stroke-linecap="round"/>
+  <rect width="512" height="512" rx="116" fill="url(#sh)"/>
+  <g filter="url(#d)">
+    <path d="M196 196 V170 a60 60 0 0 1 120 0 V196" fill="none" stroke="#FFFFFF" stroke-width="26" stroke-linecap="round"/>
+    <path d="M128 196 H384 L366 400 a28 28 0 0 1 -28 26 H174 a28 28 0 0 1 -28 -26 Z" fill="#FFFFFF"/>
+    <circle cx="212" cy="276" r="17" fill="#3A0A14"/><circle cx="300" cy="276" r="17" fill="#3A0A14"/>
+    <circle cx="218" cy="270" r="5" fill="#fff"/><circle cx="306" cy="270" r="5" fill="#fff"/>
+    <path d="M200 328 Q256 382 312 328" fill="none" stroke="#F5361E" stroke-width="22" stroke-linecap="round"/>
   </g>
-  <!-- sparkle -->
-  <path d="M400 92 C404 112 410 118 430 122 C410 126 404 132 400 152 C396 132 390 126 370 122 C390 118 396 112 400 92 Z" fill="#FFFFFF"/>
-  <path d="M104 330 C106 342 110 346 122 348 C110 350 106 354 104 366 C102 354 98 350 86 348 C98 346 102 342 104 330 Z" fill="#FFFFFF" opacity=".85"/>
+  <path d="M398 74 C403 100 410 107 436 112 C410 117 403 124 398 150 C393 124 386 117 360 112 C386 107 393 100 398 74 Z" fill="#FFD43B"/>
+  <path d="M110 112 C113 126 117 130 131 133 C117 136 113 140 110 154 C107 140 103 136 89 133 C103 130 107 126 110 112 Z" fill="#FFFFFF" opacity=".9"/>
 </svg>
