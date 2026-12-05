@@ -45,9 +45,9 @@ jobs:
           npx cap add android
           npx capacitor-assets generate --android
           npx cap sync android
-          # توافق أوسع مع التلفونات: نبني لأندرويد 15 (API 35) بدل أحدث نسخة
+          # توافق أوسع مع التلفونات: الهدف أندرويد 15 (API 35)
           cat android/variables.gradle
-          sed -i -E "s/(compileSdkVersion *= *)[0-9]+/\136/; s/(targetSdkVersion *= *)[0-9]+/\135/" android/variables.gradle
+          sed -i -E "s/(targetSdkVersion *= *)[0-9]+/\135/" android/variables.gradle
           # بدون تقصير أسماء الملفات (بعض التلفونات بتعلق فيه)
           printf '\nandroid.enableResourceOptimizations=false\n' >> android/gradle.properties
           # رقم الإصدار بيكبر مع كل بناء
@@ -82,7 +82,7 @@ jobs:
           set -uo pipefail
           LOG="$RUNNER_TEMP/build.log"
           # إذا فشل إشي، آخر سطور السجل بتطلع كملاحظة عامة (بدون أي سر)
-          fail() { echo "::error title=$1::$(tail -c 2500 "$LOG" | tr '\n\r' '  ' | sed 's/%/%25/g')"; exit 1; }
+          fail() { MSG="$(grep -A25 'What went wrong' "$LOG" | head -40)"; [ -n "$MSG" ] || MSG="$(tail -c 2500 "$LOG")"; echo "::error title=$1::$(printf '%s' "$MSG" | tr '\n\r' '  ' | sed 's/%/%25/g')"; exit 1; }
           : > "$LOG"
           SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
           echo "sdk=$SDK" >> "$LOG"
