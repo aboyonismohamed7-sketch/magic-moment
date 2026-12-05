@@ -4,6 +4,7 @@
 // =====================================================================
 import { CATEGORIES, LANGUAGES, SHIP_TO_COUNTRY, CURRENCY } from '../pipeline/config.js';
 import { handleShop } from './shop.js';
+import { modeOf, DS_SEARCH, dsSearchParams, dsProductsFrom, normalizeDsProduct } from '../pipeline/ds-map.js';
 
 const API_URL = 'https://api-sg.aliexpress.com/sync';
 const PAGE_SIZE = 20;
@@ -47,6 +48,10 @@ async function callApi(env, method, biz) {
     body: new URLSearchParams(params).toString()
   });
   const data = await res.json();
+  if (method === DS_SEARCH) {
+    try { return dsProductsFrom(data).map((it) => normalizeDsProduct(it, biz.currency)).filter((p) => p.product_id); }
+    catch { throw new Error('upstream'); }
+  }
   const result = data[`${method.replace(/\./g, '_')}_response`]?.resp_result;
   if (!result || Number(result.resp_code) !== 200) throw new Error('upstream');
   return result.result?.products?.product || [];
@@ -147,14 +152,22 @@ export default {
         ship_to_country: SHIP_TO_COUNTRY,
         tracking_id: env.ALIEXPRESS_TRACKING_ID
       };
-      if (q) {
+      const dropship = modeOf(env.ALIEXPRESS_MODE) === 'dropship';
+      const search = (keywords, pageNo) => (dropship
+        ? callApi(env, DS_SEARCH, dsSearchParams({ keywords, language: LANGUAGES[lang], currency: CURRENCY, shipTo: SHIP_TO_COUNTRY, page: pageNo, pageSize: PAGE_SIZE }))
+        : null);
+      if (q && dropship) {
+        items = await search(q, page);
+      } else if (q) {
         items = await callApi(env, 'aliexpress.affiliate.product.query', { ...common, keywords: q });
       } else {
         // تصفح بدون بحث: بنلف على كلمات الأقسام عشان تطلع منتجات منوعة بلا نهاية
         const pool = cat === 'all' ? CATEGORIES.flatMap((c) => c.keywords.map((k) => [c.id, k])) : CATEGORIES.find((c) => c.id === cat).keywords.map((k) => [cat, k]);
         const [c, kw] = pool[(page - 1) % pool.length];
         category = c;
-        items = await callApi(env, 'aliexpress.affiliate.hotproduct.query', { ...common, keywords: kw });
+        items = dropship
+          ? await search(kw, Math.ceil(page / 4))
+          : await callApi(env, 'aliexpress.affiliate.hotproduct.query', { ...common, keywords: kw });
       }
       const products = items.map((it) => mapProduct(it, category, lang)).filter((p) => p.link && p.images.length);
       const body = { products, page, hasMore: page < MAX_PAGE && items.length > 0 };

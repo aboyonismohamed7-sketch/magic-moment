@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import {
   CATEGORIES, LANGUAGES, SHIP_TO_COUNTRY, CURRENCY, QUALITY, VIDEO, CATEGORY_HINTS, HISTORY_DAYS
 } from './config.js';
-import { hasAliExpressKeys, hotProducts, affiliateLink } from './aliexpress.js';
+import { hasAliExpressKeys, hotProducts, affiliateLink, MODE } from './aliexpress.js';
 import { hasFalKey, generateVideo, downloadTo } from './video.js';
 import { loadRequests, replyAndClose } from './requests.js';
 import { STATUS_FILE, HISTORY_FILE, EARNINGS_FILE, writeJson } from './office-store.js';
@@ -493,6 +493,8 @@ async function main() {
     const end = new Date();
     const start = new Date(end.getTime() - 30 * 86_400_000);
     const fmt = (d) => d.toISOString().slice(0, 19).replace('T', ' ');
+    // بالدروبشيبينغ الأرباح بتنحسب من طلبيات المتجر (shopteam)، مش من العمولات
+    if (MODE === 'dropship') throw new Error('dropship mode');
     const res = await callApi('aliexpress.affiliate.order.list', {
       start_time: fmt(start), end_time: fmt(end), status: 'Payment Completed', page_no: 1, page_size: 50
     });

@@ -162,6 +162,12 @@ npm run team       # دوام الفريق (بيحتاج المفاتيح كمت
    - **Variables:** `ENABLE_SEARCH_API=true`، `ORDERS_KV_ID=<الرقم>`، `API_URL=<رابط الـ Worker>`، `PAYPAL_ENV=sandbox` (للتجربة) وبعدين `live`، و**`ENABLE_CHECKOUT=on`** (هاد زر التشغيل)
 5. جرّب أول بـ **sandbox** (حسابات PayPal تجريبية)، وبعدها غيّر `PAYPAL_ENV` لـ `live`.
 
+**مصدر المنتجات (Dropshipping API):** لما علي إكسبريس يوافقوا على بروفايل من نوع **Dropshipping** وتعمل App من هالنوع:
+- **Secrets:** `ALIEXPRESS_APP_KEY` و`ALIEXPRESS_APP_SECRET` (ما في حاجة لـ `ALIEXPRESS_TRACKING_ID`).
+- **Variables:** `ALIEXPRESS_MODE=dropship`.
+- الفريق اليومي وخدمة البحث بيسحبوا المنتجات من `aliexpress.ds.text.search` (الأكثر طلباً أولاً) بنفس الشكل، وما في عمولات أفلييت بهالوضع. ربحك من الفرق بالسعر.
+- لترجع للعمولة: احذف المتغير أو حطه `affiliate`.
+
 **معاينة قبل التشغيل:** افتح التطبيق مع `?shop=preview` بآخر الرابط، وبتشوف المتجر والسلة وصفحة الدفع (بدون دفع حقيقي). ولإرجاعه: `?shop=off`.
 
 **هامش الربح:** بملف `src/shared/pricing.js` (هلّق 60٪، وأقل ربح 15 ₪). السيرفر دايماً بيحسب السعر لحالو، فما حدا بيقدر يغيّره من تلفونه.

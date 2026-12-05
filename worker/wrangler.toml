@@ -8,6 +8,8 @@ ALLOWED_ORIGIN = "https://aboyonismohamed7-sketch.github.io"
 SITE_URL = "https://aboyonismohamed7-sketch.github.io/magic-moment/"
 # sandbox للتجربة، live للبيع الحقيقي
 PAYPAL_ENV = "sandbox"
+# affiliate (عمولة) أو dropship (البيع من التطبيق) — بيتغير تلقائياً من متغير ALIEXPRESS_MODE بـ GitHub
+ALIEXPRESS_MODE = "affiliate"
 
 # المفاتيح السرية (ALIEXPRESS_APP_KEY, ALIEXPRESS_APP_SECRET, ALIEXPRESS_TRACKING_ID)
 # بتنحط تلقائياً من GitHub Secrets عن طريق ملف .github/workflows/worker.yml

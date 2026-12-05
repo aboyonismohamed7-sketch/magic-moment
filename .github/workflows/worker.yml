@@ -5,7 +5,7 @@ on:
   workflow_dispatch: {}
   push:
     branches: [main]
-    paths: ['worker/**', 'pipeline/config.js', 'src/shared/pricing.js']
+    paths: ['worker/**', 'pipeline/config.js', 'pipeline/ds-map.js', 'src/shared/pricing.js']
 
 permissions:
   contents: read
@@ -18,6 +18,9 @@ jobs:
       HAS_SHOP_KEYS: ${{ secrets.PAYPAL_CLIENT_ID != '' && secrets.PAYPAL_CLIENT_SECRET != '' && secrets.ORDERS_ADMIN_TOKEN != '' && vars.ORDERS_KV_ID != '' }}
     steps:
       - uses: actions/checkout@v4
+      - name: Product source (affiliate or dropship)
+        if: ${{ vars.ALIEXPRESS_MODE == 'dropship' }}
+        run: sed -i 's/^ALIEXPRESS_MODE = .*/ALIEXPRESS_MODE = "dropship"/' worker/wrangler.toml
       - name: Connect the orders store (if set up)
         if: ${{ vars.ORDERS_KV_ID != '' }}
         env:
@@ -37,7 +40,8 @@ jobs:
         env:
           ALIEXPRESS_APP_KEY: ${{ secrets.ALIEXPRESS_APP_KEY }}
           ALIEXPRESS_APP_SECRET: ${{ secrets.ALIEXPRESS_APP_SECRET }}
-          ALIEXPRESS_TRACKING_ID: ${{ secrets.ALIEXPRESS_TRACKING_ID }}
+          # بالدروبشيبينغ ما في Tracking ID، فبنحط قيمة مكانها عشان الرفع ما يفشل
+          ALIEXPRESS_TRACKING_ID: ${{ secrets.ALIEXPRESS_TRACKING_ID || 'none' }}
 
       # مفاتيح البيع المباشر بتنرفع بس إذا انحطت (وإلا المتجر بيضل على العمولة)
       - name: Shop keys (PayPal + orders)

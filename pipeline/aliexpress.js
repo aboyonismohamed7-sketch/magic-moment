@@ -1,13 +1,18 @@
-// عميل AliExpress Open Platform (واجهة الأفلييت)
+// عميل AliExpress Open Platform — بيشتغل بوضعين:
+//   affiliate (عمولة) أو dropship (البيع من التطبيق) حسب متغير ALIEXPRESS_MODE
 // التوقيع: كل الباراميترات مرتبة أبجدياً ومدموجة (مفتاح+قيمة) ثم HMAC-SHA256 بالـ App Secret
 import crypto from 'node:crypto';
+import { modeOf, DS_SEARCH, dsSearchParams, dsProductsFrom, normalizeDsProduct } from './ds-map.js';
 
 const API_URL = 'https://api-sg.aliexpress.com/sync';
 
 const { ALIEXPRESS_APP_KEY, ALIEXPRESS_APP_SECRET, ALIEXPRESS_TRACKING_ID } = process.env;
 
+export const MODE = modeOf(process.env.ALIEXPRESS_MODE);
+
+// الدروبشيبينغ ما بيحتاج Tracking ID
 export const hasAliExpressKeys = () =>
-  Boolean(ALIEXPRESS_APP_KEY && ALIEXPRESS_APP_SECRET && ALIEXPRESS_TRACKING_ID);
+  Boolean(ALIEXPRESS_APP_KEY && ALIEXPRESS_APP_SECRET && (MODE === 'dropship' || ALIEXPRESS_TRACKING_ID));
 
 const sign = (params, secret) => {
   const base = Object.keys(params)
@@ -17,7 +22,7 @@ const sign = (params, secret) => {
   return crypto.createHmac('sha256', secret).update(base, 'utf8').digest('hex').toUpperCase();
 };
 
-export async function callApi(method, bizParams = {}) {
+async function request(method, bizParams) {
   const params = {
     app_key: ALIEXPRESS_APP_KEY,
     method,
@@ -34,7 +39,11 @@ export async function callApi(method, bizParams = {}) {
     headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=utf-8' },
     body: new URLSearchParams(params).toString()
   });
-  const data = await res.json();
+  return res.json();
+}
+
+export async function callApi(method, bizParams = {}) {
+  const data = await request(method, bizParams);
   if (data.error_response) {
     throw new Error(`${method}: ${data.error_response.code} ${data.error_response.msg}`);
   }
@@ -49,6 +58,10 @@ export async function callApi(method, bizParams = {}) {
 
 // الأكثر مبيعاً لكلمة بحث معيّنة بلغة معيّنة
 export async function hotProducts({ keywords, language, currency, shipTo, pageSize = 30 }) {
+  if (MODE === 'dropship') {
+    const data = await request(DS_SEARCH, dsSearchParams({ keywords, language, currency, shipTo, pageSize }));
+    return dsProductsFrom(data).map((it) => normalizeDsProduct(it, currency)).filter((p) => p.product_id);
+  }
   const result = await callApi('aliexpress.affiliate.hotproduct.query', {
     keywords,
     page_no: 1,
@@ -64,6 +77,7 @@ export async function hotProducts({ keywords, language, currency, shipTo, pageSi
 
 // يحوّل أي رابط منتج لرابط أفلييت تبعك
 export async function affiliateLink(url) {
+  if (MODE === 'dropship') return url;
   const result = await callApi('aliexpress.affiliate.link.generate', {
     promotion_link_type: 0,
     source_values: url,
