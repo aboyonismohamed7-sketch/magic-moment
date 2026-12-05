@@ -101,6 +101,10 @@ jobs:
           "$BT/apksigner" verify Lumi.apk >> "$LOG" 2>&1 || fail verify
           rm -rf "$RUNNER_TEMP/sign"
           ls -la Lumi.apk
+          # فحص بأدوات أندرويد الرسمية (بيطلع كملاحظة عامة)
+          echo "::notice title=verify::$("$BT/apksigner" verify -v --min-sdk-version 26 Lumi.apk 2>&1 | tr '\n' ' ' | head -c 1500)"
+          echo "::notice title=badging::$("$BT/aapt2" dump badging Lumi.apk 2>&1 | head -12 | tr '\n' ' ' | head -c 1800)"
+          echo "::notice title=zip::$(unzip -l Lumi.apk | awk '{print $4}' | sort | uniq -d | head -5 | tr '\n' ' ') $(unzip -t Lumi.apk 2>&1 | tail -1)"
 
       - name: Publish (download link stays the same)
         env:
