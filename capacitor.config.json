@@ -1,0 +1,15 @@
+{
+  "appId": "app.lumi.shop",
+  "appName": "Lumi",
+  "webDir": "dist",
+  "server": {
+    "url": "https://aboyonismohamed7-sketch.github.io/magic-moment/",
+    "androidScheme": "https",
+    "allowNavigation": ["aboyonismohamed7-sketch.github.io", "*.paypal.com", "paypal.com", "*.workers.dev"]
+  },
+  "android": {
+    "allowMixedContent": false,
+    "captureInput": true,
+    "webContentsDebuggingEnabled": false
+  }
+}
