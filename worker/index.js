@@ -112,7 +112,7 @@ export default {
     if (rateLimited(ip)) return json({ error: 'slow down' }, 429, corsOrigin, { 'Retry-After': '60' });
 
     // المتجر: الطلبيات والدفع
-    if (['/checkout', '/capture', '/order-status'].includes(url.pathname) || url.pathname.startsWith('/admin/')) {
+    if (['/spin', '/checkout', '/capture', '/order-status'].includes(url.pathname) || url.pathname.startsWith('/admin/')) {
       if (request.method === 'POST' && Number(request.headers.get('Content-Length') || 0) > 20_000) return json({ error: 'too big' }, 413, corsOrigin);
       try {
         return await handleShop(request, { ...env, SITE_URL: env.SITE_URL || `${allowed}/magic-moment/` }, url.pathname, (body, status = 200) => json(body, status, corsOrigin, { 'Cache-Control': 'no-store' }));

@@ -9,6 +9,7 @@ import { LANGS, translate } from './i18n.js';
 import { sanitizeList, sanitizeProduct, sanitizeSeason } from './security.js';
 import { toShopProduct, PRICING } from './shared/pricing.js';
 import { CATEGORY_IDS } from './shared/categories.js';
+import { PRIZES, PRIZE_RULES, MAX_PRIZE, prizeById, discountFor, drawPrize } from './shared/prizes.js';
 
 // =====================================================================
 // إعدادات عامة
@@ -778,6 +779,221 @@ function LuckyWheel() {
 }
 
 // =====================================================================
+// عجلة الجوايز (للمتجر): خصومات حقيقية موقّعة من السيرفر وبتنخصم عند الدفع
+// صادقة: العجلة بتوقف على الجايزة اللي طلعت، والشروط والحظوظ مكتوبة واضحة
+// =====================================================================
+const couponValid = (c) => Boolean(c && c.token && prizeById(c.prize) && c.exp > Date.now());
+
+function useNow(active) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!active) return undefined;
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [active]);
+  return now;
+}
+
+const clock = (ms) => {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  return [Math.floor(s / 3600), Math.floor((s % 3600) / 60), s % 60].map((n) => String(n).padStart(2, '0')).join(':');
+};
+
+function prizeText(t, fmtPrice, prize) {
+  if (!prize) return '';
+  return prize.type === 'pct' ? t('prize.pct', { v: prize.value }) : t('prize.amt', { v: fmtPrice(prize.value, PRIZE_RULES.currency, true) });
+}
+function prizeCondition(t, fmtPrice, prize) {
+  return prize?.min > 0 ? t('prize.min', { min: fmtPrice(prize.min, PRIZE_RULES.currency, true) }) : t('prize.noMin');
+}
+
+const SEG = 360 / PRIZES.length;
+
+function WheelArt({ angle, spinning }) {
+  const pt = (deg, r) => [100 + r * Math.cos(((deg - 90) * Math.PI) / 180), 100 + r * Math.sin(((deg - 90) * Math.PI) / 180)];
+  return (
+    <div className="relative w-[min(78vw,300px)] aspect-square mx-auto">
+      <div className="absolute inset-0 rounded-full bg-gradient-to-br from-amber-300 via-orange-500 to-rose-600 p-2.5 animate-glowRing">
+        <svg viewBox="0 0 200 200" className="w-full h-full rounded-full"
+          style={{ transform: `rotate(${angle}deg)`, transition: spinning ? 'transform 4.2s cubic-bezier(.12,.8,.18,1)' : 'none' }}>
+          {PRIZES.map((p, i) => {
+            const [x1, y1] = pt(i * SEG, 96); const [x2, y2] = pt((i + 1) * SEG, 96);
+            return <path key={p.id} d={`M100 100 L${x1} ${y1} A96 96 0 0 1 ${x2} ${y2} Z`} fill={i % 2 ? '#FFF7ED' : p.color} />;
+          })}
+          {PRIZES.map((p, i) => (
+            <g key={`l-${p.id}`} transform={`rotate(${i * SEG + SEG / 2} 100 100)`}>
+              <text x="100" y="40" textAnchor="middle" direction="ltr" fontSize={p.type === 'amt' ? 19 : 21} fontWeight="900"
+                fill={i % 2 ? p.color : '#FFFFFF'} style={{ fontFamily: 'system-ui, sans-serif' }}>
+                {p.type === 'pct' ? `${p.value}%` : `₪${p.value}`}
+              </text>
+              <text x="100" y="56" textAnchor="middle" fontSize="8.5" fontWeight="800" fill={i % 2 ? '#71717A' : '#FFFFFFCC'}>
+                OFF
+              </text>
+            </g>
+          ))}
+          {Array.from({ length: 18 }, (_, i) => {
+            const [x, y] = pt(i * 20, 92);
+            return <circle key={`b-${i}`} cx={x} cy={y} r="2.2" fill="#FDE68A" className="animate-bulbs" style={{ animationDelay: `${(i % 2) * 0.45}s` }} />;
+          })}
+        </svg>
+      </div>
+      <span className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[24%] aspect-square rounded-full bg-gradient-to-br from-orange-500 to-rose-600 border-4 border-white shadow-xl flex items-center justify-center">
+        <Gift className="w-1/2 h-1/2 text-white" />
+      </span>
+      <span className="absolute -top-2 left-1/2 -translate-x-1/2 w-0 h-0 border-x-[14px] border-x-transparent border-t-[26px] border-t-white drop-shadow-[0_3px_3px_rgba(0,0,0,.35)]" />
+    </div>
+  );
+}
+
+function Confetti() {
+  const bits = useMemo(() => Array.from({ length: 28 }, (_, i) => ({
+    left: `${(i * 37) % 100}%`, dx: `${((i * 53) % 120) - 60}px`, delay: `${(i % 7) * 0.08}s`,
+    color: ['#F97316', '#E11D48', '#FACC15', '#14B8A6', '#A855F7', '#FFFFFF'][i % 6], w: 6 + (i % 3) * 3
+  })), []);
+  return (
+    <div className="pointer-events-none absolute inset-x-0 top-0 h-0 overflow-visible" aria-hidden="true">
+      {bits.map((b, i) => (
+        <span key={i} className="absolute top-0 rounded-sm animate-confetti" style={{ left: b.left, width: b.w, height: b.w * 1.6, background: b.color, animationDelay: b.delay, '--dx': b.dx }} />
+      ))}
+    </div>
+  );
+}
+
+function PrizeWheelModal() {
+  const { t, fmtPrice, fmtNum, coupon, saveCoupon, setPrizeOpen, go } = useApp();
+  const [angle, setAngle] = useState(0);
+  const [phase, setPhase] = useState(couponValid(coupon) ? 'won' : 'ready'); // ready | spinning | won | error
+  const [terms, setTerms] = useState(false);
+  const now = useNow(phase === 'won');
+  const prize = couponValid(coupon) ? prizeById(coupon.prize) : null;
+  const close = () => setPrizeOpen(false);
+
+  const spin = async () => {
+    if (phase === 'spinning') return;
+    setPhase('spinning');
+    let won;
+    try {
+      if (SHOP_LIVE) {
+        const res = await fetch(`${API_URL}/spin`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+        const data = await res.json();
+        if (!res.ok || !prizeById(data?.prize) || typeof data?.token !== 'string') throw new Error('spin');
+        won = { token: data.token.slice(0, 400), prize: data.prize, exp: Number(data.exp) };
+      } else {
+        // معاينة بدون سيرفر: نفس الحظوظ، بس الكوبون ما بينفع للدفع الحقيقي
+        const p = drawPrize(crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32);
+        won = { token: 'preview', prize: p.id, exp: Date.now() + PRIZE_RULES.validHours * 3_600_000 };
+      }
+    } catch {
+      setPhase('error');
+      return;
+    }
+    const idx = PRIZES.findIndex((p) => p.id === won.prize);
+    const target = (360 - (idx * SEG + SEG / 2)) % 360;
+    const jitter = (Math.random() - 0.5) * SEG * 0.6;
+    setAngle((a) => a + 360 * 6 + ((target - (a % 360) + 360) % 360) + jitter);
+    setTimeout(() => { saveCoupon(won); setPhase('won'); }, 4300);
+  };
+
+  return (
+    <div className="fixed inset-0 z-[80] bg-gradient-to-b from-indigo-950/95 via-fuchsia-950/95 to-rose-950/95 flex flex-col items-center justify-center p-5 text-white text-center animate-fadeIn"
+      role="dialog" aria-modal="true" aria-label={t('prize.title', { max: fmtPrice(MAX_PRIZE, PRIZE_RULES.currency, true) })}>
+      <button onClick={close} aria-label={t('try.close')} className="absolute top-4 end-4 w-10 h-10 rounded-full border-2 border-white/70 flex items-center justify-center">
+        <X className="w-5 h-5" />
+      </button>
+
+      {phase === 'won' && prize ? (
+        <div className="relative w-full max-w-sm space-y-4">
+          <Confetti />
+          <p className="text-lg font-black text-amber-300">{t('prize.won')}</p>
+          <div className="rounded-3xl bg-white text-zinc-900 p-5 shadow-2xl space-y-2 border-4 border-amber-300 animate-popIn">
+            <p className="text-4xl font-black text-rose-600">{prizeText(t, fmtPrice, prize)}</p>
+            <p className="text-sm font-bold text-zinc-600">{prizeCondition(t, fmtPrice, prize)}</p>
+            <p className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-50 text-rose-700 text-xs font-black">
+              <Clock className="w-3.5 h-3.5" />{t('prize.expires', { time: clock(coupon.exp - now) })}
+            </p>
+          </div>
+          <p className="text-xs text-white/80">{t('prize.auto')}</p>
+          <button onClick={() => { close(); go('store'); }} className="w-full py-4 rounded-full bg-gradient-to-r from-amber-400 to-orange-500 text-zinc-950 font-black text-lg shadow-xl">
+            {t('prize.use')}
+          </button>
+        </div>
+      ) : (
+        <div className="w-full max-w-sm space-y-4">
+          <p className="inline-block px-4 py-1 rounded-full border border-amber-300/60 text-amber-200 text-xs font-black">{t('prize.badge')}</p>
+          <h2 className="text-[26px] leading-tight font-black">{t('prize.title', { max: fmtPrice(MAX_PRIZE, PRIZE_RULES.currency, true) })}</h2>
+          <WheelArt angle={angle} spinning={phase === 'spinning'} />
+          {phase === 'error' && <p className="text-xs font-bold text-rose-200">{t('prize.error')}</p>}
+          <button onClick={spin} disabled={phase === 'spinning'}
+            className="w-full py-4 rounded-full bg-gradient-to-r from-amber-400 to-orange-500 text-zinc-950 font-black text-xl shadow-xl disabled:opacity-80">
+            {phase === 'spinning' ? t('prize.spinning') : t('prize.spin')}
+          </button>
+          <p className="text-[11px] text-white/75">{t('prize.sub')}</p>
+        </div>
+      )}
+
+      <button onClick={() => setTerms((v) => !v)} className="mt-4 text-[11px] text-white/80 underline">{t('prize.terms')}</button>
+      {terms && (
+        <div className="mt-2 w-full max-w-sm rounded-2xl bg-white/10 border border-white/20 p-3 text-start text-[11px] space-y-1.5">
+          <p>{t('prize.rules', { h: fmtNum(PRIZE_RULES.validHours), cap: fmtPrice(PRIZE_RULES.pctCap, PRIZE_RULES.currency, true) })}</p>
+          <p className="font-black">{t('prize.odds')}</p>
+          {PRIZES.map((p) => (
+            <p key={p.id} className="flex justify-between gap-2">
+              <span>{prizeText(t, fmtPrice, p)} · {prizeCondition(t, fmtPrice, p)}</span><span dir="ltr">{p.weight}%</span>
+            </p>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// بطاقة صغيرة بصفحة العروض والحساب: إما "لفّ واربح" أو الكوبون مع العدّاد
+function PrizeCard() {
+  const { t, fmtPrice, coupon, setPrizeOpen } = useApp();
+  const valid = couponValid(coupon);
+  const now = useNow(valid);
+  const prize = valid ? prizeById(coupon.prize) : null;
+  return (
+    <button onClick={() => setPrizeOpen(true)} className="w-full rounded-2xl bg-gradient-to-r from-indigo-900 via-fuchsia-800 to-rose-700 p-3 flex items-center gap-3 text-start text-white shadow-lg">
+      <span className="w-12 h-12 rounded-full bg-gradient-to-br from-amber-300 to-orange-500 flex items-center justify-center shrink-0 animate-glowRing"><Gift className="w-6 h-6 text-white" /></span>
+      <span className="flex-1 min-w-0">
+        <span className="block text-sm font-black">{valid ? prizeText(t, fmtPrice, prize) : t('prize.title', { max: fmtPrice(MAX_PRIZE, PRIZE_RULES.currency, true) })}</span>
+        <span className="block text-[11px] text-white/80">{valid ? t('prize.expires', { time: clock(coupon.exp - now) }) : t('prize.sub')}</span>
+      </span>
+      <span className="px-3 py-1.5 rounded-full bg-amber-400 text-zinc-950 text-xs font-black shrink-0">{valid ? t('prize.view') : t('prize.spin')}</span>
+    </button>
+  );
+}
+
+// سطر الكوبون بالسلة والدفع: الخصم، أو قديش ناقص عشان يستفيد
+function CouponLine({ subtotal }) {
+  const { t, fmtPrice, coupon, setPrizeOpen } = useApp();
+  if (!SHOP) return null;
+  if (!couponValid(coupon)) {
+    return (
+      <button onClick={() => setPrizeOpen(true)} className="w-full rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-xs font-black text-amber-800 flex items-center gap-2">
+        <Gift className="w-4 h-4 shrink-0" />{t('prize.title', { max: fmtPrice(MAX_PRIZE, PRIZE_RULES.currency, true) })} ›
+      </button>
+    );
+  }
+  const prize = prizeById(coupon.prize);
+  const off = discountFor(prize, subtotal);
+  if (off > 0) {
+    return (
+      <div className="flex justify-between text-sm font-black text-emerald-700">
+        <span className="flex items-center gap-1.5"><Gift className="w-4 h-4" />{t('prize.applied')} ({prizeText(t, fmtPrice, prize)})</span>
+        <span dir="ltr">−{fmtPrice(off, PRIZE_RULES.currency)}</span>
+      </div>
+    );
+  }
+  return (
+    <p className="rounded-xl bg-rose-50 border border-rose-200 px-3 py-2 text-xs font-black text-rose-700">
+      {t('prize.addMore', { amount: fmtPrice(Math.max(0, prize.min - subtotal), PRIZE_RULES.currency), prize: prizeText(t, fmtPrice, prize) })}
+    </p>
+  );
+}
+
+// =====================================================================
 // ذكّرني بمناسبة: ملف تقويم (ics) بيتحفظ على تلفون الزبون، بدون أي سيرفر
 // =====================================================================
 const icsText = (v) => String(v).replace(/[\u0000-\u001f]/g, ' ').replace(/([,;\\])/g, '\\$1').slice(0, 120);
@@ -827,7 +1043,7 @@ function OccasionReminder() {
 }
 
 function StoreTab() {
-  const { t, fmtNum, fmtPrice, catalog, products, category, query, lang, canInstall, install, go, openProduct, nameOf } = useApp();
+  const { t, fmtNum, fmtPrice, catalog, products, category, query, lang, canInstall, install, go, openProduct, nameOf, setPrizeOpen } = useApp();
   const [extra, setExtra] = useState([]);      // منتجات إضافية من البحث المباشر
   const [page, setPage] = useState(0);
   const [hasMore, setHasMore] = useState(true);
@@ -927,12 +1143,12 @@ function StoreTab() {
           <div className="grid grid-cols-5 gap-1">
             {[
               { id: 'deals', icon: Flame, label: t('nav.deals'), bg: 'bg-rose-100', fg: 'text-rose-600', to: 'deals' },
-              { id: 'wheel', icon: Sparkles, label: t('wheel.title'), bg: 'bg-amber-100', fg: 'text-amber-700', to: 'deals' },
+              { id: 'wheel', icon: Sparkles, label: SHOP ? t('prize.short') : t('wheel.title'), bg: 'bg-amber-100', fg: 'text-amber-700', to: 'deals', run: SHOP ? () => setPrizeOpen(true) : null },
               { id: 'box', icon: Gift, label: t('box.title'), bg: 'bg-orange-100', fg: 'text-orange-600', to: 'box' },
               { id: 'advisor', icon: Wand2, label: t('nav.advisor'), bg: 'bg-teal-100', fg: 'text-teal-700', to: 'advisor' },
               { id: 'remind', icon: Clock, label: t('remind.title'), bg: 'bg-sky-100', fg: 'text-sky-700', to: 'account' }
             ].map((x) => (
-              <button key={x.id} onClick={() => go(x.to)} className="flex flex-col items-center gap-1">
+              <button key={x.id} onClick={() => (x.run ? x.run() : go(x.to))} className="flex flex-col items-center gap-1">
                 <span className={`w-11 h-11 rounded-2xl flex items-center justify-center ${x.bg}`}><x.icon className={`w-5 h-5 ${x.fg}`} /></span>
                 <span className="text-[10px] leading-tight text-center text-zinc-700 line-clamp-2">{x.label}</span>
               </button>
@@ -1023,7 +1239,7 @@ function DealsTab() {
         <h2 className="text-xl font-black flex items-center gap-2"><Flame className="w-5 h-5" />{t('deals.title')}</h2>
         <p className="text-xs text-white/90">{t('deals.subtitle')}</p>
       </div>
-      <LuckyWheel />
+      {SHOP ? <PrizeCard /> : <LuckyWheel />}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2 px-3">
         {list.map((p) => <ProductCard key={p.id} p={p} />)}
       </div>
@@ -1032,13 +1248,15 @@ function DealsTab() {
 }
 
 function CheckoutTab() {
-  const { t, lang, fmtNum, fmtPrice, boxItems, qtyOf, nameOf, go } = useApp();
+  const { t, lang, fmtNum, fmtPrice, boxItems, qtyOf, nameOf, go, coupon } = useApp();
   const [form, setForm] = useState(() => ({ ...EMPTY_FORM, ...(store.get('mm.address', {}) || {}) }));
   const [state, setState] = useState('idle'); // idle | sending | error | invalid
   const regionName = useMemo(() => {
     try { const dn = new Intl.DisplayNames([LANGS[lang].locale], { type: 'region' }); return (c) => dn.of(c); } catch { return (c) => c; }
   }, [lang]);
-  const total = boxItems.reduce((s, p) => s + (p.price || 0) * qtyOf(p), 0);
+  const subtotal = boxItems.reduce((s, p) => s + (p.price || 0) * qtyOf(p), 0);
+  const couponOff = couponValid(coupon) ? discountFor(prizeById(coupon.prize), subtotal) : 0;
+  const total = subtotal - couponOff;
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value.slice(0, k === 'notes' ? 300 : 160) }));
   const valid = form.name.trim().length >= 2 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim()) && /^[+\d][\d\s-]{6,}$/.test(form.phone.trim())
     && SHIP_COUNTRIES.includes(form.country) && form.city.trim().length >= 2 && form.address.trim().length >= 4;
@@ -1054,7 +1272,7 @@ function CheckoutTab() {
       const res = await fetch(`${API_URL}/checkout`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ lang, customer: form, items: boxItems.map((p) => ({ id: p.id, qty: qtyOf(p) })) })
+        body: JSON.stringify({ lang, customer: form, items: boxItems.map((p) => ({ id: p.id, qty: qtyOf(p) })), ...(couponOff > 0 ? { coupon: coupon.token } : {}) })
       });
       const data = await res.json();
       const url = new URL(String(data?.approveUrl || ''));
@@ -1094,6 +1312,7 @@ function CheckoutTab() {
         ))}
         <div className="border-t border-zinc-100 pt-2 space-y-1 text-sm">
           <div className="flex justify-between text-zinc-600"><span>{t('shop.shipping')}</span><span className="font-bold text-emerald-700">{t('shop.free')}</span></div>
+          <CouponLine subtotal={subtotal} />
           <div className="flex justify-between font-black text-zinc-900"><span>{t('shop.total')}</span><span className="text-rose-600 text-lg">{fmtPrice(total, PRICING.currency)}</span></div>
         </div>
       </section>
@@ -1203,14 +1422,14 @@ function AccountTab() {
       </section>
 
       {/* عجلة الحظ (مكان العملات) */}
-      <button onClick={() => go('deals')} className="mx-3 w-[calc(100%-1.5rem)] rounded-2xl bg-gradient-to-r from-amber-100 to-orange-100 border border-amber-200 p-3 flex items-center gap-3 text-start">
+      {SHOP ? <div className="mx-3"><PrizeCard /></div> : <button onClick={() => go('deals')} className="mx-3 w-[calc(100%-1.5rem)] rounded-2xl bg-gradient-to-r from-amber-100 to-orange-100 border border-amber-200 p-3 flex items-center gap-3 text-start">
         <span className="w-11 h-11 rounded-full bg-gradient-to-br from-amber-300 to-orange-500 flex items-center justify-center shrink-0"><Sparkles className="w-6 h-6 text-white" /></span>
         <span className="flex-1">
           <span className="block text-sm font-black text-zinc-900">{t('wheel.title')}</span>
           <span className="block text-[11px] text-zinc-600">{t('acct.wheelText')}</span>
         </span>
         <span className="px-3 py-1.5 rounded-full bg-white border border-orange-300 text-orange-600 text-xs font-black shrink-0">{t('wheel.spin')}</span>
-      </button>
+      </button>}
 
       {/* الخدمات */}
       <section className="bg-white px-3 py-3 space-y-2">
@@ -1302,9 +1521,10 @@ function MyOrdersTab() {
 }
 
 function GiftBoxTab() {
-  const { t, fmtNum, fmtPrice, boxItems, removeFromBox, clearBox, buy, openProduct, nameOf, go, qtyOf, setQty } = useApp();
+  const { t, fmtNum, fmtPrice, boxItems, removeFromBox, clearBox, buy, openProduct, nameOf, go, qtyOf, setQty, coupon } = useApp();
   const total = boxItems.reduce((sum, p) => sum + (p.price || 0) * qtyOf(p), 0);
   const currency = boxItems[0]?.currency || 'ILS';
+  const couponOff = SHOP && couponValid(coupon) ? discountFor(prizeById(coupon.prize), total) : 0;
 
   const share = () => {
     const site = `${location.origin}${location.pathname}`;
@@ -1347,9 +1567,15 @@ function GiftBoxTab() {
           </div>
           <p className="text-center text-[11px] text-zinc-500">{t('box.tapHint')}</p>
 
-          <div className="bg-white rounded-2xl p-3 flex items-center justify-between">
-            <span className="text-sm font-bold text-zinc-700">{t('box.total')} · {t('box.items', { n: fmtNum(boxItems.length) })}</span>
-            <span className="text-xl font-black text-rose-600">{fmtPrice(total, currency)}</span>
+          <div className="bg-white rounded-2xl p-3 space-y-2">
+            <CouponLine subtotal={total} />
+            <div className="flex items-center justify-between">
+              <span className="text-sm font-bold text-zinc-700">{t('box.total')} · {t('box.items', { n: fmtNum(boxItems.length) })}</span>
+              <span className="text-end">
+                {couponOff > 0 && <span className="block text-xs text-zinc-400 line-through">{fmtPrice(total, currency)}</span>}
+                <span className="text-xl font-black text-rose-600">{fmtPrice(total - couponOff, currency)}</span>
+              </span>
+            </div>
           </div>
 
           {SHOP && (
@@ -1649,11 +1875,12 @@ export default function App() {
     }).catch(() => {});
   }, []);
   const availableCurrencies = rates ? CURRENCIES.filter((c) => rates[c]) : ['ILS'];
-  const fmtPrice = useCallback((n, from = 'ILS') => {
+  const fmtPrice = useCallback((n, from = 'ILS', whole = false) => {
     let amount = Number(n) || 0;
     let cur = from || 'ILS';
     if (rates && rates[cur] && rates[currency] && cur !== currency) { amount = (amount / rates[cur]) * rates[currency]; cur = currency; }
-    try { return new Intl.NumberFormat(locale, { style: 'currency', currency: cur, maximumFractionDigits: 2 }).format(amount); }
+    const digits = whole ? { minimumFractionDigits: 0, maximumFractionDigits: 0 } : { maximumFractionDigits: 2 };
+    try { return new Intl.NumberFormat(locale, { style: 'currency', currency: cur, ...digits }).format(amount); }
     catch { return `${amount.toFixed(2)} ${cur}`; }
   }, [locale, rates, currency]);
   const fmtDate = useCallback((iso) => {
@@ -1689,6 +1916,18 @@ export default function App() {
     setWelcome(false);
     if (pick) { setAdvisorWho(pick); setTab('advisor'); }
   };
+  // كوبون عجلة الجوايز (بينحفظ على جهاز الزبون؛ السيرفر بيتأكد منه عند الدفع)
+  const [coupon, setCoupon] = useState(() => { const c = store.get('mm.coupon', null); return couponValid(c) ? c : null; });
+  const saveCoupon = (c) => { store.set('mm.coupon', c); setCoupon(c); };
+  const [prizeOpen, setPrizeOpen] = useState(false);
+  // العجلة بتطلع لحالها مرة باليوم بعد شوي تصفّح، إذا ما عنده كوبون
+  useEffect(() => {
+    if (!SHOP || welcome || couponValid(coupon)) return undefined;
+    if (store.get('mm.prizeShown', '') === todayKey()) return undefined;
+    const id = setTimeout(() => { store.set('mm.prizeShown', todayKey()); setPrizeOpen(true); }, 2500);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [welcome]);
   // تذكير التثبيت بعد ما الزائر يتصفّح شوي (مش أول ما يفتح)
   const [nudge, setNudge] = useState(false);
   useEffect(() => {
@@ -1852,7 +2091,7 @@ export default function App() {
   // =====================================================================
   // الهيكل
   // =====================================================================
-  const ctx = { t, lang, dir, BackIcon, fmtNum, fmtPrice, fmtDate, catalog, products, isDemo, nameOf, category, setCategory, favorites, favItems, setLang, toggleFavorite, buy, openProduct, go, fileRef, uploadedImage, message, setMessage, shownMessage, visible, setSelected, showToast, query, canInstall, install, currency, setCurrency, availableCurrencies, boxItems, inBox, toggleBox, removeFromBox, clearBox, addManyToBox, advisorWho, setAdvisorWho, qtyOf, setQty, addToCart, orderDone, history, clearHistory, myOrders };
+  const ctx = { t, lang, dir, BackIcon, fmtNum, fmtPrice, fmtDate, catalog, products, isDemo, nameOf, category, setCategory, favorites, favItems, setLang, toggleFavorite, buy, openProduct, go, fileRef, uploadedImage, message, setMessage, shownMessage, visible, setSelected, showToast, query, canInstall, install, currency, setCurrency, availableCurrencies, boxItems, inBox, toggleBox, removeFromBox, clearBox, addManyToBox, advisorWho, setAdvisorWho, qtyOf, setQty, addToCart, orderDone, history, clearHistory, myOrders , coupon, saveCoupon, setPrizeOpen};
 
   const navItems = [
     { id: 'store', icon: Home },
@@ -1941,7 +2180,9 @@ export default function App() {
           </div>
         )}
 
-        {nudge && !welcome && (
+        {prizeOpen && <PrizeWheelModal />}
+
+        {nudge && !welcome && !prizeOpen && (
           <div className="fixed bottom-[76px] inset-x-0 mx-auto z-50 w-[94%] max-w-sm bg-white rounded-2xl shadow-2xl border border-zinc-100 p-3 flex items-center gap-3 animate-popIn">
             <img src="./icons/logo.svg" alt="" className="w-12 h-12 rounded-xl shrink-0" />
             <div className="flex-1 min-w-0">

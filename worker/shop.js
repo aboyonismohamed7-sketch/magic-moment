@@ -6,6 +6,7 @@
 // المفاتيح المطلوبة: PAYPAL_CLIENT_ID, PAYPAL_CLIENT_SECRET, PAYPAL_ENV (sandbox|live), ORDERS_ADMIN_TOKEN
 // =====================================================================
 import { PRICING, sellPriceOf } from '../src/shared/pricing.js';
+import { PRIZE_RULES, prizeById, discountFor, drawPrize } from '../src/shared/prizes.js';
 
 const STATUSES = ['pending', 'paid', 'ordered', 'shipped', 'delivered', 'cancelled', 'refunded'];
 const clean = (v, max = 120) => String(v ?? '').replace(/[\u0000-\u001F\u007F<>`]/g, ' ').trim().slice(0, max);
@@ -46,10 +47,48 @@ function validCustomer(c) {
   return ok ? out : null;
 }
 
+// ---------- كوبونات عجلة الجوايز: موقّعة من السيرفر، فما حدا بيقدر يزوّرها ----------
+const b64u = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const fromB64u = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+async function couponKey(env) {
+  return crypto.subtle.importKey('raw', new TextEncoder().encode(`${env.ORDERS_ADMIN_TOKEN}:coupon`), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']);
+}
+async function makeCoupon(env, prize) {
+  const payload = { p: prize.id, exp: Date.now() + PRIZE_RULES.validHours * 3_600_000, n: b64u(crypto.getRandomValues(new Uint8Array(9))) };
+  const body = b64u(new TextEncoder().encode(JSON.stringify(payload)));
+  const sig = new Uint8Array(await crypto.subtle.sign('HMAC', await couponKey(env), new TextEncoder().encode(body)));
+  return { token: `${body}.${b64u(sig)}`, prize: prize.id, exp: payload.exp };
+}
+async function readCoupon(env, token) {
+  try {
+    const [body, sig] = String(token || '').slice(0, 400).split('.');
+    if (!body || !sig) return null;
+    const ok = await crypto.subtle.verify('HMAC', await couponKey(env), fromB64u(sig), new TextEncoder().encode(body));
+    if (!ok) return null;
+    const data = JSON.parse(new TextDecoder().decode(fromB64u(body)));
+    const prize = prizeById(data.p);
+    if (!prize || !(data.exp > Date.now()) || typeof data.n !== 'string') return null;
+    if (await env.ORDERS.get(`used:${data.n}`)) return null;
+    return { prize, nonce: data.n };
+  } catch { return null; }
+}
+
 const orderNumber = () => `LM-${Date.now().toString(36).toUpperCase()}-${crypto.getRandomValues(new Uint32Array(1))[0].toString(36).slice(0, 4).toUpperCase()}`;
 
 export async function handleShop(request, env, path, reply) {
   if (!env.ORDERS || !env.PAYPAL_CLIENT_ID || !env.PAYPAL_CLIENT_SECRET) return reply({ error: 'shop disabled' }, 503);
+
+  // ---------- الزبون: لفّة العجلة (وحدة باليوم لكل اتصال؛ نفس الجايزة إذا رجع يلف) ----------
+  if (path === '/spin' && request.method === 'POST') {
+    const ip = clean(request.headers.get('CF-Connecting-IP') || 'unknown', 64);
+    const key = `spin:${ip}:${new Date().toISOString().slice(0, 10)}`;
+    const earlier = await env.ORDERS.get(key);
+    if (earlier) return reply(JSON.parse(earlier));
+    const rand = crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
+    const coupon = await makeCoupon(env, drawPrize(rand));
+    await env.ORDERS.put(key, JSON.stringify(coupon), { expirationTtl: 60 * 60 * 48 });
+    return reply(coupon);
+  }
 
   // ---------- الزبون: إنشاء طلبية ----------
   if (path === '/checkout' && request.method === 'POST') {
@@ -67,7 +106,11 @@ export async function handleShop(request, env, path, reply) {
       items.push({ id: String(p.id), name: clean(p.names?.en || p.names?.ar, 120), qty, unit, cost: p.price, supplierLink: p.link });
     }
     if (!items.length) return reply({ error: 'items' }, 400);
-    const total = Number(items.reduce((s, i) => s + i.unit * i.qty, 0).toFixed(2));
+    const subtotal = Number(items.reduce((s, i) => s + i.unit * i.qty, 0).toFixed(2));
+    // كوبون العجلة (إذا موجود وصالح والسلة فوق الحد الأدنى)
+    const coupon = body?.coupon ? await readCoupon(env, body.coupon) : null;
+    const discount = coupon ? discountFor(coupon.prize, subtotal) : 0;
+    const total = Number((subtotal - discount).toFixed(2));
     const number = orderNumber();
     const site = env.SITE_URL.replace(/\/?$/, '/');
 
@@ -80,7 +123,14 @@ export async function handleShop(request, env, path, reply) {
         purchase_units: [{
           reference_id: number,
           invoice_id: number,
-          amount: { currency_code: PRICING.currency, value: total.toFixed(2), breakdown: { item_total: { currency_code: PRICING.currency, value: total.toFixed(2) } } },
+          amount: {
+            currency_code: PRICING.currency,
+            value: total.toFixed(2),
+            breakdown: {
+              item_total: { currency_code: PRICING.currency, value: subtotal.toFixed(2) },
+              ...(discount > 0 ? { discount: { currency_code: PRICING.currency, value: discount.toFixed(2) } } : {})
+            }
+          },
           items: items.map((i) => ({ name: i.name.slice(0, 127) || 'Lumi gift', quantity: String(i.qty), unit_amount: { currency_code: PRICING.currency, value: i.unit.toFixed(2) } }))
         }],
         payment_source: { paypal: { experience_context: { brand_name: 'Lumi', user_action: 'PAY_NOW', shipping_preference: 'NO_SHIPPING', return_url: `${site}?paid=1`, cancel_url: `${site}?cancelled=1` } } }
@@ -90,7 +140,10 @@ export async function handleShop(request, env, path, reply) {
     const pp = await res.json();
     const approve = (pp.links || []).find((l) => l.rel === 'payer-action' || l.rel === 'approve')?.href;
     if (!approve) return reply({ error: 'payment' }, 502);
-    const order = { number, paypalId: pp.id, status: 'pending', createdAt: new Date().toISOString(), total, currency: PRICING.currency, items, customer, tracking: '', lang: clean(body?.lang, 5) };
+    const order = {
+      number, paypalId: pp.id, status: 'pending', createdAt: new Date().toISOString(), subtotal, discount, total, currency: PRICING.currency,
+      coupon: discount > 0 ? { prize: coupon.prize.id, nonce: coupon.nonce } : null, items, customer, tracking: '', lang: clean(body?.lang, 5)
+    };
     await env.ORDERS.put(`order:${number}`, JSON.stringify(order));
     await env.ORDERS.put(`paypal:${pp.id}`, number, { expirationTtl: 60 * 60 * 24 * 7 });
     return reply({ approveUrl: approve, number });
@@ -116,6 +169,8 @@ export async function handleShop(request, env, path, reply) {
     if (!captured || Math.abs(paid - order.total) > 0.01) return reply({ error: 'not paid' }, 402);
     order.status = 'paid';
     order.paidAt = new Date().toISOString();
+    // الكوبون بينحرق بس بعد ما الدفع ينجح (إذا الزبون ما كمّل، بيضل يقدر يستعمله)
+    if (order.coupon?.nonce) await env.ORDERS.put(`used:${order.coupon.nonce}`, number, { expirationTtl: 60 * 60 * 24 * 7 });
     await env.ORDERS.put(`order:${number}`, JSON.stringify(order));
     return reply({ number, status: 'paid', total: order.total });
   }
@@ -155,7 +210,7 @@ export async function handleShop(request, env, path, reply) {
       const noTracking = orders.filter((o) => o.status === 'shipped' && !o.tracking).length;
       const revenue = orders.filter((o) => ['paid', 'ordered', 'shipped', 'delivered'].includes(o.status)).reduce((s, o) => s + o.total, 0);
       const profit = orders.filter((o) => ['paid', 'ordered', 'shipped', 'delivered'].includes(o.status))
-        .reduce((s, o) => s + o.items.reduce((x, i) => x + (i.unit - i.cost) * i.qty, 0), 0);
+        .reduce((s, o) => s + o.items.reduce((x, i) => x + (i.unit - i.cost) * i.qty, 0) - (o.discount || 0), 0);
       const month = new Date().toISOString().slice(0, 7);
       const live = orders.filter((o) => ['paid', 'ordered', 'shipped', 'delivered'].includes(o.status));
       const thisMonth = live.filter((o) => (o.paidAt || o.createdAt).startsWith(month));
