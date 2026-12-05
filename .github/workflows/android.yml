@@ -46,8 +46,8 @@ jobs:
           npx capacitor-assets generate --android
           npx cap sync android
           # توافق أوسع مع التلفونات: الهدف أندرويد 15 (API 35)
-          cat android/variables.gradle
-          sed -i -E "s/(targetSdkVersion *= *)[0-9]+/\135/" android/variables.gradle
+          sed -i -E "s/^([[:space:]]*targetSdk(Version)?)[[:space:]=]+.*/\1 = 35/" android/variables.gradle android/app/build.gradle
+          echo "::notice title=sdk::$(grep -hE 'targetSdk|minSdk|compileSdk' android/variables.gradle android/app/build.gradle | tr -s ' \n' ' ')"
           # بدون تقصير أسماء الملفات (بعض التلفونات بتعلق فيه)
           printf '\nandroid.enableResourceOptimizations=false\n' >> android/gradle.properties
           # رقم الإصدار بيكبر مع كل بناء
