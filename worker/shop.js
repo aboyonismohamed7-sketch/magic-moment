@@ -50,7 +50,9 @@ function validCustomer(c) {
 // ---------- كوبونات عجلة الجوايز: موقّعة من السيرفر، فما حدا بيقدر يزوّرها ----------
 const b64u = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const fromB64u = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+const strongToken = (env) => typeof env.ORDERS_ADMIN_TOKEN === 'string' && env.ORDERS_ADMIN_TOKEN.length >= 24;
 async function couponKey(env) {
+  if (!strongToken(env)) throw new Error('coupon secret missing');
   return crypto.subtle.importKey('raw', new TextEncoder().encode(`${env.ORDERS_ADMIN_TOKEN}:coupon`), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']);
 }
 async function makeCoupon(env, prize) {
@@ -60,6 +62,7 @@ async function makeCoupon(env, prize) {
   return { token: `${body}.${b64u(sig)}`, prize: prize.id, exp: payload.exp };
 }
 async function readCoupon(env, token) {
+  if (!strongToken(env)) return null;
   try {
     const [body, sig] = String(token || '').slice(0, 400).split('.');
     if (!body || !sig) return null;
@@ -73,6 +76,15 @@ async function readCoupon(env, token) {
   } catch { return null; }
 }
 
+// مقارنة الرمز بوقت ثابت (ما بتكشف كم حرف صح)
+async function sameSecret(a, b) {
+  const [x, y] = await Promise.all([a, b].map((v) => crypto.subtle.digest('SHA-256', new TextEncoder().encode(v))));
+  const u = new Uint8Array(x); const w = new Uint8Array(y);
+  let diff = 0;
+  for (let i = 0; i < u.length; i++) diff |= u[i] ^ w[i];
+  return diff === 0;
+}
+
 const orderNumber = () => `LM-${Date.now().toString(36).toUpperCase()}-${crypto.getRandomValues(new Uint32Array(1))[0].toString(36).slice(0, 4).toUpperCase()}`;
 
 export async function handleShop(request, env, path, reply) {
@@ -80,6 +92,7 @@ export async function handleShop(request, env, path, reply) {
 
   // ---------- الزبون: لفّة العجلة (وحدة باليوم لكل اتصال؛ نفس الجايزة إذا رجع يلف) ----------
   if (path === '/spin' && request.method === 'POST') {
+    if (!strongToken(env)) return reply({ error: 'unavailable' }, 503);
     const ip = clean(request.headers.get('CF-Connecting-IP') || 'unknown', 64);
     const key = `spin:${ip}:${new Date().toISOString().slice(0, 10)}`;
     const earlier = await env.ORDERS.get(key);
@@ -144,7 +157,8 @@ export async function handleShop(request, env, path, reply) {
       number, paypalId: pp.id, status: 'pending', createdAt: new Date().toISOString(), subtotal, discount, total, currency: PRICING.currency,
       coupon: discount > 0 ? { prize: coupon.prize.id, nonce: coupon.nonce } : null, items, customer, tracking: '', lang: clean(body?.lang, 5)
     };
-    await env.ORDERS.put(`order:${number}`, JSON.stringify(order));
+    // طلبية ما انفعت بتنحذف لحالها بعد أسبوع (ما بتتراكم)
+    await env.ORDERS.put(`order:${number}`, JSON.stringify(order), { expirationTtl: 60 * 60 * 24 * 7 });
     await env.ORDERS.put(`paypal:${pp.id}`, number, { expirationTtl: 60 * 60 * 24 * 7 });
     return reply({ approveUrl: approve, number });
   }
@@ -158,6 +172,12 @@ export async function handleShop(request, env, path, reply) {
     const order = JSON.parse(await env.ORDERS.get(`order:${number}`) || 'null');
     if (!order) return reply({ error: 'order' }, 404);
     if (order.status !== 'pending') return reply({ number, status: order.status });
+    // نفس الكوبون انستعمل بطلبية تانية انفعت قبل؟ ما منسحب المصاري
+    if (order.coupon?.nonce && await env.ORDERS.get(`used:${order.coupon.nonce}`)) {
+      order.status = 'cancelled';
+      await env.ORDERS.put(`order:${number}`, JSON.stringify(order), { expirationTtl: 60 * 60 * 24 * 7 });
+      return reply({ error: 'coupon used' }, 409);
+    }
     const token = await paypalToken(env);
     const res = await fetch(`${paypalBase(env)}/v2/checkout/orders/${encodeURIComponent(paypalId)}/capture`, {
       method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', 'PayPal-Request-Id': `cap-${number}` }
@@ -169,6 +189,7 @@ export async function handleShop(request, env, path, reply) {
     if (!captured || Math.abs(paid - order.total) > 0.01) return reply({ error: 'not paid' }, 402);
     order.status = 'paid';
     order.paidAt = new Date().toISOString();
+    // من هون الطلبية بتنحفظ بشكل دائم (الـ put تحت بدون مدة)
     // الكوبون بينحرق بس بعد ما الدفع ينجح (إذا الزبون ما كمّل، بيضل يقدر يستعمله)
     if (order.coupon?.nonce) await env.ORDERS.put(`used:${order.coupon.nonce}`, number, { expirationTtl: 60 * 60 * 24 * 7 });
     await env.ORDERS.put(`order:${number}`, JSON.stringify(order));
@@ -190,9 +211,8 @@ export async function handleShop(request, env, path, reply) {
 
   // ---------- المكتب: الطلبيات (برمز سري) ----------
   if (path.startsWith('/admin/')) {
-    const auth = request.headers.get('Authorization') || '';
-    const expected = `Bearer ${env.ORDERS_ADMIN_TOKEN || ''}`;
-    if (!env.ORDERS_ADMIN_TOKEN || env.ORDERS_ADMIN_TOKEN.length < 24 || auth.length !== expected.length || auth !== expected) {
+    const auth = (request.headers.get('Authorization') || '').slice(0, 300);
+    if (!strongToken(env) || !(await sameSecret(auth, `Bearer ${env.ORDERS_ADMIN_TOKEN}`))) {
       await new Promise((r) => setTimeout(r, 800));
       return reply({ error: 'unauthorized' }, 401);
     }

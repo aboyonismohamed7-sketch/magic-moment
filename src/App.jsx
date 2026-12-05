@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Sparkles, Gift, Heart, Star, Upload, Scan, Wand2, Settings, ChevronRight, ChevronLeft,
   ExternalLink, ShieldCheck, Volume2, Pause, Lock, Users, Check, Globe, LogOut, Clock,
   TrendingUp, Package, Film, AlertTriangle, Loader2, Trash2, Search, X, Play, Percent,
-  ShoppingCart, Smartphone, Download, Zap, LayoutGrid, Camera, Printer, Gem, Image as ImageIcon, Share2, RefreshCw, Flame, Home, User, Banknote, Truck
+  ShoppingCart, Smartphone, Download, Zap, LayoutGrid, Camera, Printer, Gem, Image as ImageIcon, Share2, RefreshCw, Flame, Home, User, Banknote, Truck, Bell
 } from 'lucide-react';
 import { LANGS, translate } from './i18n.js';
 import { sanitizeList, sanitizeProduct, sanitizeSeason } from './security.js';
@@ -14,7 +15,7 @@ import { PRIZES, PRIZE_RULES, MAX_PRIZE, prizeById, discountFor, drawPrize } fro
 // =====================================================================
 // إعدادات عامة
 // =====================================================================
-const APP_VERSION = '6.2.0';
+const APP_VERSION = '6.3.0';
 // رابط خدمة البحث المباشر (اختياري). بدونه التطبيق بيشتغل بالمنتجات اللي جابها الفريق
 const API_URL = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
 // البيع المباشر: بيشتغل بس لما يكون في خدمة دفع (ENABLE_CHECKOUT بـ GitHub)
@@ -57,6 +58,10 @@ const detectLang = () => {
 
 // العملات المدعومة، والعملة الافتراضية حسب بلد الزبون أو لغته
 const CURRENCIES = ['ILS', 'USD', 'EUR', 'GBP', 'SAR', 'AED', 'BRL', 'TRY', 'PLN'];
+const SHIP_COUNTRIES = ['IL', 'PS', 'SA', 'AE', 'JO', 'US', 'GB', 'DE', 'FR', 'ES', 'IT', 'NL', 'BR', 'TR', 'PL'];
+const EMPTY_FORM = { name: '', email: '', phone: '', country: 'IL', city: '', address: '', zip: '', notes: '' };
+// علم البلد من رمزه (IL → 🇮🇱)
+const flagOf = (code) => (/^[A-Z]{2}$/.test(code || '') ? String.fromCodePoint(...[...code].map((c) => 0x1f1a5 + c.charCodeAt(0))) : '🌍');
 const REGION_CURRENCY = { IL: 'ILS', PS: 'ILS', US: 'USD', GB: 'GBP', SA: 'SAR', AE: 'AED', BR: 'BRL', TR: 'TRY', PL: 'PLN',
   DE: 'EUR', FR: 'EUR', ES: 'EUR', IT: 'EUR', PT: 'EUR', NL: 'EUR', BE: 'EUR', AT: 'EUR', IE: 'EUR', FI: 'EUR', GR: 'EUR' };
 const LANG_CURRENCY = { ar: 'ILS', he: 'ILS', en: 'USD', es: 'EUR', pt: 'BRL', fr: 'EUR', ru: 'USD', tr: 'TRY', de: 'EUR' };
@@ -1248,8 +1253,8 @@ function DealsTab() {
 }
 
 function CheckoutTab() {
-  const { t, lang, fmtNum, fmtPrice, boxItems, qtyOf, nameOf, go, coupon } = useApp();
-  const [form, setForm] = useState(() => ({ ...EMPTY_FORM, ...(store.get('mm.address', {}) || {}) }));
+  const { t, lang, fmtNum, fmtPrice, boxItems, qtyOf, nameOf, go, coupon, shipTo, profileName } = useApp();
+  const [form, setForm] = useState(() => ({ ...EMPTY_FORM, country: shipTo, name: profileName, ...(store.get('mm.address', {}) || {}) }));
   const [state, setState] = useState('idle'); // idle | sending | error | invalid
   const regionName = useMemo(() => {
     try { const dn = new Intl.DisplayNames([LANGS[lang].locale], { type: 'region' }); return (c) => dn.of(c); } catch { return (c) => c; }
@@ -1378,8 +1383,9 @@ const ORDER_GROUPS = [
 ];
 
 function AccountTab() {
-  const { t, fmtNum, favorites, boxItems, go, myOrders, history, products, openProduct, nameOf, showToast } = useApp();
+  const { t, fmtNum, favorites, boxItems, go, myOrders, history, products, openProduct, nameOf, showToast, profileName, shipTo } = useApp();
   const countOf = (g) => myOrders.filter((o) => g.match.includes(o.status)).length;
+  const activeOrders = myOrders.filter((o) => ['paid', 'ordered', 'shipped'].includes(o.status)).length;
   const tile = (icon, label, onClick, badge) => {
     const Icon = icon;
     return (
@@ -1394,13 +1400,20 @@ function AccountTab() {
 
   return (
     <div className="pb-3 space-y-2.5 animate-fadeIn">
-      <div className="bg-white px-4 pt-4 pb-3 flex items-center gap-3">
-        <img src="./icons/logo.svg" alt="" className="w-14 h-14 rounded-full shadow" />
-        <div className="flex-1 min-w-0">
-          <p className="text-lg font-black text-zinc-900 truncate">{t('acct.guest')}</p>
+      <div className="bg-white px-4 pt-4 pb-3 flex items-center gap-2">
+        <span className="w-14 h-14 rounded-full bg-gradient-to-br from-orange-500 to-rose-600 text-white text-2xl font-black flex items-center justify-center shadow shrink-0">
+          {profileName ? profileName.trim().charAt(0).toUpperCase() : <img src="./icons/logo.svg" alt="" className="w-full h-full rounded-full" />}
+        </span>
+        <div className="flex-1 min-w-0 px-1">
+          <p className="text-lg font-black text-zinc-900 truncate">{profileName || t('acct.guest')}</p>
           <p className="text-xs text-zinc-500">{t('account.hello')}</p>
         </div>
-        <button onClick={() => document.getElementById('lumi-settings')?.scrollIntoView({ behavior: 'smooth' })} aria-label={t('settings.title')} className="p-2 text-zinc-700"><Settings className="w-6 h-6" /></button>
+        <button onClick={() => go('settings')} aria-label={t('set.shipTo')} className="w-9 h-9 rounded-full border border-zinc-200 text-lg flex items-center justify-center">{flagOf(shipTo)}</button>
+        <button onClick={() => go('settings')} aria-label={t('settings.title')} className="p-2 text-zinc-700"><Settings className="w-6 h-6" /></button>
+        <button onClick={() => go(SHOP ? 'myorders' : 'deals')} aria-label={t('acct.orders')} className="relative p-2 text-zinc-700">
+          <Bell className="w-6 h-6" />
+          {activeOrders > 0 && <span className="absolute top-0.5 end-0.5 min-w-4 h-4 px-1 rounded-full bg-rose-600 text-white text-[10px] font-black flex items-center justify-center">{fmtNum(activeOrders)}</span>}
+        </button>
       </div>
 
       {/* طلبياتي */}
@@ -1436,7 +1449,7 @@ function AccountTab() {
         <h2 className="text-base font-black text-zinc-900">{t('acct.services')}</h2>
         <div className="grid grid-cols-4 gap-1">
           {tile(Wand2, t('nav.advisor'), () => go('advisor'), 0)}
-          {tile(Globe, t('settings.language'), () => document.getElementById('lumi-settings')?.scrollIntoView({ behavior: 'smooth' }), 0)}
+          {tile(Globe, t('settings.language'), () => go('settings'), 0)}
           {tile(Users, t('footer.about'), () => { location.href = './about.html'; }, 0)}
           {tile(ShieldCheck, t('footer.privacy'), () => { location.href = './privacy.html'; }, 0)}
         </div>
@@ -1459,8 +1472,6 @@ function AccountTab() {
           </div>
         </section>
       )}
-
-      <div id="lumi-settings"><SettingsTab /></div>
 
       {suggestions.length > 0 && (
         <section className="space-y-2.5">
@@ -1794,56 +1805,188 @@ function FavoritesTab() {
     );
 }
 
-function SettingsTab() {
-  const { t, lang, setLang, canInstall, install, currency, setCurrency, availableCurrencies } = useApp();
-    return (
-      <div className="p-4 md:p-6 space-y-5">
-        <h2 className="text-xl font-black text-zinc-900 flex items-center gap-2">
-          <Settings className="w-5 h-5 text-orange-700" /><span>{t('settings.title')}</span>
-        </h2>
+// =====================================================================
+// الإعدادات (زي علي إكسبريس): قائمة صفوف، وكل صف بيفتح نافذة صغيرة من تحت
+// كل الإعدادات محفوظة على جهاز الزبون بس، وما في حساب أو كلمة سر
+// =====================================================================
+function Sheet({ title, onClose, children }) {
+  const { t } = useApp();
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+  return createPortal((
+    <div className="fixed inset-0 z-[90] bg-black/45 flex items-end justify-center animate-fadeIn" onClick={onClose}>
+      <div role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-md bg-white rounded-t-3xl p-4 pb-8 space-y-3 max-h-[85vh] overflow-y-auto">
+        <div className="flex items-center justify-between">
+          <h3 className="text-base font-black text-zinc-900">{title}</h3>
+          <button onClick={onClose} aria-label={t('try.close')} className="p-1.5 rounded-full bg-zinc-100"><X className="w-4 h-4" /></button>
+        </div>
+        {children}
+      </div>
+    </div>
+  ), document.body);
+}
 
-        <section className="bg-white border border-zinc-200 rounded-2xl p-4 space-y-3">
-          <p className="text-xs font-bold text-zinc-700 flex items-center gap-1.5"><Globe className="w-4 h-4 text-orange-700" />{t('settings.language')}</p>
-          <div className="grid grid-cols-3 gap-2">
-            {Object.entries(LANGS).map(([code, info]) => (
-              <button key={code} onClick={() => setLang(code)} lang={code} dir={info.dir}
-                className={`py-3 rounded-xl text-sm font-bold border flex items-center justify-center gap-1.5 ${lang === code ? 'bg-orange-700 text-white border-orange-700' : 'bg-zinc-50 text-zinc-700 border-zinc-200'}`}>
-                {lang === code && <Check className="w-4 h-4" />}
-                {info.name}
+function SettingsTab() {
+  const { t, lang, setLang, canInstall, install, currency, setCurrency, availableCurrencies, shipTo, setShipTo, profileName, setProfileName, clearHistory, go, BackIcon, showToast } = useApp();
+  const [sheet, setSheet] = useState(null); // name | address | ship | currency | lang | clear | wipe
+  const [nameDraft, setNameDraft] = useState(profileName);
+  const [address, setAddress] = useState(() => store.get('mm.address', null));
+  const regionName = useMemo(() => {
+    try { const dn = new Intl.DisplayNames([LANGS[lang].locale], { type: 'region' }); return (c) => dn.of(c); } catch { return (c) => c; }
+  }, [lang]);
+  const close = useCallback(() => setSheet(null), []);
+
+  const row = (label, value, onClick, opts = {}) => (
+    <button onClick={onClick} className="w-full flex items-center justify-between gap-3 px-4 py-3.5 text-start active:bg-zinc-50">
+      <span className={`text-[15px] ${opts.muted ? 'text-zinc-400' : 'text-zinc-900'}`}>{label}</span>
+      <span className="flex items-center gap-1.5 text-sm text-zinc-500 min-w-0">
+        <span className="truncate" dir={opts.ltr ? 'ltr' : undefined}>{value}</span>
+        {!opts.noArrow && <ChevronRight className="w-4 h-4 shrink-0 rtl:rotate-180" />}
+      </span>
+    </button>
+  );
+  const group = (...rows) => <section className="bg-white divide-y divide-zinc-100">{rows}</section>;
+  const pick = (active) => `w-full flex items-center justify-between px-3 py-3 rounded-xl text-sm font-bold border ${active ? 'bg-orange-50 text-orange-800 border-orange-300' : 'bg-white text-zinc-800 border-zinc-200'}`;
+
+  const shareApp = async () => {
+    const url = `${location.origin}${location.pathname}`;
+    try {
+      if (navigator.share) await navigator.share({ title: t('app.name'), text: t('set.shareText'), url });
+      else window.open(`https://wa.me/?text=${encodeURIComponent(`${t('set.shareText')} ${url}`)}`, '_blank', 'noopener,noreferrer');
+    } catch { /* الزبون لغى */ }
+  };
+  const wipe = () => {
+    try { Object.keys(localStorage).filter((k) => k.startsWith('mm.')).forEach((k) => localStorage.removeItem(k)); } catch { /* تجاهل */ }
+    try { sessionStorage.clear(); } catch { /* تجاهل */ }
+    location.reload();
+  };
+
+  return (
+    <div className="pb-6 space-y-2.5 animate-fadeIn bg-zinc-100 min-h-full">
+      <div className="bg-zinc-900 text-white px-3 py-3.5 flex items-center gap-2">
+        <button onClick={() => go('account')} aria-label={t('product.back')} className="p-1"><BackIcon className="w-6 h-6" /></button>
+        <h2 className="text-lg font-black">{t('settings.title')}</h2>
+      </div>
+
+      {group(
+        <React.Fragment key="a">{row(t('set.account'), profileName || t('acct.guest'), () => { setNameDraft(profileName); setSheet('name'); })}</React.Fragment>,
+        <React.Fragment key="b">{row(t('set.address'), address?.city ? `${address.city}${address.address ? `, ${address.address}` : ''}` : t('set.noAddress'), () => setSheet('address'))}</React.Fragment>
+      )}
+
+      {group(
+        <React.Fragment key="s">{row(t('set.shipTo'), `${flagOf(shipTo)} ${regionName(shipTo)}`, () => setSheet('ship'))}</React.Fragment>,
+        <React.Fragment key="c">{row(t('settings.currency'), currency, () => setSheet('currency'), { ltr: true })}</React.Fragment>,
+        <React.Fragment key="l">{row(t('settings.language'), LANGS[lang].name, () => setSheet('lang'))}</React.Fragment>
+      )}
+
+      {group(
+        <React.Fragment key="i">{row(t('install.title'), canInstall ? t('install.button') : '', () => (canInstall ? install() : showToast(t('install.hint'))))}</React.Fragment>,
+        <React.Fragment key="r">{row(t('remind.title'), '', () => go('account'))}</React.Fragment>,
+        <React.Fragment key="x">{row(t('set.clearCache'), '', () => setSheet('clear'))}</React.Fragment>
+      )}
+
+      {group(
+        <React.Fragment key="sh">{row(t('set.share'), '', shareApp)}</React.Fragment>,
+        <React.Fragment key="p">{row(t('footer.privacy'), '', () => { location.href = './privacy.html'; })}</React.Fragment>,
+        <React.Fragment key="ab">{row(t('footer.about'), '', () => { location.href = './about.html'; })}</React.Fragment>,
+        <React.Fragment key="v">{row(t('settings.version'), APP_VERSION, () => {}, { noArrow: true, ltr: true })}</React.Fragment>
+      )}
+
+      {group(<React.Fragment key="w">{row(t('set.deleteData'), '', () => setSheet('wipe'))}</React.Fragment>)}
+
+      <div className="text-center pt-3 space-y-1">
+        <img src="./icons/logo.svg" alt="" className="w-12 h-12 mx-auto rounded-2xl" />
+        <p className="text-xs text-zinc-500">{t('app.name')} · {t('settings.version')} <span dir="ltr">{APP_VERSION}</span></p>
+      </div>
+
+      {sheet === 'name' && (
+        <Sheet title={t('set.account')} onClose={close}>
+          <input value={nameDraft} onChange={(e) => setNameDraft(e.target.value.slice(0, 40))} placeholder={t('set.namePh')} autoComplete="name"
+            className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3 py-3 text-sm outline-none focus:border-orange-500" />
+          <p className="text-[11px] text-zinc-500">{t('set.localNote')}</p>
+          <button onClick={() => { setProfileName(nameDraft.replace(/[<>\u0000-\u001F]/g, '').trim()); close(); }} className="w-full py-3 rounded-xl bg-orange-700 text-white font-black text-sm">{t('set.save')}</button>
+        </Sheet>
+      )}
+
+      {sheet === 'address' && (
+        <Sheet title={t('set.address')} onClose={close}>
+          {address?.city ? (
+            <div className="rounded-xl border border-zinc-200 p-3 text-sm text-zinc-800 space-y-0.5">
+              <p className="font-black">{address.name}</p>
+              <p dir="ltr" className="text-end text-zinc-600">{address.phone}</p>
+              <p>{address.address}, {address.city} {address.zip}</p>
+              <p>{flagOf(address.country)} {regionName(address.country)}</p>
+            </div>
+          ) : <p className="text-sm text-zinc-500">{t('set.noAddressLong')}</p>}
+          {address?.city && (
+            <button onClick={() => { try { localStorage.removeItem('mm.address'); } catch { /* تجاهل */ } setAddress(null); showToast(t('set.addressDeleted')); }}
+              className="w-full py-3 rounded-xl border border-rose-300 text-rose-700 font-black text-sm">{t('set.deleteAddress')}</button>
+          )}
+        </Sheet>
+      )}
+
+      {sheet === 'ship' && (
+        <Sheet title={t('set.shipTo')} onClose={close}>
+          <div className="space-y-1.5">
+            {SHIP_COUNTRIES.map((c) => (
+              <button key={c} onClick={() => { setShipTo(c); close(); }} className={pick(shipTo === c)}>
+                <span>{flagOf(c)} {regionName(c)}</span>{shipTo === c && <Check className="w-4 h-4" />}
               </button>
             ))}
           </div>
-        </section>
+        </Sheet>
+      )}
 
-        {availableCurrencies.length > 1 && (
-          <section className="bg-white border border-zinc-200 rounded-2xl p-4 space-y-3">
-            <p className="text-xs font-bold text-zinc-700 flex items-center gap-1.5"><Banknote className="w-4 h-4 text-orange-700" />{t('settings.currency')}</p>
-            <div className="grid grid-cols-3 gap-2">
-              {availableCurrencies.map((c) => (
-                <button key={c} onClick={() => setCurrency(c)} dir="ltr"
-                  className={`py-2.5 rounded-xl text-sm font-bold border ${currency === c ? 'bg-orange-700 text-white border-orange-700' : 'bg-zinc-50 text-zinc-700 border-zinc-200'}`}>
-                  {c}
-                </button>
-              ))}
-            </div>
-            <p className="text-[11px] text-zinc-500">{t('settings.currencyNote')}</p>
-          </section>
-        )}
+      {sheet === 'currency' && (
+        <Sheet title={t('settings.currency')} onClose={close}>
+          <div className="space-y-1.5">
+            {availableCurrencies.map((c) => (
+              <button key={c} onClick={() => { setCurrency(c); close(); }} className={pick(currency === c)} dir="ltr">
+                <span>{c}</span>{currency === c && <Check className="w-4 h-4" />}
+              </button>
+            ))}
+          </div>
+          <p className="text-[11px] text-zinc-500">{t('settings.currencyNote')}</p>
+        </Sheet>
+      )}
 
-        <section className="bg-white border border-zinc-200 rounded-2xl p-4 space-y-3">
-          <p className="text-xs font-bold text-zinc-700 flex items-center gap-1.5"><Smartphone className="w-4 h-4 text-orange-700" />{t('install.title')}</p>
-          {canInstall ? (
-            <button onClick={install} className="w-full py-2.5 rounded-xl bg-orange-700 text-white font-black text-xs flex items-center justify-center gap-1.5">
-              <Download className="w-4 h-4" />{t('install.button')}
-            </button>
-          ) : (
-            <p className="text-[11px] text-zinc-500 leading-relaxed">{t('install.hint')}</p>
-          )}
-        </section>
+      {sheet === 'lang' && (
+        <Sheet title={t('settings.language')} onClose={close}>
+          <div className="space-y-1.5">
+            {Object.entries(LANGS).map(([code, info]) => (
+              <button key={code} onClick={() => { setLang(code); close(); }} lang={code} dir={info.dir} className={pick(lang === code)}>
+                <span>{info.name}</span>{lang === code && <Check className="w-4 h-4" />}
+              </button>
+            ))}
+          </div>
+        </Sheet>
+      )}
 
-        <p className="text-[11px] text-zinc-500 text-center">{t('app.name')} • {t('settings.version')} {APP_VERSION}</p>
-      </div>
-    );
+      {sheet === 'clear' && (
+        <Sheet title={t('set.clearCache')} onClose={close}>
+          <p className="text-sm text-zinc-600">{t('set.clearText')}</p>
+          <button onClick={() => {
+            clearHistory();
+            try { ['mm.searches', 'mm.prizeShown', 'mm.nudgeAt'].forEach((k) => localStorage.removeItem(k)); } catch { /* تجاهل */ }
+            if ('caches' in window) caches.keys().then((ks) => ks.forEach((k) => caches.delete(k))).catch(() => {});
+            close(); showToast(t('set.cleared'));
+          }} className="w-full py-3 rounded-xl bg-orange-700 text-white font-black text-sm">{t('set.clearCache')}</button>
+        </Sheet>
+      )}
+
+      {sheet === 'wipe' && (
+        <Sheet title={t('set.deleteData')} onClose={close}>
+          <p className="text-sm text-zinc-600">{t('set.wipeText')}</p>
+          <button onClick={wipe} className="w-full py-3 rounded-xl bg-rose-600 text-white font-black text-sm">{t('set.wipeConfirm')}</button>
+          <button onClick={close} className="w-full py-3 rounded-xl border border-zinc-200 text-zinc-700 font-black text-sm">{t('set.cancel')}</button>
+        </Sheet>
+      )}
+    </div>
+  );
 }
 
 export default function App() {
@@ -1916,6 +2059,11 @@ export default function App() {
     setWelcome(false);
     if (pick) { setAdvisorWho(pick); setTab('advisor'); }
   };
+  // إعدادات الزبون (على جهازه بس)
+  const [shipTo, setShipToState] = useState(() => { const v = store.get('mm.shipTo', null) || store.get('mm.address', {})?.country; return SHIP_COUNTRIES.includes(v) ? v : 'IL'; });
+  const setShipTo = (c) => { if (SHIP_COUNTRIES.includes(c)) { store.set('mm.shipTo', c); setShipToState(c); } };
+  const [profileName, setProfileNameState] = useState(() => String(store.get('mm.name', '') || '').slice(0, 40));
+  const setProfileName = (v) => { store.set('mm.name', v); setProfileNameState(v); };
   // كوبون عجلة الجوايز (بينحفظ على جهاز الزبون؛ السيرفر بيتأكد منه عند الدفع)
   const [coupon, setCoupon] = useState(() => { const c = store.get('mm.coupon', null); return couponValid(c) ? c : null; });
   const saveCoupon = (c) => { store.set('mm.coupon', c); setCoupon(c); };
@@ -1926,7 +2074,6 @@ export default function App() {
     if (store.get('mm.prizeShown', '') === todayKey()) return undefined;
     const id = setTimeout(() => { store.set('mm.prizeShown', todayKey()); setPrizeOpen(true); }, 2500);
     return () => clearTimeout(id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [welcome]);
   // تذكير التثبيت بعد ما الزائر يتصفّح شوي (مش أول ما يفتح)
   const [nudge, setNudge] = useState(false);
@@ -2091,7 +2238,7 @@ export default function App() {
   // =====================================================================
   // الهيكل
   // =====================================================================
-  const ctx = { t, lang, dir, BackIcon, fmtNum, fmtPrice, fmtDate, catalog, products, isDemo, nameOf, category, setCategory, favorites, favItems, setLang, toggleFavorite, buy, openProduct, go, fileRef, uploadedImage, message, setMessage, shownMessage, visible, setSelected, showToast, query, canInstall, install, currency, setCurrency, availableCurrencies, boxItems, inBox, toggleBox, removeFromBox, clearBox, addManyToBox, advisorWho, setAdvisorWho, qtyOf, setQty, addToCart, orderDone, history, clearHistory, myOrders , coupon, saveCoupon, setPrizeOpen};
+  const ctx = { t, lang, dir, BackIcon, fmtNum, fmtPrice, fmtDate, catalog, products, isDemo, nameOf, category, setCategory, favorites, favItems, setLang, toggleFavorite, buy, openProduct, go, fileRef, uploadedImage, message, setMessage, shownMessage, visible, setSelected, showToast, query, canInstall, install, currency, setCurrency, availableCurrencies, boxItems, inBox, toggleBox, removeFromBox, clearBox, addManyToBox, advisorWho, setAdvisorWho, qtyOf, setQty, addToCart, orderDone, history, clearHistory, myOrders , coupon, saveCoupon, setPrizeOpen, shipTo, setShipTo, profileName, setProfileName};
 
   const navItems = [
     { id: 'store', icon: Home },
@@ -2111,7 +2258,7 @@ export default function App() {
           </div>
         )}
 
-        {!selected && <header className="sticky top-0 z-40 bg-gradient-to-r from-orange-700 via-red-600 to-rose-700 px-3 pt-3 pb-3 space-y-2.5 shadow-md">
+        {!selected && tab !== 'settings' && <header className="sticky top-0 z-40 bg-gradient-to-r from-orange-700 via-red-600 to-rose-700 px-3 pt-3 pb-3 space-y-2.5 shadow-md">
           <div className="flex items-center justify-between gap-2">
             <button className="flex items-center gap-2" onClick={() => { setQueryInput(''); go('store'); }}>
               <img src="./icons/logo.svg" alt="" className="w-9 h-9 rounded-xl shadow" />

@@ -41,7 +41,7 @@ export async function openData(box, pin) {
   const cacheKey = `${box.salt}:${pin}`;
   let key = keyCache.get(cacheKey);
   if (!key) {
-    key = await deriveKey(pin, fromB64(box.salt), Number(box.iter) || ITERATIONS);
+    key = await deriveKey(pin, fromB64(box.salt), Math.min(2_000_000, Math.max(100_000, Number(box.iter) || ITERATIONS)));
     keyCache.clear();
     keyCache.set(cacheKey, key);
   }

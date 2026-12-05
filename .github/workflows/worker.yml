@@ -17,7 +17,7 @@ jobs:
     env:
       HAS_SHOP_KEYS: ${{ secrets.PAYPAL_CLIENT_ID != '' && secrets.PAYPAL_CLIENT_SECRET != '' && secrets.ORDERS_ADMIN_TOKEN != '' && vars.ORDERS_KV_ID != '' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Product source (affiliate or dropship)
         if: ${{ vars.ALIEXPRESS_MODE == 'dropship' }}
         run: sed -i 's/^ALIEXPRESS_MODE = .*/ALIEXPRESS_MODE = "dropship"/' worker/wrangler.toml
@@ -28,7 +28,7 @@ jobs:
         run: |
           printf '\n[[kv_namespaces]]\nbinding = "ORDERS"\nid = "%s"\n' "$KV_ID" >> worker/wrangler.toml
           grep -q "^PAYPAL_ENV" worker/wrangler.toml && sed -i "s/^PAYPAL_ENV = .*/PAYPAL_ENV = \"${{ vars.PAYPAL_ENV || 'sandbox' }}\"/" worker/wrangler.toml
-      - uses: cloudflare/wrangler-action@v3
+      - uses: cloudflare/wrangler-action@9acf94ace14e7dc412b076f2c5c20b8ce93c79cd # v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -46,7 +46,7 @@ jobs:
       # مفاتيح البيع المباشر بتنرفع بس إذا انحطت (وإلا المتجر بيضل على العمولة)
       - name: Shop keys (PayPal + orders)
         if: ${{ env.HAS_SHOP_KEYS == 'true' }}
-        uses: cloudflare/wrangler-action@v3
+        uses: cloudflare/wrangler-action@9acf94ace14e7dc412b076f2c5c20b8ce93c79cd # v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
