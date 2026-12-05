@@ -58,18 +58,58 @@ const detectLang = () => {
 
 // العملات المدعومة، والعملة الافتراضية حسب بلد الزبون أو لغته
 const CURRENCIES = ['ILS', 'USD', 'EUR', 'GBP', 'SAR', 'AED', 'BRL', 'TRY', 'PLN'];
-const SHIP_COUNTRIES = ['IL', 'PS', 'SA', 'AE', 'JO', 'US', 'GB', 'DE', 'FR', 'ES', 'IT', 'NL', 'BR', 'TR', 'PL'];
+// البلاد اللي منشحن إلها (نفس البلاد اللي علي إكسبريس بيوصل إلها عادة)
+const SHIP_COUNTRIES = ['IL', 'PS', 'JO', 'EG', 'SA', 'AE', 'QA', 'KW', 'BH', 'OM', 'MA', 'DZ', 'TN', 'IQ', 'LB',
+  'US', 'CA', 'MX', 'BR', 'AR', 'CL', 'CO', 'PE', 'GB', 'IE', 'DE', 'FR', 'ES', 'PT', 'IT', 'NL', 'BE', 'AT', 'CH',
+  'SE', 'NO', 'DK', 'FI', 'PL', 'CZ', 'RO', 'HU', 'GR', 'UA', 'TR', 'RU', 'KZ', 'IN', 'PK', 'ID', 'MY', 'TH', 'VN',
+  'PH', 'SG', 'KR', 'JP', 'AU', 'NZ', 'ZA', 'NG'];
+// كشف بلد الزبون من منطقة الساعة بتلفونه (بدون موقع وبدون أي خدمة برّا)، وإذا ما زبط من لغة التلفون
+const TZ_COUNTRY = {
+  'Asia/Jerusalem': 'IL', 'Asia/Tel_Aviv': 'IL', 'Asia/Hebron': 'PS', 'Asia/Gaza': 'PS', 'Asia/Amman': 'JO', 'Africa/Cairo': 'EG',
+  'Asia/Riyadh': 'SA', 'Asia/Dubai': 'AE', 'Asia/Qatar': 'QA', 'Asia/Kuwait': 'KW', 'Asia/Bahrain': 'BH', 'Asia/Muscat': 'OM',
+  'Africa/Casablanca': 'MA', 'Africa/Algiers': 'DZ', 'Africa/Tunis': 'TN', 'Asia/Baghdad': 'IQ', 'Asia/Beirut': 'LB',
+  'America/New_York': 'US', 'America/Chicago': 'US', 'America/Denver': 'US', 'America/Los_Angeles': 'US', 'America/Phoenix': 'US',
+  'America/Anchorage': 'US', 'Pacific/Honolulu': 'US', 'America/Detroit': 'US', 'America/Toronto': 'CA', 'America/Vancouver': 'CA',
+  'America/Edmonton': 'CA', 'America/Winnipeg': 'CA', 'America/Halifax': 'CA', 'America/Mexico_City': 'MX', 'America/Sao_Paulo': 'BR',
+  'America/Argentina/Buenos_Aires': 'AR', 'America/Buenos_Aires': 'AR', 'America/Santiago': 'CL', 'America/Bogota': 'CO', 'America/Lima': 'PE',
+  'Europe/London': 'GB', 'Europe/Dublin': 'IE', 'Europe/Berlin': 'DE', 'Europe/Paris': 'FR', 'Europe/Madrid': 'ES', 'Europe/Lisbon': 'PT',
+  'Europe/Rome': 'IT', 'Europe/Amsterdam': 'NL', 'Europe/Brussels': 'BE', 'Europe/Vienna': 'AT', 'Europe/Zurich': 'CH', 'Europe/Stockholm': 'SE',
+  'Europe/Oslo': 'NO', 'Europe/Copenhagen': 'DK', 'Europe/Helsinki': 'FI', 'Europe/Warsaw': 'PL', 'Europe/Prague': 'CZ', 'Europe/Bucharest': 'RO',
+  'Europe/Budapest': 'HU', 'Europe/Athens': 'GR', 'Europe/Kiev': 'UA', 'Europe/Kyiv': 'UA', 'Europe/Istanbul': 'TR', 'Europe/Moscow': 'RU',
+  'Asia/Almaty': 'KZ', 'Asia/Kolkata': 'IN', 'Asia/Calcutta': 'IN', 'Asia/Karachi': 'PK', 'Asia/Jakarta': 'ID', 'Asia/Kuala_Lumpur': 'MY',
+  'Asia/Bangkok': 'TH', 'Asia/Ho_Chi_Minh': 'VN', 'Asia/Manila': 'PH', 'Asia/Singapore': 'SG', 'Asia/Seoul': 'KR', 'Asia/Tokyo': 'JP',
+  'Australia/Sydney': 'AU', 'Australia/Melbourne': 'AU', 'Australia/Brisbane': 'AU', 'Australia/Perth': 'AU', 'Australia/Adelaide': 'AU',
+  'Pacific/Auckland': 'NZ', 'Africa/Johannesburg': 'ZA', 'Africa/Lagos': 'NG'
+};
+// البلد اللي انكشف فعلاً (أو null إذا ما عرفنا)
+const sensedCountry = () => {
+  const saved = store.get('mm.shipTo', null);
+  if (SHIP_COUNTRIES.includes(saved)) return saved;
+  let tz = '';
+  try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch { /* تجاهل */ }
+  if (SHIP_COUNTRIES.includes(TZ_COUNTRY[tz])) return TZ_COUNTRY[tz];
+  const langs = (typeof navigator !== 'undefined' && (navigator.languages?.length ? navigator.languages : [navigator.language])) || [];
+  for (const l of langs) {
+    const region = String(l || '').split('-').find((part, i) => i > 0 && /^[A-Za-z]{2}$/.test(part))?.toUpperCase();
+    if (SHIP_COUNTRIES.includes(region)) return region;
+  }
+  const addr = store.get('mm.address', {})?.country;
+  return SHIP_COUNTRIES.includes(addr) ? addr : null;
+};
+const detectCountry = () => sensedCountry() || 'IL';
 const EMPTY_FORM = { name: '', email: '', phone: '', country: 'IL', city: '', address: '', zip: '', notes: '' };
 // علم البلد من رمزه (IL → 🇮🇱)
 const flagOf = (code) => (/^[A-Z]{2}$/.test(code || '') ? String.fromCodePoint(...[...code].map((c) => 0x1f1a5 + c.charCodeAt(0))) : '🌍');
-const REGION_CURRENCY = { IL: 'ILS', PS: 'ILS', US: 'USD', GB: 'GBP', SA: 'SAR', AE: 'AED', BR: 'BRL', TR: 'TRY', PL: 'PLN',
+const REGION_CURRENCY = { IL: 'ILS', PS: 'ILS', US: 'USD', GB: 'GBP', SA: 'SAR', AE: 'AED', BR: 'BRL', TR: 'TRY', PL: 'PLN', BH: 'SAR', KW: 'SAR', QA: 'SAR', OM: 'SAR',
+  CY: 'EUR', LU: 'EUR', SK: 'EUR', SI: 'EUR', EE: 'EUR', LV: 'EUR', LT: 'EUR', HR: 'EUR', MT: 'EUR',
   DE: 'EUR', FR: 'EUR', ES: 'EUR', IT: 'EUR', PT: 'EUR', NL: 'EUR', BE: 'EUR', AT: 'EUR', IE: 'EUR', FI: 'EUR', GR: 'EUR' };
 const LANG_CURRENCY = { ar: 'ILS', he: 'ILS', en: 'USD', es: 'EUR', pt: 'BRL', fr: 'EUR', ru: 'USD', tr: 'TRY', de: 'EUR' };
 const detectCurrency = (lang) => {
   const saved = store.get('mm.currency', null);
   if (saved && CURRENCIES.includes(saved)) return saved;
-  const region = String((typeof navigator !== 'undefined' && navigator.language) || '').split('-')[1]?.toUpperCase();
-  return REGION_CURRENCY[region] || LANG_CURRENCY[lang] || 'USD';
+  const country = sensedCountry();
+  if (country) return REGION_CURRENCY[country] || 'USD';
+  return LANG_CURRENCY[lang] || 'USD';
 };
 
 // =====================================================================
@@ -1048,7 +1088,7 @@ function OccasionReminder() {
 }
 
 function StoreTab() {
-  const { t, fmtNum, fmtPrice, catalog, products, category, query, lang, canInstall, install, go, openProduct, nameOf, setPrizeOpen } = useApp();
+  const { t, fmtNum, fmtPrice, catalog, products, category, query, lang, canInstall, install, go, openProduct, nameOf, setPrizeOpen, shipTo } = useApp();
   const [extra, setExtra] = useState([]);      // منتجات إضافية من البحث المباشر
   const [page, setPage] = useState(0);
   const [hasMore, setHasMore] = useState(true);
@@ -1066,7 +1106,7 @@ function StoreTab() {
   }, [products, category, q]);
 
   // كل ما تغيّر البحث أو القسم أو اللغة، بنبلّش من الأول
-  useEffect(() => { setExtra([]); setPage(0); setHasMore(Boolean(API_URL)); setLocalCount(PAGE_SIZE); }, [q, category, lang]);
+  useEffect(() => { setExtra([]); setPage(0); setHasMore(Boolean(API_URL)); setLocalCount(PAGE_SIZE); }, [q, category, lang, shipTo]);
 
   const loadMore = useCallback(async () => {
     if (localCount < localMatches.length) { setLocalCount((c) => c + PAGE_SIZE); return; }
@@ -1074,7 +1114,7 @@ function StoreTab() {
     setLoading(true);
     try {
       const next = page + 1;
-      const params = new URLSearchParams({ page: String(next), lang, cat: category });
+      const params = new URLSearchParams({ page: String(next), lang, cat: category, to: shipTo });
       if (q) params.set('q', q);
       const res = await fetch(`${API_URL}/products?${params}`);
       if (!res.ok) throw new Error('api');
@@ -1091,7 +1131,7 @@ function StoreTab() {
     } finally {
       setLoading(false);
     }
-  }, [localCount, localMatches.length, loading, hasMore, page, lang, category, q, products]);
+  }, [localCount, localMatches.length, loading, hasMore, page, lang, category, q, products, shipTo]);
 
   // تحميل تلقائي لما توصل لآخر الصفحة (تمرير بلا نهاية)
   useEffect(() => {
@@ -1125,7 +1165,7 @@ function StoreTab() {
         <div className="mx-3 rounded-2xl bg-gradient-to-br from-rose-600 via-orange-500 to-amber-400 p-3 text-white shadow-lg space-y-2.5">
           <div className="flex items-center justify-between gap-2">
             <div>
-              <p className="text-[11px] font-bold text-white/90">{catalog?.season ? t(`season.${catalog.season.id}`) : t('promo.title')}</p>
+              <p className="text-[11px] font-bold text-white/90">{catalog?.season && (catalog.season.id !== 'hanukkah' || shipTo === 'IL') ? t(`season.${catalog.season.id}`) : t('promo.title')}</p>
               <p className="text-2xl font-black leading-tight drop-shadow">{t('promo.upTo', { n: fmtNum(maxOff) })}</p>
             </div>
             <span className="flex items-center gap-1 text-[11px] text-white/90"><Countdown /></span>
@@ -2060,7 +2100,7 @@ export default function App() {
     if (pick) { setAdvisorWho(pick); setTab('advisor'); }
   };
   // إعدادات الزبون (على جهازه بس)
-  const [shipTo, setShipToState] = useState(() => { const v = store.get('mm.shipTo', null) || store.get('mm.address', {})?.country; return SHIP_COUNTRIES.includes(v) ? v : 'IL'; });
+  const [shipTo, setShipToState] = useState(detectCountry);
   const setShipTo = (c) => { if (SHIP_COUNTRIES.includes(c)) { store.set('mm.shipTo', c); setShipToState(c); } };
   const [profileName, setProfileNameState] = useState(() => String(store.get('mm.name', '') || '').slice(0, 40));
   const setProfileName = (v) => { store.set('mm.name', v); setProfileNameState(v); };
@@ -2267,12 +2307,18 @@ export default function App() {
                 <p className="text-[10px] text-white/80">{t('app.tagline')}</p>
               </div>
             </button>
-            <button onClick={() => go('favorites')} aria-label={t('nav.favorites')} className="relative p-2 text-white">
-              <Heart className="w-6 h-6" />
-              {favorites.length > 0 && (
-                <span className="absolute top-0.5 end-0.5 min-w-4 h-4 px-1 rounded-full bg-white text-rose-600 text-[10px] font-black flex items-center justify-center">{fmtNum(favorites.length)}</span>
-              )}
-            </button>
+            <div className="flex items-center gap-1">
+              <button onClick={() => go('settings')} aria-label={t('set.shipTo')} title={t('set.shipTo')}
+                className="h-9 px-2 rounded-full bg-white/15 border border-white/30 text-white text-[11px] font-black flex items-center gap-1">
+                <span className="text-lg leading-none">{flagOf(shipTo)}</span><span dir="ltr">{shipTo}</span>
+              </button>
+              <button onClick={() => go('favorites')} aria-label={t('nav.favorites')} className="relative p-2 text-white">
+                <Heart className="w-6 h-6" />
+                {favorites.length > 0 && (
+                  <span className="absolute top-0.5 end-0.5 min-w-4 h-4 px-1 rounded-full bg-white text-rose-600 text-[10px] font-black flex items-center justify-center">{fmtNum(favorites.length)}</span>
+                )}
+              </button>
+            </div>
           </div>
           {/* شريط البحث */}
           <form role="search" onSubmit={(e) => { e.preventDefault(); setQuery(queryInput.trim().slice(0, 80)); go('store'); }}

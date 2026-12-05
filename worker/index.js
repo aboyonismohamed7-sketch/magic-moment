@@ -130,9 +130,11 @@ export default {
     const cat = CATEGORIES.find((c) => c.id === catParam) ? catParam : 'all';
     const page = Math.min(MAX_PAGE, Math.max(1, parseInt(url.searchParams.get('page') || '1', 10) || 1));
     const lang = Object.prototype.hasOwnProperty.call(LANGUAGES, url.searchParams.get('lang')) ? url.searchParams.get('lang') : 'ar';
+    // بلد الزبون (حرفين بس)، عشان الأسعار والشحن يطلعوا لبلده
+    const to = /^[A-Z]{2}$/.test(url.searchParams.get('to') || '') ? url.searchParams.get('to') : SHIP_TO_COUNTRY;
 
     // كاش: نفس الطلب ما بيروح على AliExpress أكثر من مرة بالساعة
-    const cacheKey = new Request(`https://cache.local/products?q=${encodeURIComponent(q)}&cat=${cat}&page=${page}&lang=${lang}`);
+    const cacheKey = new Request(`https://cache.local/products?q=${encodeURIComponent(q)}&cat=${cat}&page=${page}&lang=${lang}&to=${to}`);
     const cache = caches.default;
     const cached = await cache.match(cacheKey);
     if (cached) {
@@ -149,12 +151,12 @@ export default {
         sort: 'LAST_VOLUME_DESC',
         target_currency: CURRENCY,
         target_language: LANGUAGES[lang],
-        ship_to_country: SHIP_TO_COUNTRY,
+        ship_to_country: to,
         tracking_id: env.ALIEXPRESS_TRACKING_ID
       };
       const dropship = modeOf(env.ALIEXPRESS_MODE) === 'dropship';
       const search = (keywords, pageNo) => (dropship
-        ? callApi(env, DS_SEARCH, dsSearchParams({ keywords, language: LANGUAGES[lang], currency: CURRENCY, shipTo: SHIP_TO_COUNTRY, page: pageNo, pageSize: PAGE_SIZE }))
+        ? callApi(env, DS_SEARCH, dsSearchParams({ keywords, language: LANGUAGES[lang], currency: CURRENCY, shipTo: to, page: pageNo, pageSize: PAGE_SIZE }))
         : null);
       if (q && dropship) {
         items = await search(q, page);
