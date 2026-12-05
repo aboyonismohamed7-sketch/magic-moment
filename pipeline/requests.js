@@ -3,6 +3,8 @@
 // الطلب بيوصل كـ GitHub Issue عنوانه بيبلّش بـ [طلب للفريق]
 // حماية: بنقبل بس الطلبات اللي فتحها صاحب المستودع نفسه، لأنه المستودع عام وأي حدا بيقدر يفتح Issue
 // =====================================================================
+import { CATEGORY_IDS } from '../src/shared/categories.js';
+
 const { GITHUB_TOKEN, GITHUB_REPOSITORY } = process.env;
 const API = 'https://api.github.com';
 export const REQUEST_PREFIX = '[طلب للفريق]';
@@ -31,7 +33,7 @@ export const cleanQuery = (q) => String(q || '')
   .trim()
   .slice(0, 60);
 
-const CATS = new Set(['cameras', 'printers', 'frames', 'girls', 'accessories']);
+const CATS = new Set(CATEGORY_IDS);
 const isHttps = (u) => { try { return new URL(u).protocol === 'https:'; } catch { return false; } };
 const isAliLink = (u) => {
   try { const { protocol, hostname } = new URL(u); return protocol === 'https:' && /(^|\.)aliexpress\.(com|us|ru)$/.test(hostname); } catch { return false; }

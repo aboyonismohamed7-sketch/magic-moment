@@ -8,6 +8,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { ROOT, makeEmployee } from './office-store.js';
 import { upcomingSeason } from './seasons.js';
+import { CATEGORY_IDS } from '../src/shared/categories.js';
 
 const DIST = path.join(ROOT, 'dist');
 const dayOfYear = Math.floor((Date.now() - Date.UTC(new Date().getUTCFullYear(), 0, 0)) / 864e5);
@@ -39,7 +40,7 @@ async function moneyIdeas(products) {
 
   const counts = {};
   for (const p of list) counts[p.category] = (counts[p.category] || 0) + 1;
-  const cats = ['cameras', 'printers', 'frames', 'girls', 'accessories'];
+  const cats = [...CATEGORY_IDS];
   const weakest = cats.sort((a, b) => (counts[a] || 0) - (counts[b] || 0))[0];
   me.log('idea.needMore', { cat: weakest, count: counts[weakest] || 0 }); ideas++;
 

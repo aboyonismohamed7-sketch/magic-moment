@@ -8,6 +8,7 @@ import {
 import { LANGS, translate } from './i18n.js';
 import { sanitizeList, sanitizeProduct, sanitizeSeason } from './security.js';
 import { toShopProduct, PRICING } from './shared/pricing.js';
+import { CATEGORY_IDS } from './shared/categories.js';
 
 // =====================================================================
 // إعدادات عامة
@@ -30,7 +31,6 @@ const SHOP = SHOP_LIVE || SHOP_PREVIEW;
 const shopify = (list) => (SHOP ? list.map(toShopProduct).filter(Boolean) : list);
 const PAGE_SIZE = 20;
 const MAX_UPLOAD_MB = 10;
-const CATEGORY_IDS = ['cameras', 'printers', 'frames', 'girls', 'accessories'];
 
 // تخزين آمن (المتصفح ممكن يمنع localStorage)
 const store = {

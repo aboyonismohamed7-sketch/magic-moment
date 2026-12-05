@@ -3,7 +3,20 @@
 // =====================================================================
 
 // الأقسام وكلمات البحث اللي "صياد المنتجات" بيدوّر فيها عن الأكثر مبيعاً
+// (لازم الأرقام تطابق src/shared/categories.js)
 export const CATEGORIES = [
+  { id: 'women', keywords: ['women dress', 'women blouse', 'women cardigan sweater'] },
+  { id: 'men', keywords: ['men t shirt cotton', 'men jacket', 'men sneakers'] },
+  { id: 'phones', keywords: ['phone case', 'usb c fast charger', 'wireless earbuds bluetooth'] },
+  { id: 'electronics', keywords: ['smart watch', 'portable bluetooth speaker', 'mini projector'] },
+  { id: 'home', keywords: ['kitchen gadgets', 'led strip lights', 'home storage organizer'] },
+  { id: 'beauty', keywords: ['makeup brush set', 'hair straightener', 'nail art kit'] },
+  { id: 'jewelry', keywords: ['women necklace', 'stainless steel bracelet', 'men watch'] },
+  { id: 'bags', keywords: ['women handbag', 'laptop backpack', 'men leather wallet'] },
+  { id: 'kids', keywords: ['educational toys kids', 'baby clothes', 'rc car toy'] },
+  { id: 'sports', keywords: ['yoga mat', 'resistance bands fitness', 'cycling accessories'] },
+  { id: 'auto', keywords: ['car phone holder', 'car interior accessories', 'car vacuum cleaner'] },
+  { id: 'pets', keywords: ['cat toys', 'dog harness', 'pet grooming brush'] },
   {
     id: 'cameras',
     keywords: ['instax mini 12 instant camera', 'instant print camera', 'kids instant print camera', 'instax mini evo']
@@ -37,8 +50,8 @@ export const CURRENCY = 'ILS';
 export const QUALITY = {
   minPositiveRate: 90,      // أقل نسبة تقييم إيجابي (%)
   minSales: 100,            // أقل عدد مبيعات
-  perCategory: 8,           // كم منتج نخلي من كل قسم
-  maxTotal: 40              // سقف المنتجات بالتطبيق
+  perCategory: 20,          // كم منتج نخلي من كل قسم
+  maxTotal: 300             // سقف المنتجات المحفوظة بالتطبيق (الباقي بييجي مباشرة من البحث)
 };
 
 // "مخرج الفيديو": فيديوهين لكل منتج جديد
@@ -59,6 +72,7 @@ export const VIDEO = {
 };
 
 // "منظّمة الأقسام": كلمات بالاسم بتحدد القسم الصحيح للمنتج
+// بتنطبق بس على أقسام الهدايا (أقسام السوق الكبيرة بتضل زي ما انبحثت)
 export const CATEGORY_HINTS = {
   printers: ['printer', 'thermal', 'zink', 'print paper'],
   frames: ['frame', 'album', 'photo display'],

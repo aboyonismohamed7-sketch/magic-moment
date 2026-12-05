@@ -1,3 +1,4 @@
+import { CATEGORY_IDS } from './shared/categories.js';
 // =====================================================================
 // حماية: أي بيانات جاية من برّا (ملف المنتجات أو خدمة البحث) بتنفحص هون قبل ما تنعرض
 // الهدف: ما حدا يقدر يحط رابط مزيّف أو صورة أو سكربت خبيث جوّا التطبيق
@@ -37,7 +38,7 @@ const clampNum = (v, min = 0, max = 1e7) => {
   return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : 0;
 };
 
-const CATEGORIES = new Set(['cameras', 'printers', 'frames', 'girls', 'accessories']);
+const CATEGORIES = new Set(CATEGORY_IDS);
 const NAME_LANGS = ['ar', 'he', 'en', 'es', 'pt', 'fr', 'ru', 'tr', 'de'];
 const CURRENCIES = new Set(['ILS', 'USD', 'EUR', 'GBP', 'SAR', 'AED', 'BRL', 'TRY', 'PLN']);
 

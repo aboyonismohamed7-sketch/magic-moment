@@ -4,9 +4,10 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { ROOT, makeEmployee, readJson, STATUS_FILE } from './office-store.js';
 import { STRINGS } from '../src/i18n.js';
+import { CATEGORY_IDS } from '../src/shared/categories.js';
 
 const DIST = path.join(ROOT, 'dist');
-const CATS = ['cameras', 'printers', 'frames', 'girls', 'accessories'];
+const CATS = CATEGORY_IDS;
 const off = (p) => (p.originalPrice > p.price && p.price > 0 ? Math.round((1 - p.price / p.originalPrice) * 100) : 0);
 const exists = (f) => fs.access(f).then(() => true, () => false);
 

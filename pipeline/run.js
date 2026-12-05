@@ -218,6 +218,7 @@ async function main() {
   E.categorizer.start();
   let moved = 0;
   for (const k of items) {
+    if (!Object.prototype.hasOwnProperty.call(CATEGORY_HINTS, k.category)) continue;
     const title = String(k.en.product_title || '').toLowerCase();
     for (const [cat, words] of Object.entries(CATEGORY_HINTS)) {
       if (words.some((w) => title.includes(w))) {
