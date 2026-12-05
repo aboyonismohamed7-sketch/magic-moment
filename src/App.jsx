@@ -357,7 +357,7 @@ function ProductDetail({ p }) {
           <div className="relative bg-white aspect-square flex items-center justify-center">
             <ProductImage product={p} index={imgIndex} alt={nameOf(p)} className="w-full h-full !rounded-none" />
             {images.length > 1 && <span className="absolute bottom-3 end-3 text-[11px] font-bold bg-black/55 text-white px-2 py-0.5 rounded-full" dir="ltr">{imgIndex + 1}/{images.length}</span>}
-            {(isDemo || p.demo) && <span className="absolute top-3 start-3 text-[10px] font-bold bg-white text-teal-600 px-2 py-0.5 rounded-full shadow">{t('product.demo')}</span>}
+            {(isDemo || p.demo) && <span className="absolute top-3 start-3 text-[10px] font-bold bg-white text-orange-700 px-2 py-0.5 rounded-full shadow">{t('product.demo')}</span>}
             <button onClick={() => toggleFavorite(p)} aria-label={t('product.save')} className="absolute top-3 end-3 p-2 rounded-full bg-white/90 shadow">
               <Heart className={`w-5 h-5 ${fav ? 'fill-rose-500 text-rose-500' : 'text-zinc-600'}`} />
             </button>
@@ -380,7 +380,7 @@ function ProductDetail({ p }) {
             </div>
             {(p.trending || p.priceDrop > 0) && (
               <div className="flex gap-1.5">
-                {p.trending && <span className="text-[10px] font-black text-teal-700 border border-teal-300 px-1.5 rounded">{t('product.trending')}</span>}
+                {p.trending && <span className="text-[10px] font-black text-orange-700 border border-orange-300 px-1.5 rounded">{t('product.trending')}</span>}
                 {p.priceDrop > 0 && <span className="text-[10px] font-black text-emerald-700 border border-emerald-300 px-1.5 rounded">{t('product.priceDrop', { n: fmtNum(p.priceDrop) })}</span>}
               </div>
             )}
@@ -389,14 +389,14 @@ function ProductDetail({ p }) {
               <Stars product={p} t={t} fmtNum={fmtNum} />
               {p.sales > 0 && <><span className="text-zinc-300">|</span><span>{t('product.sold', { n: fmtNum(p.sales) })}</span></>}
             </div>
-            {p.tagline?.[lang] && <p className="text-xs font-bold text-teal-700">{p.tagline[lang]}</p>}
+            {p.tagline?.[lang] && <p className="text-xs font-bold text-orange-700">{p.tagline[lang]}</p>}
             {!SHOP && <p className="text-[11px] text-zinc-500">{t('product.priceNote')}</p>}
           </div>
 
           <div className={`${card} space-y-2`}>
             <p className="flex items-start gap-2 text-xs text-zinc-700"><ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />{t(SHOP ? 'shop.secure' : 'product.secure')}</p>
             <button onClick={() => setTrying(true)} disabled={!images.length}
-              className="w-full py-2.5 rounded-xl border border-teal-300 text-teal-700 font-black text-xs flex items-center justify-center gap-1.5 disabled:opacity-40">
+              className="w-full py-2.5 rounded-xl border border-orange-300 text-orange-700 font-black text-xs flex items-center justify-center gap-1.5 disabled:opacity-40">
               <Camera className="w-4 h-4" />{t('try.button')}
             </button>
           </div>
@@ -562,7 +562,7 @@ function ProductCard({ p }) {
         <h3 className="text-[12.5px] text-zinc-800 line-clamp-2 leading-snug min-h-[2.5em]">{nameOf(p)}</h3>
         {(p.trending || p.priceDrop > 0) && (
           <div className="flex flex-wrap gap-1">
-            {p.trending && <span className="text-[9.5px] font-bold text-teal-700 border border-teal-300 px-1 rounded">{t('product.trending')}</span>}
+            {p.trending && <span className="text-[9.5px] font-bold text-orange-700 border border-orange-300 px-1 rounded">{t('product.trending')}</span>}
             {p.priceDrop > 0 && <span className="text-[9.5px] font-bold text-emerald-700 border border-emerald-300 px-1 rounded">{t('product.priceDrop', { n: fmtNum(p.priceDrop) })}</span>}
           </div>
         )}
@@ -662,7 +662,7 @@ function Panel({ title, icon: Icon, color = 'text-zinc-900', extra, children }) 
 }
 
 const CATEGORY_LOOK = {
-  all: { icon: LayoutGrid, bg: 'bg-teal-100', fg: 'text-teal-700' },
+  all: { icon: LayoutGrid, bg: 'bg-orange-100', fg: 'text-orange-700' },
   cameras: { icon: Camera, bg: 'bg-orange-100', fg: 'text-orange-600' },
   printers: { icon: Printer, bg: 'bg-sky-100', fg: 'text-sky-600' },
   frames: { icon: ImageIcon, bg: 'bg-amber-100', fg: 'text-amber-700' },
@@ -692,10 +692,10 @@ function GiftSets() {
   }, [products]);
   if (!sets.length) return null;
   return (
-    <Panel title={t('sets.title')} icon={Gift} color="text-teal-700">
+    <Panel title={t('sets.title')} icon={Gift} color="text-orange-700">
       <div className="flex gap-2.5 overflow-x-auto no-scrollbar">
         {sets.map((set) => (
-          <div key={set.id} className="shrink-0 w-44 rounded-2xl bg-gradient-to-br from-teal-50 to-orange-50 border border-teal-100 p-2.5 space-y-2">
+          <div key={set.id} className="shrink-0 w-44 rounded-2xl bg-gradient-to-br from-amber-50 to-orange-50 border border-orange-100 p-2.5 space-y-2">
             <div className="flex justify-center -space-x-4 rtl:space-x-reverse h-16">
               {set.items.map((p, i) => (
                 <span key={p.id} className="w-16 h-16 rounded-xl bg-white shadow border border-white overflow-hidden" style={{ transform: `rotate(${(i - 1) * 8}deg)` }}>
@@ -718,7 +718,7 @@ function GiftSets() {
 // =====================================================================
 // عجلة الحظ اليومية: لفّة وحدة باليوم بتكشف عرض مخفّض
 // =====================================================================
-const WHEEL_COLORS = ['#0F766E', '#EA580C', '#14B8A6', '#E11D48', '#0D9488', '#F59E0B', '#115E59', '#DB2777'];
+const WHEEL_COLORS = ['#C2410C', '#F59E0B', '#E11D48', '#EA580C', '#BE123C', '#FACC15', '#9F1239', '#DB2777'];
 const todayKey = () => new Date().toISOString().slice(0, 10);
 
 function LuckyWheel() {
@@ -1025,15 +1025,15 @@ function OccasionReminder() {
   };
 
   return (
-    <section className="bg-white rounded-2xl p-4 space-y-3 border border-teal-100">
-      <h3 className="text-sm font-black text-zinc-900 flex items-center gap-1.5"><Clock className="w-4 h-4 text-teal-600" />{t('remind.title')}</h3>
+    <section className="bg-white rounded-2xl p-4 space-y-3 border border-orange-100">
+      <h3 className="text-sm font-black text-zinc-900 flex items-center gap-1.5"><Clock className="w-4 h-4 text-orange-700" />{t('remind.title')}</h3>
       <p className="text-[11px] text-zinc-500 leading-relaxed">{t('remind.hint')}</p>
       <input value={name} maxLength={40} onChange={(e) => setName(e.target.value)} placeholder={t('remind.name')}
-        className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3 py-2.5 text-sm text-zinc-900 outline-none focus:border-teal-500" />
+        className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3 py-2.5 text-sm text-zinc-900 outline-none focus:border-orange-500" />
       <label className="flex items-center gap-2 text-xs text-zinc-600">
         <span className="shrink-0">{t('remind.date')}</span>
         <input type="date" value={date} onChange={(e) => setDate(e.target.value)}
-          className="flex-1 bg-zinc-50 border border-zinc-200 rounded-xl px-3 py-2 text-sm text-zinc-900 outline-none focus:border-teal-500" />
+          className="flex-1 bg-zinc-50 border border-zinc-200 rounded-xl px-3 py-2 text-sm text-zinc-900 outline-none focus:border-orange-500" />
       </label>
       <button onClick={add} disabled={!ok} className="w-full py-2.5 rounded-xl bg-gradient-to-r from-orange-600 to-rose-600 text-white font-black text-xs disabled:opacity-40">
         📅 {t('remind.add')}
@@ -1110,7 +1110,7 @@ function StoreTab() {
     <div className="py-3 space-y-3">
       {canInstall && !q && (
         <div className="mx-3 rounded-2xl bg-white p-3 flex items-center gap-3 shadow-[0_1px_3px_rgba(0,0,0,.05)]">
-          <Smartphone className="w-6 h-6 text-teal-600 shrink-0" />
+          <Smartphone className="w-6 h-6 text-orange-700 shrink-0" />
           <p className="flex-1 text-xs font-bold text-zinc-800">{t('install.title')}</p>
           <button onClick={install} className="px-3 py-1.5 rounded-full bg-gradient-to-r from-orange-600 to-rose-600 text-white text-xs font-black">{t('install.button')}</button>
         </div>
@@ -1145,7 +1145,7 @@ function StoreTab() {
               { id: 'deals', icon: Flame, label: t('nav.deals'), bg: 'bg-rose-100', fg: 'text-rose-600', to: 'deals' },
               { id: 'wheel', icon: Sparkles, label: SHOP ? t('prize.short') : t('wheel.title'), bg: 'bg-amber-100', fg: 'text-amber-700', to: 'deals', run: SHOP ? () => setPrizeOpen(true) : null },
               { id: 'box', icon: Gift, label: t('box.title'), bg: 'bg-orange-100', fg: 'text-orange-600', to: 'box' },
-              { id: 'advisor', icon: Wand2, label: t('nav.advisor'), bg: 'bg-teal-100', fg: 'text-teal-700', to: 'advisor' },
+              { id: 'advisor', icon: Wand2, label: t('nav.advisor'), bg: 'bg-orange-100', fg: 'text-orange-700', to: 'advisor' },
               { id: 'remind', icon: Clock, label: t('remind.title'), bg: 'bg-sky-100', fg: 'text-sky-700', to: 'account' }
             ].map((x) => (
               <button key={x.id} onClick={() => (x.run ? x.run() : go(x.to))} className="flex flex-col items-center gap-1">
@@ -1167,7 +1167,7 @@ function StoreTab() {
       )}
 
       {!q && top.length > 0 && (
-        <Panel title={t('home.forYou')} icon={TrendingUp} color="text-teal-700">
+        <Panel title={t('home.forYou')} icon={TrendingUp} color="text-orange-700">
           <div className="grid grid-cols-3 gap-2">
             {top.map((p, i) => (
               <button key={p.id} onClick={() => openProduct(p)} className="text-start">
@@ -1186,7 +1186,7 @@ function StoreTab() {
       {!q && <GiftSets />}
 
       {!q && reels.length > 0 && (
-        <Panel title={t('home.videos')} icon={Film} color="text-teal-700">
+        <Panel title={t('home.videos')} icon={Film} color="text-orange-700">
           <div className="flex gap-2.5 overflow-x-auto no-scrollbar">
             {reels.map((p) => <ReelCard key={p.id} p={p} />)}
           </div>
@@ -1294,10 +1294,10 @@ function CheckoutTab() {
     );
   }
 
-  const field = 'w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3 py-2.5 text-sm text-zinc-900 outline-none focus:border-teal-500';
+  const field = 'w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3 py-2.5 text-sm text-zinc-900 outline-none focus:border-orange-500';
   return (
     <div className="p-3 space-y-3 animate-fadeIn">
-      <h2 className="text-xl font-black text-zinc-900 flex items-center gap-2 pt-1"><ShieldCheck className="w-5 h-5 text-teal-600" />{t('shop.checkout')}</h2>
+      <h2 className="text-xl font-black text-zinc-900 flex items-center gap-2 pt-1"><ShieldCheck className="w-5 h-5 text-emerald-600" />{t('shop.checkout')}</h2>
       {!SHOP_LIVE && <p className="text-[11px] font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-2.5">{t('shop.preview')}</p>}
 
       <section className="bg-white rounded-2xl p-3 space-y-2">
@@ -1479,7 +1479,7 @@ function HistoryTab() {
   return (
     <div className="py-3 space-y-3 animate-fadeIn">
       <div className="px-3 flex items-center justify-between">
-        <h2 className="text-xl font-black text-zinc-900 flex items-center gap-2"><Clock className="w-5 h-5 text-teal-600" />{t('acct.history')}</h2>
+        <h2 className="text-xl font-black text-zinc-900 flex items-center gap-2"><Clock className="w-5 h-5 text-orange-700" />{t('acct.history')}</h2>
         {history.length > 0 && <button onClick={clearHistory} className="text-xs font-bold text-zinc-500">{t('acct.clearHistory')}</button>}
       </div>
       {history.length === 0 ? (
@@ -1499,7 +1499,7 @@ function MyOrdersTab() {
   const { t, myOrders, fmtPrice, fmtDate } = useApp();
   return (
     <div className="p-3 space-y-3 animate-fadeIn">
-      <h2 className="text-xl font-black text-zinc-900 flex items-center gap-2"><Package className="w-5 h-5 text-teal-600" />{t('acct.orders')}</h2>
+      <h2 className="text-xl font-black text-zinc-900 flex items-center gap-2"><Package className="w-5 h-5 text-orange-700" />{t('acct.orders')}</h2>
       {!SHOP && <p className="text-xs text-zinc-600 bg-white rounded-2xl p-3">{t('acct.aliOrders')}</p>}
       {myOrders.length === 0 ? (
         <p className="text-sm text-zinc-500 text-center py-8">{t('acct.noOrders')}</p>
@@ -1509,7 +1509,7 @@ function MyOrdersTab() {
           <div key={o.number} className="bg-white rounded-2xl p-3 space-y-1">
             <div className="flex items-center justify-between">
               <span className="text-sm font-black text-zinc-900">{t('acct.order', { number: o.number })}</span>
-              <span className="text-[11px] font-bold text-teal-700 bg-teal-50 rounded-full px-2 py-0.5">{t(`acct.st.${group.id}`)}</span>
+              <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 rounded-full px-2 py-0.5">{t(`acct.st.${group.id}`)}</span>
             </div>
             <p className="text-xs text-zinc-500">{fmtDate(o.date)} · {fmtPrice(o.total, 'ILS')}</p>
             {o.tracking && <p className="text-xs text-zinc-700" dir="auto">{t('acct.tracking', { code: o.tracking })}</p>}
@@ -1551,7 +1551,7 @@ function GiftBoxTab() {
       ) : (
         <>
           {/* المشهد: كل المنتجات مع بعض */}
-          <div className="relative aspect-square max-w-md mx-auto rounded-3xl overflow-hidden bg-gradient-to-br from-teal-50 via-orange-50 to-amber-50 border border-teal-200">
+          <div className="relative aspect-square max-w-md mx-auto rounded-3xl overflow-hidden bg-gradient-to-br from-amber-50 via-orange-50 to-amber-50 border border-orange-200">
             <div className="absolute inset-x-[18%] bottom-[6%] h-[22%] rounded-xl bg-gradient-to-b from-orange-400 to-rose-500 shadow-lg" />
             <div className="absolute left-1/2 -translate-x-1/2 bottom-[6%] w-[9%] h-[22%] bg-amber-300/90" />
             {boxItems.map((p, i) => {
@@ -1703,9 +1703,9 @@ function AdvisorTab() {
       .slice(0, 9);
     return (
       <div className="p-4 md:p-6 space-y-5">
-        <div className="bg-gradient-to-r from-teal-50 to-orange-50 border border-teal-200 rounded-2xl p-4 flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-white border border-teal-200 flex items-center justify-center shrink-0">
-            <Wand2 className="w-5 h-5 text-teal-600" />
+        <div className="bg-gradient-to-r from-amber-50 to-orange-50 border border-orange-200 rounded-2xl p-4 flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-white border border-orange-200 flex items-center justify-center shrink-0">
+            <Wand2 className="w-5 h-5 text-orange-700" />
           </div>
           <div>
             <h2 className="text-sm font-black text-zinc-900">{t('advisor.title')}</h2>
@@ -1717,7 +1717,7 @@ function AdvisorTab() {
           <div className="grid grid-cols-2 gap-2">
             {['her', 'kids', 'photo', 'home'].map((k) => (
               <button key={k} onClick={() => setWho(k)}
-                className={`py-2.5 rounded-xl text-xs font-bold border ${who === k ? 'bg-teal-600 text-white border-teal-600' : 'bg-white text-zinc-700 border-zinc-200'}`}>
+                className={`py-2.5 rounded-xl text-xs font-bold border ${who === k ? 'bg-orange-700 text-white border-orange-700' : 'bg-white text-zinc-700 border-zinc-200'}`}>
                 {t(`advisor.${k}`)}
               </button>
             ))}
@@ -1726,10 +1726,10 @@ function AdvisorTab() {
         <div className="space-y-2">
           <div className="flex items-center justify-between text-xs font-bold text-zinc-700">
             <span>{t('advisor.budget')}</span>
-            <span className="text-teal-600">{fmtPrice(budget)}</span>
+            <span className="text-orange-700">{fmtPrice(budget)}</span>
           </div>
           <input type="range" min={50} max={1500} step={10} value={budget} onChange={(e) => setBudget(Number(e.target.value))}
-            className="w-full accent-teal-600" />
+            className="w-full accent-orange-600" />
         </div>
         <p className="text-sm font-black text-zinc-900">{t('advisor.results', { n: fmtNum(results.length) })}</p>
         {results.length === 0 ? (
@@ -1756,7 +1756,7 @@ function FavoritesTab() {
             <Gift className="w-12 h-12 text-zinc-300 mx-auto" />
             <p className="text-sm font-bold text-zinc-700">{t('fav.empty')}</p>
             <p className="text-xs text-zinc-500">{t('fav.emptyHint')}</p>
-            <button onClick={() => go('store')} className="mt-2 px-5 py-2.5 rounded-xl bg-teal-600 text-white font-black text-xs">{t('fav.browse')}</button>
+            <button onClick={() => go('store')} className="mt-2 px-5 py-2.5 rounded-xl bg-orange-700 text-white font-black text-xs">{t('fav.browse')}</button>
           </div>
         ) : (
           <div className="space-y-3">
@@ -1779,7 +1779,7 @@ function FavoritesTab() {
                   })()}
                 </div>
                 <div className="flex flex-col gap-1.5 shrink-0">
-                  <button onClick={() => buy(p)} className="px-3 py-1.5 rounded-xl bg-teal-600 text-white text-[11px] font-black flex items-center gap-1">
+                  <button onClick={() => buy(p)} className="px-3 py-1.5 rounded-xl bg-orange-700 text-white text-[11px] font-black flex items-center gap-1">
                     {t('product.buy')} <ExternalLink className="w-3 h-3" />
                   </button>
                   <button onClick={() => toggleFavorite(p)} className="px-3 py-1.5 rounded-xl bg-zinc-100 text-zinc-700 text-[11px] font-bold flex items-center gap-1">
@@ -1799,15 +1799,15 @@ function SettingsTab() {
     return (
       <div className="p-4 md:p-6 space-y-5">
         <h2 className="text-xl font-black text-zinc-900 flex items-center gap-2">
-          <Settings className="w-5 h-5 text-teal-600" /><span>{t('settings.title')}</span>
+          <Settings className="w-5 h-5 text-orange-700" /><span>{t('settings.title')}</span>
         </h2>
 
         <section className="bg-white border border-zinc-200 rounded-2xl p-4 space-y-3">
-          <p className="text-xs font-bold text-zinc-700 flex items-center gap-1.5"><Globe className="w-4 h-4 text-teal-600" />{t('settings.language')}</p>
+          <p className="text-xs font-bold text-zinc-700 flex items-center gap-1.5"><Globe className="w-4 h-4 text-orange-700" />{t('settings.language')}</p>
           <div className="grid grid-cols-3 gap-2">
             {Object.entries(LANGS).map(([code, info]) => (
               <button key={code} onClick={() => setLang(code)} lang={code} dir={info.dir}
-                className={`py-3 rounded-xl text-sm font-bold border flex items-center justify-center gap-1.5 ${lang === code ? 'bg-teal-600 text-white border-teal-600' : 'bg-zinc-50 text-zinc-700 border-zinc-200'}`}>
+                className={`py-3 rounded-xl text-sm font-bold border flex items-center justify-center gap-1.5 ${lang === code ? 'bg-orange-700 text-white border-orange-700' : 'bg-zinc-50 text-zinc-700 border-zinc-200'}`}>
                 {lang === code && <Check className="w-4 h-4" />}
                 {info.name}
               </button>
@@ -1817,11 +1817,11 @@ function SettingsTab() {
 
         {availableCurrencies.length > 1 && (
           <section className="bg-white border border-zinc-200 rounded-2xl p-4 space-y-3">
-            <p className="text-xs font-bold text-zinc-700 flex items-center gap-1.5"><Banknote className="w-4 h-4 text-teal-600" />{t('settings.currency')}</p>
+            <p className="text-xs font-bold text-zinc-700 flex items-center gap-1.5"><Banknote className="w-4 h-4 text-orange-700" />{t('settings.currency')}</p>
             <div className="grid grid-cols-3 gap-2">
               {availableCurrencies.map((c) => (
                 <button key={c} onClick={() => setCurrency(c)} dir="ltr"
-                  className={`py-2.5 rounded-xl text-sm font-bold border ${currency === c ? 'bg-teal-600 text-white border-teal-600' : 'bg-zinc-50 text-zinc-700 border-zinc-200'}`}>
+                  className={`py-2.5 rounded-xl text-sm font-bold border ${currency === c ? 'bg-orange-700 text-white border-orange-700' : 'bg-zinc-50 text-zinc-700 border-zinc-200'}`}>
                   {c}
                 </button>
               ))}
@@ -1831,9 +1831,9 @@ function SettingsTab() {
         )}
 
         <section className="bg-white border border-zinc-200 rounded-2xl p-4 space-y-3">
-          <p className="text-xs font-bold text-zinc-700 flex items-center gap-1.5"><Smartphone className="w-4 h-4 text-teal-600" />{t('install.title')}</p>
+          <p className="text-xs font-bold text-zinc-700 flex items-center gap-1.5"><Smartphone className="w-4 h-4 text-orange-700" />{t('install.title')}</p>
           {canInstall ? (
-            <button onClick={install} className="w-full py-2.5 rounded-xl bg-teal-600 text-white font-black text-xs flex items-center justify-center gap-1.5">
+            <button onClick={install} className="w-full py-2.5 rounded-xl bg-orange-700 text-white font-black text-xs flex items-center justify-center gap-1.5">
               <Download className="w-4 h-4" />{t('install.button')}
             </button>
           ) : (
@@ -2111,7 +2111,7 @@ export default function App() {
           </div>
         )}
 
-        {!selected && <header className="sticky top-0 z-40 bg-gradient-to-r from-teal-700 via-teal-600 to-emerald-500 px-3 pt-3 pb-3 space-y-2.5 shadow-md">
+        {!selected && <header className="sticky top-0 z-40 bg-gradient-to-r from-orange-700 via-red-600 to-rose-700 px-3 pt-3 pb-3 space-y-2.5 shadow-md">
           <div className="flex items-center justify-between gap-2">
             <button className="flex items-center gap-2" onClick={() => { setQueryInput(''); go('store'); }}>
               <img src="./icons/logo.svg" alt="" className="w-9 h-9 rounded-xl shadow" />
@@ -2237,7 +2237,7 @@ export default function App() {
               }
               return (
                 <button key={id} onClick={() => go(id)}
-                  className={`relative flex flex-col items-center justify-center py-1.5 rounded-2xl transition ${active ? 'text-teal-700' : 'text-zinc-500'}`}>
+                  className={`relative flex flex-col items-center justify-center py-1.5 rounded-2xl transition ${active ? 'text-rose-600' : 'text-zinc-500'}`}>
                   <Icon className="w-5 h-5" />
                   <span className="text-[10px] font-bold mt-1 leading-tight text-center max-w-full truncate px-0.5">{t(label || `nav.${id}`)}</span>
                   {count > 0 && (
