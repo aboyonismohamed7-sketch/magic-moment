@@ -21,13 +21,13 @@ jobs:
   build:
     runs-on: ubuntu-latest
     env:
-      CAP_VERSION: 9.1.0
+      CAP_VERSION: 8.6.3   # نفس وصفة تطبيق Mimar اللي بينزل على التلفون
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: 24
+          node-version: 22
 
       - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
@@ -45,10 +45,6 @@ jobs:
           npx cap add android
           npx capacitor-assets generate --android
           npx cap sync android
-          # توافق أوسع مع التلفونات: الهدف أندرويد 15 (API 35)
-          sed -i -E "s/^([[:space:]]*targetSdk(Version)?)[[:space:]=]+.*/\1 = 35/" android/variables.gradle
-          # build.gradle تبع التطبيق ما فيه targetSdk، فبنزيده جنب minSdk
-          grep -q "targetSdk" android/app/build.gradle || sed -i -E "s/^([[:space:]]*)(minSdk(Version)? .*)$/\1\2\n\1targetSdkVersion 35/" android/app/build.gradle
           echo "::notice title=sdk::$(grep -hE 'targetSdk|minSdk|compileSdk' android/variables.gradle android/app/build.gradle | tr -s ' \n' ' ')"
           # بدون تقصير أسماء الملفات (بعض التلفونات بتعلق فيه)
           printf '\nandroid.enableResourceOptimizations=false\n' >> android/gradle.properties
@@ -91,13 +87,16 @@ jobs:
           (cd android && chmod +x gradlew && ./gradlew assembleRelease --no-daemon --stacktrace) >> "$LOG" 2>&1 || fail gradle
           APK="$(find android/app/build/outputs/apk/release -name '*.apk' | head -1)"
           [ -n "$APK" ] || { find android/app/build/outputs >> "$LOG" 2>&1; fail no-apk; }
-          BT="$(ls -d "$SDK"/build-tools/* 2>>"$LOG" | sort -V | tail -1)"
+          # أدوات بناء 36 (نفس جيل Mimar)، وإذا مش موجودة الأحدث
+          BT="$(ls -d "$SDK"/build-tools/36* 2>/dev/null | sort -V | tail -1)"
+          [ -n "$BT" ] || BT="$(ls -d "$SDK"/build-tools/* 2>>"$LOG" | sort -V | tail -1)"
           [ -n "$BT" ] || fail no-build-tools
           "$BT/zipalign" -p -f 4 "$APK" "$RUNNER_TEMP/aligned.apk" >> "$LOG" 2>&1 || fail zipalign
           export KS_PASS="$(cat "$RUNNER_TEMP/sign/pass")"
           echo "::add-mask::$KS_PASS"
           "$BT/apksigner" sign --ks "$RUNNER_TEMP/sign/lumi.jks" --ks-key-alias lumi \
-            --ks-pass env:KS_PASS --key-pass env:KS_PASS --out Lumi.apk "$RUNNER_TEMP/aligned.apk" >> "$LOG" 2>&1 || fail apksigner
+            --ks-pass env:KS_PASS --key-pass env:KS_PASS \
+            --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled false --v4-signing-enabled false --out Lumi.apk "$RUNNER_TEMP/aligned.apk" >> "$LOG" 2>&1 || fail apksigner
           "$BT/apksigner" verify Lumi.apk >> "$LOG" 2>&1 || fail verify
           rm -rf "$RUNNER_TEMP/sign"
           ls -la Lumi.apk
