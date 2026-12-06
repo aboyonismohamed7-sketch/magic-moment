@@ -84,7 +84,12 @@ jobs:
           : > "$LOG"
           SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
           echo "sdk=$SDK" >> "$LOG"
-          (cd android && chmod +x gradlew && ./gradlew assembleRelease --no-daemon --stacktrace) >> "$LOG" 2>&1 || fail gradle
+          (cd android && chmod +x gradlew && ./gradlew assembleDebug --no-daemon --stacktrace) >> "$LOG" 2>&1 || fail gradle
+          # تجربة: نفس طريقة Mimar بالزبط (توقيع debug من Gradle نفسه)
+          cp android/app/build/outputs/apk/debug/app-debug.apk Lumi.apk
+          echo "::notice title=verify::$("$SDK"/build-tools/*/apksigner verify -v Lumi.apk 2>&1 | head -6 | tr '\n' ' ')" || true
+          rm -rf "$RUNNER_TEMP/sign"
+          exit 0
           APK="$(find android/app/build/outputs/apk/release -name '*.apk' | head -1)"
           [ -n "$APK" ] || { find android/app/build/outputs >> "$LOG" 2>&1; fail no-apk; }
           # أدوات بناء 36 (نفس جيل Mimar)، وإذا مش موجودة الأحدث
