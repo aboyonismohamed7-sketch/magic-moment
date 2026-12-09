@@ -1206,7 +1206,7 @@ function StoreTab() {
         return [...prev, ...clean.filter((p) => !seen.has(p.id))];
       });
       setFails(0);
-      if (data.hasMore) setPage(next);
+      if (data.hasMore) setPage(Math.max(next, parseInt(data.page, 10) || next));
       else if (phase === 'main') { setPhase('more'); setPage(0); } // البحث خلص؟ بنكمّل بمنتجات مقترحة
       else setHasMore(false);
     } catch {
