@@ -155,10 +155,16 @@ jobs:
           id=$(curl -s -m 40 -H "Origin: https://aboyonismohamed7-sketch.github.io" "https://magic-moment-api.lumi-shop.workers.dev/products?q=watch&to=IL" | jq -r '.products[0].id')
           q=$(curl -s -m 40 -H "Origin: https://aboyonismohamed7-sketch.github.io" "https://magic-moment-api.lumi-shop.workers.dev/quote?id=$id&to=IL")
           echo "::notice title=search-check::quote $id -> images=$(echo "$q" | jq '.images|length') options=$(echo "$q" | jq '.skus|length') first=$(echo "$q" | jq -c '.skus[0] | {price, stock, props: [.props[]?.name]}' | head -c 150)"
-          for pg in 2 60 120 200 300; do
+          for pg in 2 30 40 50 55; do
             n=$(curl -s -m 40 -H "Origin: https://aboyonismohamed7-sketch.github.io" "https://magic-moment-api.lumi-shop.workers.dev/products?q=tools&to=IL&page=$pg" | jq -c '{n: (.products|length), more: .hasMore}')
             echo "::notice title=search-check::tools page $pg -> $n"
           done
+          for so in min_price,asc min_price,desc comments,desc price,asc price,desc; do
+            n=$(curl -s -m 40 -H "Origin: https://aboyonismohamed7-sketch.github.io" "https://magic-moment-api.lumi-shop.workers.dev/products?q=tools&to=IL&page=3&sort=$so" | jq -c '{n: (.products|length), first: .products[0].id, p: .products[0].price}')
+            echo "::notice title=search-check::sort $so -> $n"
+          done
+          n=$(curl -s -m 40 -H "Origin: https://aboyonismohamed7-sketch.github.io" "https://magic-moment-api.lumi-shop.workers.dev/products?q=tools&to=IL&page=3" | jq -c '{n: (.products|length), first: .products[0].id, p: .products[0].price}')
+          echo "::notice title=search-check::sort default -> $n"
           for pg in 2 95 300; do
             n=$(curl -s -m 40 -H "Origin: https://aboyonismohamed7-sketch.github.io" "https://magic-moment-api.lumi-shop.workers.dev/products?to=IL&page=$pg" | jq -c '{n: (.products|length), more: .hasMore}')
             echo "::notice title=search-check::browse page $pg -> $n"

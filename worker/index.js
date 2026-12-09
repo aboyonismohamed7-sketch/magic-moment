@@ -13,6 +13,7 @@ import { modeOf, DS_SEARCH, dsSearchParams, dsProductsFrom, normalizeDsProduct }
 const API_URL = 'https://api-sg.aliexpress.com/sync';
 const PAGE_SIZE = 20;
 const MAX_PAGE = 5000; // تصفّح بلا نهاية: كل الأقسام × صفحات كثيرة
+const SORTS = ['orders,desc', 'min_price,asc', 'min_price,desc', 'comments,desc', 'price,asc', 'price,desc'];
 const MAX_DEPTH = 300; // أعمق صفحة بنطلبها من علي إكسبريس لكل كلمة
 const CACHE_SECONDS = 3600;
 
@@ -159,7 +160,7 @@ export default {
     const to = /^[A-Z]{2}$/.test(url.searchParams.get('to') || '') ? url.searchParams.get('to') : SHIP_TO_COUNTRY;
 
     // كاش: نفس الطلب ما بيروح على AliExpress أكثر من مرة بالساعة
-    const cacheKey = new Request(`https://cache.local/products?q=${encodeURIComponent(q)}&cat=${cat}&page=${page}&lang=${lang}&to=${to}`);
+    const cacheKey = new Request(`https://cache.local/products?q=${encodeURIComponent(q)}&cat=${cat}&page=${page}&lang=${lang}&to=${to}&s=${encodeURIComponent(url.searchParams.get("sort") || "")}`);
     const cache = caches.default;
     const cached = await cache.match(cacheKey);
     if (cached) {
@@ -180,13 +181,14 @@ export default {
         tracking_id: env.ALIEXPRESS_TRACKING_ID
       };
       const dropship = modeOf(env.ALIEXPRESS_MODE) === 'dropship';
-      const search = (keywords, pageNo) => (dropship
-        ? callApi(env, DS_SEARCH, dsSearchParams({ keywords, language: LANGUAGES[lang], currency: CURRENCY, shipTo: to, page: pageNo, pageSize: PAGE_SIZE }))
+      const search = (keywords, pageNo, sortBy) => (dropship
+        ? callApi(env, DS_SEARCH, dsSearchParams({ keywords, language: LANGUAGES[lang], currency: CURRENCY, shipTo: to, page: pageNo, pageSize: PAGE_SIZE, sortBy }))
         : null);
       // الزبون بيكتب بالعربي أو العبري، وعلي إكسبريس بيدوّر بالإنجليزي
       const words = q ? await toEnglish(env, q) : '';
       if (q && dropship) {
-        items = page <= MAX_DEPTH ? await search(words, page) : [];
+        const probe = SORTS.includes(url.searchParams.get('sort')) ? url.searchParams.get('sort') : undefined;
+        items = page <= MAX_DEPTH ? await search(words, page, probe) : [];
       } else if (q) {
         items = await callApi(env, 'aliexpress.affiliate.product.query', { ...common, keywords: words });
       } else {

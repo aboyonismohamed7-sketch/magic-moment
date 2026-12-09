@@ -15,13 +15,13 @@ export const DS_LOCALES = {
 export const DS_SEARCH = 'aliexpress.ds.text.search';
 
 // باراميترات البحث بالكلمات، الأكثر طلباً أولاً
-export function dsSearchParams({ keywords, language = 'EN', currency, shipTo, page = 1, pageSize = 30 }) {
+export function dsSearchParams({ keywords, language = 'EN', currency, shipTo, page = 1, pageSize = 30, sortBy = 'orders,desc' }) {
   return {
     keyWord: keywords,
     local: DS_LOCALES[String(language).toUpperCase()] || 'en_US',
     countryCode: shipTo,
     currency,
-    sortBy: 'orders,desc',
+    sortBy,
     pageIndex: page,
     pageSize: Math.min(20, Math.max(1, pageSize))
   };
