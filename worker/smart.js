@@ -119,14 +119,14 @@ const LANG_NAMES = { ar: 'Arabic', he: 'Hebrew', en: 'English', es: 'Spanish', p
 export async function giftIdeas(env, text, lang) {
   if (!env.AI) return null;
   const language = LANG_NAMES[lang] || 'English';
-  return cached(`gift1:${lang}:${text.toLowerCase()}`, 3 * 86400, async () => {
+  return cached(`gift2:${lang}:${text.toLowerCase()}`, 3 * 86400, async () => {
     for (const model of LLMS) {
       try {
         const r = await env.AI.run(model, {
           max_tokens: 400,
           temperature: 0.3,
           messages: [
-            { role: 'system', content: `You are a gift expert for an online shop that sells AliExpress products. The shopper describes who the gift is for. Suggest 8 different, specific gift ideas that truly fit that person (age, gender, hobbies, occasion). Only family-friendly products. Reply ONLY with JSON: {"ideas":[{"label":"short idea name in ${language}","query":"2-5 English AliExpress search words"}]}` },
+            { role: 'system', content: `You are a gift expert for an online shop that sells AliExpress products. The shopper describes who the gift is for. Suggest 8 different, specific gift ideas that truly fit that person (age, gender, hobbies, occasion). Only physical, family-friendly products that AliExpress sells (toys, gadgets, clothes, home, accessories...). No books, DVDs, movies, tickets, food or services. Keep every idea suitable for the person described (e.g. a child gets kids items). Reply ONLY with JSON: {"ideas":[{"label":"short idea name in ${language}","query":"2-5 English AliExpress search words"}]}` },
             { role: 'user', content: text.slice(0, 300) }
           ]
         });
