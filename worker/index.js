@@ -6,7 +6,7 @@ import { CATEGORIES, LANGUAGES, SHIP_TO_COUNTRY, CURRENCY } from '../pipeline/co
 import { handleShop } from './shop.js';
 import { toEnglish } from './translate.js';
 import { isFamilySafeProduct } from '../src/shared/family.js';
-import { understandQuery, keepRelevant, lastAiError } from './smart.js';
+import { understandQuery, keepRelevant, lastAiError, describeImage } from './smart.js';
 import { lookupProduct } from './supplier.js';
 import { sellPriceOf } from '../src/shared/pricing.js';
 import { runOrderDesk } from './orders-desk.js';
@@ -142,6 +142,28 @@ export default {
         return await handleShop(request, { ...env, SITE_URL: env.SITE_URL || `${allowed}/magic-moment/` }, url.pathname, (body, status = 200) => json(body, status, corsOrigin, { 'Cache-Control': 'no-store' }));
       } catch {
         return json({ error: 'unavailable' }, 502, corsOrigin, { 'Cache-Control': 'no-store' });
+      }
+    }
+
+    // البحث بالصورة: الزبون بيبعت صورة صغيرة، وبنرجّعله كلمات بحث
+    if (url.pathname === '/image-search' && request.method === 'POST') {
+      const len = Number(request.headers.get('Content-Length') || 0);
+      if (len > 700_000) return json({ error: 'too big' }, 413, corsOrigin);
+      if (env.ORDERS) {
+        const key = `img:${ip.slice(0, 64)}:${new Date().toISOString().slice(0, 10)}`;
+        const used = parseInt(await env.ORDERS.get(key) || '0', 10);
+        if (used >= 40) return json({ error: 'limit' }, 429, corsOrigin);
+        await env.ORDERS.put(key, String(used + 1), { expirationTtl: 60 * 60 * 26 });
+      }
+      try {
+        const buf = new Uint8Array(await request.arrayBuffer());
+        // لازم تكون صورة JPEG/PNG/WebP حقيقية
+        const isImg = (buf[0] === 0xff && buf[1] === 0xd8) || (buf[0] === 0x89 && buf[1] === 0x50) || (buf[8] === 0x57 && buf[9] === 0x45);
+        if (!isImg || buf.length > 700_000) return json({ error: 'image' }, 400, corsOrigin);
+        const query = await describeImage(env, buf);
+        return json(query ? { query } : { error: 'unclear', ...(url.searchParams.get('why') === '1' ? { ai: lastAiError } : {}) }, query ? 200 : 422, corsOrigin, { 'Cache-Control': 'no-store' });
+      } catch {
+        return json({ error: 'unavailable' }, 502, corsOrigin);
       }
     }
 

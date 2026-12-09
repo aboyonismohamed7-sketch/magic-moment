@@ -2479,6 +2479,27 @@ export default function App() {
   const cartProfit = boxItems.every((p) => p.cost > 0)
     ? boxItems.reduce((x, p) => x + (p.price * (1 - PRICING.paypalPct / 100) - p.cost) * qtyOf(p), 0) - PRICING.paypalFixed
     : undefined;
+  // البحث بالصورة: بنصغّر الصورة على التلفون (ما بتطلع الصورة الأصلية) والذكاء بيحكيلنا شو المنتج
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const searchByPhoto = async (file) => {
+    if (!API_URL || !file || !/^image\//.test(file.type) || file.size > 25 * 1024 * 1024) return;
+    setPhotoBusy(true);
+    try {
+      const bmp = await createImageBitmap(file);
+      const scale = Math.min(1, 512 / Math.max(bmp.width, bmp.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(bmp.width * scale); c.height = Math.round(bmp.height * scale);
+      c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+      const blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.8));
+      const res = await fetch(`${API_URL}/image-search`, { method: 'POST', headers: { 'Content-Type': 'image/jpeg' }, body: blob });
+      const d = await res.json().catch(() => ({}));
+      const q = typeof d.query === 'string' ? d.query.replace(/[<>"'`;{}]/g, '').trim().slice(0, 80) : '';
+      if (q) { setQueryInput(q); setQuery(q); setSelected(null); go('store'); }
+      else showToast(t(d.error === 'limit' ? 'search.photoLimit' : 'search.photoFail'));
+    } catch { showToast(t('search.photoFail')); }
+    finally { setPhotoBusy(false); }
+  };
+
   const ctx = { t, lang, dir, BackIcon, fmtNum, fmtPrice, fmtDate, catalog, products, isDemo, nameOf, category, setCategory, favorites, favItems, setLang, toggleFavorite, buy, openProduct, go, fileRef, uploadedImage, message, setMessage, shownMessage, visible, setSelected, showToast, query, canInstall, install, currency, setCurrency, availableCurrencies, boxItems, inBox, toggleBox, removeFromBox, clearBox, addManyToBox, advisorWho, setAdvisorWho, qtyOf, setQty, addToCart, orderDone, history, clearHistory, myOrders , coupon, saveCoupon, setPrizeOpen, shipTo, setShipTo, profileName, setProfileName, loadNextPart, moreParts, cartProfit };
 
   const navItems = [
@@ -2540,6 +2561,12 @@ export default function App() {
               <button type="button" aria-label={t('search.clear')} onClick={() => { setQueryInput(''); setQuery(''); }} className="p-1 text-zinc-400">
                 <X className="w-4 h-4" />
               </button>
+            )}
+            {API_URL && (
+              <label aria-label={t('search.byPhoto')} className={`p-1.5 text-zinc-500 cursor-pointer ${photoBusy ? 'animate-pulse text-orange-600' : ''}`}>
+                <Camera className="w-5 h-5" />
+                <input type="file" accept="image/*" className="hidden" disabled={photoBusy} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) searchByPhoto(f); }} />
+              </label>
             )}
             <button type="submit" className="shrink-0 rounded-full bg-gradient-to-r from-orange-600 to-rose-600 text-white text-xs font-black px-4 py-2">
               {t('search.button')}

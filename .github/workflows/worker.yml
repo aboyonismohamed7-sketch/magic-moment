@@ -167,6 +167,10 @@ jobs:
             n=$(curl -s -m 40 -H "Origin: https://aboyonismohamed7-sketch.github.io" "https://magic-moment-api.lumi-shop.workers.dev/products?to=IL&page=$pg" | jq -c '{n: (.products|length), more: .hasMore}')
             echo "::notice title=search-check::browse page $pg -> $n"
           done
+          img=$(curl -s -m 40 -H "Origin: https://aboyonismohamed7-sketch.github.io" "https://magic-moment-api.lumi-shop.workers.dev/products?q=red%20backpack&to=IL&lang=en" | jq -r '.products[0].images[0]')
+          curl -s -m 30 "${img}_220x220.jpg" -o /tmp/p.jpg || curl -s -m 30 "$img" -o /tmp/p.jpg
+          r=$(curl -s -m 60 -X POST -H "Origin: https://aboyonismohamed7-sketch.github.io" -H "Content-Type: image/jpeg" --data-binary @/tmp/p.jpg "https://magic-moment-api.lumi-shop.workers.dev/image-search?why=1")
+          echo "::notice title=search-check::photo of a red backpack ($(stat -c %s /tmp/p.jpg) bytes) -> $r"
           for w in %D8%B3%D8%A7%D8%B9%D8%A9 %D7%90%D7%95%D7%96%D7%A0%D7%99%D7%95%D7%AA; do
             n=$(curl -s -m 40 -H "Origin: https://aboyonismohamed7-sketch.github.io" "https://magic-moment-api.lumi-shop.workers.dev/products?q=$w&to=IL" | jq '.products | length' 2>/dev/null || echo "?")
             echo "::notice title=search-check::$(printf '%b' "${w//%/\\x}") -> products=$n"
