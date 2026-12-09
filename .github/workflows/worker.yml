@@ -142,6 +142,17 @@ jobs:
           echo "::notice title=secrets::uploaded (failed: $failed)"
           [ "$failed" = 0 ]
 
+      - name: Worker health (last 6h)
+        if: ${{ env.HAS_CF == 'true' }}
+        continue-on-error: true
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          since=$(date -u -d '-6 hours' +%Y-%m-%dT%H:%M:%SZ); until=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          q=$(jq -n --arg a "$CLOUDFLARE_ACCOUNT_ID" --arg s "$since" --arg u "$until" '{query: "query($a:String!,$s:Time!,$u:Time!){viewer{accounts(filter:{accountTag:$a}){workersInvocationsAdaptive(limit:20,filter:{scriptName:\"magic-moment-api\",datetime_geq:$s,datetime_leq:$u}){sum{requests errors subrequests}quantiles{cpuTimeP50 cpuTimeP99}dimensions{status}}}}}", variables:{a:$a,s:$s,u:$u}}')
+          r=$(curl -s -X POST -H "Authorization: Bearer $CF_TOKEN" -H "Content-Type: application/json" --data "$q" https://api.cloudflare.com/client/v4/graphql)
+          echo "::notice title=health::$(echo "$r" | jq -c '.data.viewer.accounts[0].workersInvocationsAdaptive // .errors' | head -c 900)"
+
       - name: Live search check
         if: ${{ env.HAS_CF == 'true' }}
         run: |
@@ -175,7 +186,6 @@ jobs:
             r=$(curl -s -m 60 -w ' HTTP:%{http_code} T:%{time_total}' -H "Origin: https://aboyonismohamed7-sketch.github.io" "https://magic-moment-api.lumi-shop.workers.dev/products?q=Tools%20car&to=IL&lang=he&cat=all&page=$pg&why=1")
             echo "::notice title=search-check::Tools car he p$pg -> ${r##* HTTP} $(echo "${r% HTTP:*}" | jq -c '{n: (.products|length), more: .hasMore, page, understood, ai, error}' 2>/dev/null || echo "${r:0:200}")"
           done
-          curl -s -m 60 -H "Origin: https://aboyonismohamed7-sketch.github.io" "https://magic-moment-api.lumi-shop.workers.dev/products?q=Tools%20car&to=IL&lang=he&cat=all&page=1" | jq -c '.products[0]' | head -c 900 | sed 's/^/::notice title=sample::/'
           # تجربة دفع (Sandbox): بنفتح طلبية تجريبية وبنتأكد إن PayPal بيعطي رابط دفع (ما في مصاري)
           pid=$(echo "$q" | jq -r '.skus | length') ; wid=$(curl -s -m 40 -H "Origin: https://aboyonismohamed7-sketch.github.io" "https://magic-moment-api.lumi-shop.workers.dev/products?q=watch&to=IL" | jq -r '.products[0].id')
           sku=$(curl -s -m 40 -H "Origin: https://aboyonismohamed7-sketch.github.io" "https://magic-moment-api.lumi-shop.workers.dev/quote?id=$wid&to=IL" | jq -r '[.skus[] | select(.stock > 0)][0].id')
