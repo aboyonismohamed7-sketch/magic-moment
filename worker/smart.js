@@ -75,28 +75,38 @@ export async function keepRelevant(env, q, items, titleOf) {
 // =====================================================================
 // البحث بالصورة: الذكاء بيشوف الصورة وبيحكي شو المنتج بكلمات بحث
 // =====================================================================
-const VISION = ['@cf/meta/llama-3.2-11b-vision-instruct', '@cf/llava-hf/llava-1.5-7b-hf'];
+const VISION = ['@cf/meta/llama-4-scout-17b-16e-instruct', '@cf/google/gemma-3-12b-it', '@cf/meta/llama-3.2-11b-vision-instruct'];
 const VISION_PROMPT = 'What product is shown in this photo? Reply with 2 to 5 English words a shopper would type to find the same product on AliExpress (product type, color, material). Keywords only.';
+
+function toBase64(bytes) {
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
 
 export async function describeImage(env, bytes) {
   if (!env.AI) return null;
+  const dataUrl = `data:image/jpeg;base64,${toBase64(bytes)}`;
+  const errors = [];
   for (const model of VISION) {
     try {
+      const ask = () => env.AI.run(model, {
+        max_tokens: 24,
+        messages: [{ role: 'user', content: [{ type: 'text', text: VISION_PROMPT }, { type: 'image_url', image_url: { url: dataUrl } }] }]
+      });
       let r;
-      if (model.includes('llama-3.2')) {
-        const run = () => env.AI.run(model, { image: [...bytes], prompt: VISION_PROMPT, max_tokens: 24 });
-        try { r = await run(); } catch (err) {
-          // أول مرة بدها موافقة على رخصة الموديل
-          if (!/agree/i.test(String(err?.message || err))) throw err;
-          await env.AI.run(model, { prompt: 'agree' });
-          r = await run();
-        }
-      } else {
-        r = await env.AI.run(model, { image: [...bytes], prompt: VISION_PROMPT, max_tokens: 24 });
+      try { r = await ask(); } catch (err) {
+        // بعض الموديلات بدها موافقة على الرخصة أول مرة
+        if (!/agree/i.test(String(err?.message || err))) throw err;
+        await env.AI.run(model, { prompt: 'agree' });
+        r = await ask();
       }
-      const words = clean(r?.response || r?.description).split('\n')[0].replace(/^keywords?:\s*/i, '').replace(/\.$/, '').slice(0, 60);
+      const text = typeof r?.response === 'string' ? r.response : r?.choices?.[0]?.message?.content || '';
+      const words = clean(text).split('\n')[0].replace(/^keywords?:\s*/i, '').replace(/\.$/, '').slice(0, 60);
       if (/[a-z]{3}/i.test(words)) return words;
-    } catch (err) { lastAiError = `${model}: ${String(err?.message || err).slice(0, 120)}`; }
+      errors.push(`${model}: empty`);
+    } catch (err) { errors.push(`${model.split('/').pop()}: ${String(err?.message || err).slice(0, 90)}`); }
   }
+  lastAiError = errors.join(' | ');
   return null;
 }
