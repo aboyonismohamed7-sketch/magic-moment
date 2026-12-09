@@ -331,6 +331,7 @@ function ProductDetail({ p }) {
   const { t, lang, fmtNum, fmtPrice, isDemo, nameOf, favorites, toggleFavorite, buy, setSelected, BackIcon, inBox, toggleBox, addToCart, go, products, openProduct, boxItems, showToast, shipTo } = useApp();
   const [imgIndex, setImgIndex] = useState(0);
   const [gallery, setGallery] = useState({ id: null, images: [] });
+  const swipeX = useRef(0);
   const [trying, setTrying] = useState(false);
   const [videoIndex, setVideoIndex] = useState(0);
   const [section, setSection] = useState('overview');
@@ -410,8 +411,17 @@ function ProductDetail({ p }) {
       <div className="space-y-2.5">
         {/* نظرة عامة */}
         <section id="pd-overview" className="space-y-2.5">
-          <div className="relative bg-white aspect-square flex items-center justify-center">
-            <ProductImage product={p} index={imgIndex} alt={nameOf(p)} className="w-full h-full !rounded-none" />
+          <div
+            className="relative bg-white aspect-square flex items-center justify-center touch-pan-y"
+            onTouchStart={(e) => { swipeX.current = e.touches[0].clientX; }}
+            onTouchEnd={(e) => {
+              const dx = e.changedTouches[0].clientX - swipeX.current;
+              if (Math.abs(dx) < 40 || images.length < 2) return;
+              const forward = document.dir === 'rtl' || document.documentElement.dir === 'rtl' ? dx > 0 : dx < 0;
+              setImgIndex((i) => (i + (forward ? 1 : -1) + images.length) % images.length);
+            }}
+          >
+            <ProductImage product={{ ...p, images }} index={imgIndex} alt={nameOf(p)} className="w-full h-full !rounded-none" />
             {images.length > 1 && <span className="absolute bottom-3 end-3 text-[11px] font-bold bg-black/55 text-white px-2 py-0.5 rounded-full" dir="ltr">{imgIndex + 1}/{images.length}</span>}
             {(isDemo || p.demo) && <span className="absolute top-3 start-3 text-[10px] font-bold bg-white text-orange-700 px-2 py-0.5 rounded-full shadow">{t('product.demo')}</span>}
             <button onClick={() => toggleFavorite(p)} aria-label={t('product.save')} className="absolute top-3 end-3 p-2 rounded-full bg-white/90 shadow">
