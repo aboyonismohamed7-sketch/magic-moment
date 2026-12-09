@@ -42,7 +42,7 @@ export const STRINGS = {
     'cat.auto': 'السيارة',
     'cat.pets': 'حيوانات أليفة',
 
-    'product.sold': 'بيع منه {n}',
+    'product.sold': 'انباع منه {n} بالعالم',
     'product.positive': '{n}% تقييمات إيجابية',
     'product.discount': 'خصم {n}%',
     'product.buy': 'اشترِ الآن',
@@ -338,7 +338,7 @@ export const STRINGS = {
     'cat.auto': 'לרכב',
     'cat.pets': 'חיות מחמד',
 
-    'product.sold': '{n} נמכרו',
+    'product.sold': '{n} נמכרו בעולם',
     'product.positive': '{n}% דירוגים חיוביים',
     'product.discount': '{n}% הנחה',
     'product.buy': 'קנו עכשיו',
@@ -634,7 +634,7 @@ export const STRINGS = {
     'cat.auto': 'Car',
     'cat.pets': 'Pets',
 
-    'product.sold': '{n} sold',
+    'product.sold': '{n} sold worldwide',
     'product.positive': '{n}% positive reviews',
     'product.discount': '{n}% off',
     'product.buy': 'Buy now',
