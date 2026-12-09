@@ -30,7 +30,7 @@ const CACHE_SECONDS = 3600;
 
 // حد بسيط لعدد الطلبات من نفس الجهاز (أفضل جهد داخل نفس النسخة من الخدمة)
 const hits = new Map();
-const RATE_LIMIT = 60; // طلب بالدقيقة
+const RATE_LIMIT = 300; // طلب بالدقيقة (التمرير السريع بيعمل طلبات كثيرة)
 function rateLimited(ip) {
   const now = Date.now();
   const entry = hits.get(ip) || { count: 0, start: now };

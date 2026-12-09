@@ -1248,7 +1248,7 @@ function StoreTab() {
     if (localCount < localMatches.length) { setLocalCount((c) => c + PAGE_SIZE); return; }
     // باقي الواجهة قبل البحث المباشر
     if (moreParts) { await loadNextPart(); return; }
-    if (!API_URL || loading || !hasMore || fails >= 3) return;
+    if (!API_URL || loading || !hasMore || fails >= 6) return;
     setLoading(true);
     try {
       const next = page + 1;
@@ -1268,9 +1268,9 @@ function StoreTab() {
       else if (phase === 'main') { setPhase('more'); setPage(0); } // البحث خلص؟ بنكمّل بمنتجات مقترحة
       else setHasMore(false);
     } catch {
-      // خطأ بالشبكة: منحاول كمان مرة بعد شوي بدل ما نوقف
+      // خطأ بالشبكة أو ضغط: بنستنى أكثر كل مرة (1.5، 3، 6... ثواني) وبنرجع نحاول لحالنا
+      await new Promise((r) => setTimeout(r, Math.min(20000, 1500 * 2 ** fails)));
       setFails((f) => f + 1);
-      await new Promise((r) => setTimeout(r, 1500));
     } finally {
       setLoading(false);
     }
@@ -1429,7 +1429,7 @@ function StoreTab() {
         )}
         <div ref={sentinel} className="h-8" />
         {loading && <p className="text-center text-xs text-zinc-500 flex items-center justify-center gap-2"><Loader2 className="w-4 h-4 animate-spin" />{t('home.loadingMore')}</p>}
-        {fails >= 3 && (
+        {fails >= 6 && (
           <button onClick={() => setFails(0)} className="mx-auto block px-5 py-2 rounded-full bg-zinc-900 text-white text-xs font-black">{t('home.retry')}</button>
         )}
         {finished && grid.length > 0 && <p className="text-center text-[11px] text-zinc-400">{t('home.end')}</p>}
