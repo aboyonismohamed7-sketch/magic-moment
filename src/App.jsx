@@ -1998,54 +1998,117 @@ function TryCamera({ p, onClose }) {
 }
 
 function AdvisorTab() {
-  const { t, lang, dir, BackIcon, fmtNum, fmtPrice, fmtDate, catalog, products, isDemo, nameOf, category, setCategory, favorites, setLang, toggleFavorite, buy, openProduct, go, fileRef, uploadedImage, message, setMessage, shownMessage, visible, setSelected, showToast, favItems, query, canInstall, install } = useApp();
-    const { advisorWho: who, setAdvisorWho: setWho } = useApp();
-    const [budget, setBudget] = useState(400);
-    const map = { her: ['girls', 'frames', 'cameras', 'printers'], kids: ['cameras', 'printers', 'accessories'], photo: ['cameras', 'printers', 'accessories'], home: ['frames', 'printers'] };
-    const results = products
-      .filter((p) => map[who].includes(p.category) && p.price <= budget)
-      .sort((a, b) => (b.sales || 0) - (a.sales || 0))
-      .slice(0, 9);
-    return (
-      <div className="p-4 md:p-6 space-y-5">
-        <div className="bg-gradient-to-r from-amber-50 to-orange-50 border border-orange-200 rounded-2xl p-4 flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-white border border-orange-200 flex items-center justify-center shrink-0">
-            <Wand2 className="w-5 h-5 text-orange-700" />
-          </div>
-          <div>
-            <h2 className="text-sm font-black text-zinc-900">{t('advisor.title')}</h2>
-            <p className="text-[11px] text-zinc-500">{t('advisor.subtitle')}</p>
-          </div>
+  const { t, lang, fmtPrice, products, nameOf, shipTo } = useApp();
+  // الزبون بيكتب لمين الهدية بكلامه، والذكاء بيقترح أفكار، وكل فكرة إلها منتجات بلا نهاية
+  const saved = store.get('mm.giftAsk', {}) || {};
+  const [text, setText] = useState(typeof saved.text === 'string' ? saved.text : '');
+  const [budget, setBudget] = useState(Number(saved.budget) || 300);
+  const [ideas, setIdeas] = useState(Array.isArray(saved.ideas) ? saved.ideas : []);
+  const [pick, setPick] = useState('all');
+  const [state, setState] = useState('idle'); // idle | thinking | error
+  const [items, setItems] = useState([]);
+  const [page, setPage] = useState(0);
+  const [loading, setLoading] = useState(false);
+  const [fails, setFails] = useState(0);
+  const sentinel = useRef(null);
+  useEffect(() => store.set('mm.giftAsk', { text, budget, ideas }), [text, budget, ideas]);
+
+  const ask = async (value = text) => {
+    const v = value.trim();
+    if (v.length < 3 || !API_URL) return;
+    setState('thinking');
+    try {
+      const res = await fetch(`${API_URL}/gift-ideas?${new URLSearchParams({ text: v, lang })}`);
+      const d = await res.json();
+      const list = (Array.isArray(d.ideas) ? d.ideas : [])
+        .filter((i) => typeof i?.label === 'string' && typeof i?.query === 'string')
+        .map((i) => ({ label: i.label.slice(0, 40), query: i.query.replace(/[<>"'`;{}]/g, '').slice(0, 60) }))
+        .slice(0, 10);
+      if (!list.length) throw new Error('none');
+      setIdeas(list); setPick('all'); setState('idle');
+    } catch { setState('error'); }
+  };
+
+  // كل ما تغيّرت الأفكار أو الاختيار، بنبلّش القائمة من جديد
+  useEffect(() => { setItems([]); setPage(0); setFails(0); }, [ideas, pick, shipTo]);
+  const active = pick === 'all' ? ideas : ideas.filter((i) => i.query === pick);
+  const loadMore = useCallback(async () => {
+    if (!API_URL || loading || !active.length || fails >= 6) return;
+    setLoading(true);
+    try {
+      const next = page + 1;
+      // بنلف على الأفكار: صفحة من كل فكرة بالدور
+      const idea = active[(next - 1) % active.length];
+      const depth = Math.floor((next - 1) / active.length) + 1;
+      const res = await fetch(`${API_URL}/products?${new URLSearchParams({ q: idea.query, page: String(depth), lang, to: shipTo, cat: 'all' })}`);
+      if (!res.ok) throw new Error('api');
+      const d = await res.json();
+      const clean = shopify(sanitizeList(d.products));
+      setItems((prev) => {
+        const seen = new Set(prev.map((p) => p.id));
+        return [...prev, ...clean.filter((p) => !seen.has(p.id))];
+      });
+      setPage(next); setFails(0);
+    } catch {
+      await new Promise((r) => setTimeout(r, Math.min(20000, 1500 * 2 ** fails)));
+      setFails((f) => f + 1);
+    } finally { setLoading(false); }
+  }, [loading, active, page, fails, lang, shipTo]);
+  useEffect(() => {
+    const el = sentinel.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return undefined;
+    const io = new IntersectionObserver((e) => { if (e[0].isIntersecting) loadMore(); }, { rootMargin: '700px' });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [loadMore]);
+
+  const shown = items.filter((p) => p.price <= budget);
+  const examples = ['advisor.ex1', 'advisor.ex2', 'advisor.ex3', 'advisor.ex4'];
+
+  return (
+    <div className="py-4 space-y-4">
+      <div className="mx-3 bg-gradient-to-br from-amber-50 to-orange-50 border border-orange-200 rounded-2xl p-4 space-y-3">
+        <div className="flex items-center gap-2">
+          <Wand2 className="w-5 h-5 text-orange-700" />
+          <h2 className="text-base font-black text-zinc-900">{t('advisor.aiTitle')}</h2>
         </div>
-        <div className="space-y-2">
-          <p className="text-xs font-bold text-zinc-700">{t('advisor.forWho')}</p>
-          <div className="grid grid-cols-2 gap-2">
-            {['her', 'kids', 'photo', 'home'].map((k) => (
-              <button key={k} onClick={() => setWho(k)}
-                className={`py-2.5 rounded-xl text-xs font-bold border ${who === k ? 'bg-orange-700 text-white border-orange-700' : 'bg-white text-zinc-700 border-zinc-200'}`}>
-                {t(`advisor.${k}`)}
-              </button>
+        <textarea value={text} onChange={(e) => setText(e.target.value.slice(0, 300))} rows={3}
+          placeholder={t('advisor.aiPlaceholder')} dir="auto"
+          className="w-full rounded-xl border border-orange-200 bg-white p-3 text-sm text-zinc-900 outline-none focus:border-orange-500 resize-none" />
+        <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
+          {examples.map((k) => (
+            <button key={k} onClick={() => { setText(t(k)); ask(t(k)); }} className="shrink-0 px-3 py-1.5 rounded-full bg-white border border-orange-200 text-[11px] font-bold text-orange-800">{t(k)}</button>
+          ))}
+        </div>
+        <div className="space-y-1">
+          <div className="flex items-center justify-between text-xs font-bold text-zinc-700">
+            <span>{t('advisor.budget')}</span><span className="text-orange-700">{fmtPrice(budget)}</span>
+          </div>
+          <input type="range" min={20} max={2000} step={10} value={budget} onChange={(e) => setBudget(Number(e.target.value))} className="w-full accent-orange-600" />
+        </div>
+        <button onClick={() => ask()} disabled={state === 'thinking' || text.trim().length < 3}
+          className="w-full py-3 rounded-full bg-gradient-to-r from-orange-600 to-rose-600 text-white font-black text-sm disabled:opacity-50 flex items-center justify-center gap-2">
+          {state === 'thinking' ? <><Loader2 className="w-4 h-4 animate-spin" />{t('advisor.thinking')}</> : <><Sparkles className="w-4 h-4" />{t('advisor.suggest')}</>}
+        </button>
+        {state === 'error' && <p className="text-xs text-rose-600 font-bold">{t('advisor.aiError')}</p>}
+      </div>
+
+      {ideas.length > 0 && (
+        <>
+          <div className="flex gap-1.5 overflow-x-auto no-scrollbar px-3">
+            {[{ label: t('advisor.allIdeas'), query: 'all' }, ...ideas].map((i) => (
+              <button key={i.query} onClick={() => setPick(i.query)}
+                className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-black border ${pick === i.query ? 'bg-zinc-900 text-white border-zinc-900' : 'bg-white text-zinc-700 border-zinc-200'}`}>{i.label}</button>
             ))}
           </div>
-        </div>
-        <div className="space-y-2">
-          <div className="flex items-center justify-between text-xs font-bold text-zinc-700">
-            <span>{t('advisor.budget')}</span>
-            <span className="text-orange-700">{fmtPrice(budget)}</span>
-          </div>
-          <input type="range" min={50} max={1500} step={10} value={budget} onChange={(e) => setBudget(Number(e.target.value))}
-            className="w-full accent-orange-600" />
-        </div>
-        <p className="text-sm font-black text-zinc-900">{t('advisor.results', { n: fmtNum(results.length) })}</p>
-        {results.length === 0 ? (
-          <p className="text-xs text-zinc-500 bg-white border border-zinc-200 rounded-2xl p-4">{t('advisor.none')}</p>
-        ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-            {results.map((p) => <ProductCard key={p.id} p={p} />)}
-          </div>
-        )}
-      </div>
-    );
+          {shown.length > 0 && <Masonry items={shown} />}
+          <div ref={sentinel} className="h-8" />
+          {loading && <p className="text-center text-xs text-zinc-500 flex items-center justify-center gap-2"><Loader2 className="w-4 h-4 animate-spin" />{t('home.loadingMore')}</p>}
+          {fails >= 6 && <button onClick={() => setFails(0)} className="mx-auto block px-5 py-2 rounded-full bg-zinc-900 text-white text-xs font-black">{t('home.retry')}</button>}
+        </>
+      )}
+    </div>
+  );
 }
 
 function FavoritesTab() {

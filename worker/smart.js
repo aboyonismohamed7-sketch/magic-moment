@@ -110,3 +110,35 @@ export async function describeImage(env, bytes) {
   lastAiError = errors.join(' | ');
   return null;
 }
+
+// =====================================================================
+// مساعد الهدايا: الزبون بيحكي لمين الهدية، والذكاء بيقترح أفكار + كلمات بحث لكل فكرة
+// =====================================================================
+const LANG_NAMES = { ar: 'Arabic', he: 'Hebrew', en: 'English', es: 'Spanish', pt: 'Portuguese', fr: 'French', ru: 'Russian', tr: 'Turkish', de: 'German' };
+
+export async function giftIdeas(env, text, lang) {
+  if (!env.AI) return null;
+  const language = LANG_NAMES[lang] || 'English';
+  return cached(`gift1:${lang}:${text.toLowerCase()}`, 3 * 86400, async () => {
+    for (const model of LLMS) {
+      try {
+        const r = await env.AI.run(model, {
+          max_tokens: 400,
+          temperature: 0.3,
+          messages: [
+            { role: 'system', content: `You are a gift expert for an online shop that sells AliExpress products. The shopper describes who the gift is for. Suggest 8 different, specific gift ideas that truly fit that person (age, gender, hobbies, occasion). Only family-friendly products. Reply ONLY with JSON: {"ideas":[{"label":"short idea name in ${language}","query":"2-5 English AliExpress search words"}]}` },
+            { role: 'user', content: text.slice(0, 300) }
+          ]
+        });
+        const raw = String(r?.response || '');
+        const json = JSON.parse(raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1));
+        const ideas = (Array.isArray(json?.ideas) ? json.ideas : [])
+          .map((i) => ({ label: clean(i?.label).slice(0, 40), query: clean(i?.query).slice(0, 60) }))
+          .filter((i) => i.label && /[a-z]{3}/i.test(i.query))
+          .slice(0, 10);
+        if (ideas.length >= 3) return ideas;
+      } catch (err) { lastAiError = `${model}: ${String(err?.message || err).slice(0, 120)}`; }
+    }
+    return null;
+  });
+}

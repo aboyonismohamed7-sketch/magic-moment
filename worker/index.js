@@ -5,8 +5,8 @@
 import { CATEGORIES, LANGUAGES, SHIP_TO_COUNTRY, CURRENCY } from '../pipeline/config.js';
 import { handleShop } from './shop.js';
 import { toEnglish } from './translate.js';
-import { isFamilySafeProduct } from '../src/shared/family.js';
-import { understandQuery, keepRelevant, lastAiError, describeImage } from './smart.js';
+import { isFamilySafeProduct, isFamilySafe } from '../src/shared/family.js';
+import { understandQuery, keepRelevant, lastAiError, describeImage, giftIdeas } from './smart.js';
 import { lookupProduct } from './supplier.js';
 import { sellPriceOf } from '../src/shared/pricing.js';
 import { runOrderDesk } from './orders-desk.js';
@@ -168,6 +168,17 @@ export default {
     }
 
     if (request.method !== 'GET') return json({ error: 'method' }, 405, corsOrigin);
+    // مساعد الهدايا الذكي
+    if (url.pathname === '/gift-ideas') {
+      const text = (url.searchParams.get('text') || '').replace(/[<>`{}]/g, ' ').trim().slice(0, 300);
+      const glang = Object.prototype.hasOwnProperty.call(LANGUAGES, url.searchParams.get('lang')) ? url.searchParams.get('lang') : 'ar';
+      if (text.length < 3) return json({ error: 'text' }, 400, corsOrigin);
+      const ideas = await giftIdeas(env, text, glang);
+      return ideas
+        ? json({ ideas: ideas.filter((i) => isFamilySafe(i.query) && isFamilySafe(i.label)) }, 200, corsOrigin, { 'Cache-Control': 'public, max-age=3600' })
+        : json({ error: 'unavailable', ...(url.searchParams.get('why') === '1' ? { ai: lastAiError } : {}) }, 503, corsOrigin, { 'Cache-Control': 'no-store' });
+    }
+
     // صور المنتج + خياراته (لون/مقاس) بسعر البيع — البحث بيجيب صورة وحدة بس
     if (url.pathname === '/images' || url.pathname === '/quote') {
       const id = url.searchParams.get('id') || '';

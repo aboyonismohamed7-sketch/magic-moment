@@ -188,6 +188,8 @@ jobs:
           done
           sp=$(curl -s -m 30 -X POST -H "Origin: https://aboyonismohamed7-sketch.github.io" -H "Content-Type: application/json" --data '{}' "https://magic-moment-api.lumi-shop.workers.dev/spin")
           echo "::notice title=spin-check::$(echo "$sp" | jq -c '{prize, error, signed: (.sig != null)}')"
+          gi=$(curl -s -m 60 -H "Origin: https://aboyonismohamed7-sketch.github.io" "https://magic-moment-api.lumi-shop.workers.dev/gift-ideas?lang=ar&why=1&text=%D8%A7%D8%A8%D9%86%D9%8A%20%D8%B9%D9%85%D8%B1%D9%87%207%20%D9%88%D8%A8%D8%AD%D8%A8%20%D8%A7%D9%84%D8%AF%D9%8A%D9%86%D8%A7%D8%B5%D9%88%D8%B1%D8%A7%D8%AA")
+          echo "::notice title=gift-check::$(echo "$gi" | jq -c '[.ideas[]? | .query] , .ai' | tr '\n' ' ' | head -c 400)"
           # تجربة دفع (Sandbox): بنفتح طلبية تجريبية وبنتأكد إن PayPal بيعطي رابط دفع (ما في مصاري)
           pid=$(echo "$q" | jq -r '.skus | length') ; wid=$(curl -s -m 40 -H "Origin: https://aboyonismohamed7-sketch.github.io" "https://magic-moment-api.lumi-shop.workers.dev/products?q=watch&to=IL" | jq -r '.products[0].id')
           sku=$(curl -s -m 40 -H "Origin: https://aboyonismohamed7-sketch.github.io" "https://magic-moment-api.lumi-shop.workers.dev/quote?id=$wid&to=IL" | jq -r '[.skus[] | select(.stock > 0)][0].id')

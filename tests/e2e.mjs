@@ -43,5 +43,13 @@ await step('notifications page', async () => {
   await p.locator('button', { hasText: /החשבון שלי|حسابي|Account/ }).last().click(); await p.waitForTimeout(800);
   await p.locator('[aria-label="' + ({ he: 'התראות', ar: 'الإشعارات', en: 'Notifications' })[lang] + '"]').click(); await p.waitForTimeout(500);
 });
+await step('gift helper AI', async () => {
+  await p.goto('http://localhost:8088/'); await p.waitForTimeout(1500);
+  await p.locator('button', { hasText: /עוזר המתנות|مساعد الهدايا|Gift helper/ }).last().click(); await p.waitForTimeout(600);
+  await p.fill('textarea', 'son 7 loves dinosaurs');
+  await p.locator('button', { hasText: /תציעו|اقترح|Suggest gifts/ }).click(); await p.waitForTimeout(2500);
+  for (let i = 0; i < 6; i++) { await p.mouse.wheel(0, 3000); await p.waitForTimeout(200); }
+  const n = await p.locator('h3').count(); if (n < 10) throw new Error('few gifts ' + n);
+});
 console.log(`${lang} errors: ${errs.length ? errs.slice(0, 4).join(' | ') : 'none'}`);
 await b.close();
