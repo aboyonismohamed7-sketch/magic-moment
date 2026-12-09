@@ -135,7 +135,7 @@ jobs:
           git rm --cached --ignore-unmatch -q public/data/team-status.json public/data/history.json public/data/earnings.json || true
           git add public/data public/videos pipeline/ae-token.enc 2>/dev/null || git add public/data public/videos || true
           git diff --cached --quiet || git commit -m "Daily products update $(date -u +%F)"
-          git push || true
+          for i in 1 2 3 4 5; do git push && break; git pull --rebase -X ours -q || true; sleep 5; done
 
 
       - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5

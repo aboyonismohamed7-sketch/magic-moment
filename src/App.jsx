@@ -328,15 +328,26 @@ const useApp = () => React.useContext(AppCtx);
 // الشاشات
 // =====================================================================
 function ProductDetail({ p }) {
-  const { t, lang, fmtNum, fmtPrice, isDemo, nameOf, favorites, toggleFavorite, buy, setSelected, BackIcon, inBox, toggleBox, addToCart, go, products, openProduct, boxItems, showToast } = useApp();
+  const { t, lang, fmtNum, fmtPrice, isDemo, nameOf, favorites, toggleFavorite, buy, setSelected, BackIcon, inBox, toggleBox, addToCart, go, products, openProduct, boxItems, showToast, shipTo } = useApp();
   const [imgIndex, setImgIndex] = useState(0);
+  const [gallery, setGallery] = useState({ id: null, images: [] });
   const [trying, setTrying] = useState(false);
   const [videoIndex, setVideoIndex] = useState(0);
   const [section, setSection] = useState('overview');
   const boxed = inBox(p);
   const off = discountOf(p);
   const fav = favorites.includes(p.id);
-  const images = p.images || [];
+  // البحث بيجيب صورة وحدة، فلما الزبون يفتح المنتج بنجيب كل صوره
+  useEffect(() => {
+    if (!API_URL || (p.images || []).length > 2 || !/^\d{6,20}$/.test(String(p.id))) return undefined;
+    let alive = true;
+    fetch(`${API_URL}/images?${new URLSearchParams({ id: String(p.id), to: shipTo || 'IL' })}`)
+      .then((r) => (r.ok ? r.json() : { images: [] }))
+      .then((d) => { if (alive) setGallery({ id: p.id, images: (d.images || []).filter((u) => typeof u === 'string' && u.startsWith('https://')) }); })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, [p.id, shipTo]);
+  const images = useMemo(() => [...new Set([...(p.images || []), ...(gallery.id === p.id ? gallery.images : [])])].slice(0, 10), [p, gallery]);
   const SECTIONS = ['overview', 'reviews', 'description', 'recommended'];
 
   // منتجات مشابهة: نفس القسم أولاً (الأكثر مبيعاً)، وبعدين الباقي

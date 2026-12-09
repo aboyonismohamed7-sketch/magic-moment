@@ -32,6 +32,35 @@ async function sign(params, secret) {
   return [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, '0')).join('').toUpperCase();
 }
 
+// صور المنتج كلها (البحث بيرجّع صورة وحدة بس)
+async function productGallery(env, id, to) {
+  const data = await rawApi(env, 'aliexpress.ds.product.get', { product_id: id, ship_to_country: to, target_currency: 'USD', target_language: 'EN' });
+  const body = data?.aliexpress_ds_product_get_response ?? data;
+  const result = body?.result ?? body;
+  const raw = String(result?.ae_multimedia_info_dto?.image_urls || '');
+  return [...new Set(raw.split(';').map((u) => u.trim().replace(/^\/\//, 'https://').replace(/^http:\/\//, 'https://')).filter((u) => /^https:\/\/[\w.-]+\.(alicdn|aliexpress-media)\.com\//.test(u)))].slice(0, 10);
+}
+
+async function rawApi(env, method, biz) {
+  const params = {
+    app_key: env.ALIEXPRESS_APP_KEY,
+    method,
+    sign_method: 'sha256',
+    timestamp: Date.now().toString(),
+    format: 'json',
+    v: '2.0',
+    ...Object.fromEntries(Object.entries(biz).filter(([, v]) => v !== undefined && v !== ''))
+  };
+  if (env.ALIEXPRESS_ACCESS_TOKEN) { params.session = env.ALIEXPRESS_ACCESS_TOKEN; params.access_token = env.ALIEXPRESS_ACCESS_TOKEN; }
+  params.sign = await sign(params, env.ALIEXPRESS_APP_SECRET);
+  const res = await fetch(API_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=utf-8' },
+    body: new URLSearchParams(params).toString()
+  });
+  return res.json();
+}
+
 async function callApi(env, method, biz) {
   const params = {
     app_key: env.ALIEXPRESS_APP_KEY,
@@ -125,6 +154,22 @@ export default {
     }
 
     if (request.method !== 'GET') return json({ error: 'method' }, 405, corsOrigin);
+    if (url.pathname === '/images') {
+      const id = url.searchParams.get('id') || '';
+      const to = /^[A-Z]{2}$/.test(url.searchParams.get('to') || '') ? url.searchParams.get('to') : SHIP_TO_COUNTRY;
+      if (!/^\d{6,20}$/.test(id)) return json({ error: 'id' }, 400, corsOrigin);
+      const key = new Request(`https://cache.local/images?id=${id}&to=${to}`);
+      const hit = await caches.default.match(key);
+      if (hit) return new Response(await hit.text(), { headers: { ...Object.fromEntries(hit.headers), 'Access-Control-Allow-Origin': corsOrigin } });
+      try {
+        const images = await productGallery(env, id, to);
+        const response = json({ images }, 200, corsOrigin, { 'Cache-Control': 'public, max-age=86400' });
+        if (images.length) ctx.waitUntil(caches.default.put(key, response.clone()));
+        return response;
+      } catch {
+        return json({ images: [] }, 200, corsOrigin, { 'Cache-Control': 'no-store' });
+      }
+    }
     if (url.pathname !== '/products') return json({ error: 'not found' }, 404, corsOrigin);
 
     // فحص المدخلات
