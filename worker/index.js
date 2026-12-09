@@ -172,7 +172,7 @@ export default {
     }
 
     try {
-      let items;
+      let items = [];
       let pageOut = page;
       let category = cat === 'all' ? 'accessories' : cat;
       const common = {
