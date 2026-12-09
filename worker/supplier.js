@@ -44,7 +44,7 @@ const txt = (v, max = 80) => String(v ?? '').replace(/[\u0000-\u001F<>`]/g, ' ')
 
 // تفاصيل منتج: الصور + الخيارات (لون/مقاس) + سعر كل خيار بالشيكل
 export async function lookupProduct(env, id, to = 'IL') {
-  const cacheKey = new Request(`https://cache.local/product?id=${id}&to=${to}`);
+  const cacheKey = new Request(`https://cache.local/product3?id=${id}&to=${to}`);
   const hit = await caches.default.match(cacheKey);
   if (hit) return hit.json();
   const method = 'aliexpress.ds.product.get';
@@ -68,7 +68,17 @@ export async function lookupProduct(env, id, to = 'IL') {
       image: props.find((p) => /^https:/.test(p.image))?.image || ''
     };
   }).filter((s) => s.price > 0);
-  const out = { id: String(id), name: txt(base.subject, 200), images, skus };
+  // مواصفات + تقييم + وقت توصيل (لصفحة المنتج)
+  const specs = list(r?.ae_item_properties, 'ae_item_property')
+    .map((a) => ({ name: txt(a.attr_name, 40), value: txt(a.attr_value, 80) }))
+    .filter((a) => a.name && a.value && !/brand|model number|origin|certification|cn$/i.test(a.name)).slice(0, 16);
+  const about = txt(String(base.detail || '').replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/&[a-z#0-9]+;/gi, ' '), 600);
+  const out = {
+    id: String(id), name: txt(base.subject, 200), images, skus, specs, about,
+    rating: Number(base.avg_evaluation_rating) || 0,
+    reviews: Number(base.evaluation_count) || 0,
+    deliveryDays: Number(r?.logistics_info_dto?.delivery_time) || 0
+  };
   if (skus.length) await caches.default.put(cacheKey, new Response(JSON.stringify(out), { headers: { 'Cache-Control': 'public, max-age=900' } }));
   return out;
 }

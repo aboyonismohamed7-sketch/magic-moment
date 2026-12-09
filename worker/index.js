@@ -154,9 +154,9 @@ export default {
       try {
         const p = await lookupProduct(env, id, to);
         const skus = p.skus.filter((s) => s.currency === 'ILS').map((s) => ({ id: s.id, price: sellPriceOf(s.price), cost: s.price, stock: s.stock, props: s.props.map(({ name, value, image }) => ({ name, value, image: /^https:\/\/[\w.-]+\.(alicdn|aliexpress-media)\.com\//.test(image) ? image : '' })), image: s.image }));
-        return json({ images: p.images, skus }, 200, corsOrigin, { 'Cache-Control': 'public, max-age=900' });
+        return json({ images: p.images, skus, specs: p.specs || [], about: p.about || '', rating: p.rating || 0, reviews: p.reviews || 0, deliveryDays: p.deliveryDays || 0 }, 200, corsOrigin, { 'Cache-Control': 'public, max-age=900' });
       } catch {
-        return json({ images: [], skus: [] }, 200, corsOrigin, { 'Cache-Control': 'no-store' });
+        return json({ images: [], skus: [], specs: [] }, 200, corsOrigin, { 'Cache-Control': 'no-store' });
       }
     }
     if (url.pathname !== '/products') return json({ error: 'not found' }, 404, corsOrigin);

@@ -344,14 +344,20 @@ function ProductDetail({ p }) {
   const baseId = String(p.pid || p.id);
   useEffect(() => {
     if (!API_URL || !/^\d{6,20}$/.test(baseId)) return undefined;
-    if (!SHOP && (p.images || []).length > 2) return undefined;
     let alive = true;
     fetch(`${API_URL}/quote?${new URLSearchParams({ id: baseId, to: shipTo || 'IL' })}`)
       .then((r) => (r.ok ? r.json() : {}))
       .then((d) => {
         if (!alive) return;
         const skus = (Array.isArray(d.skus) ? d.skus : []).filter((k) => /^\d{1,30}$/.test(String(k.id)) && k.price > 0 && Array.isArray(k.props)).slice(0, 300);
-        setGallery({ id: p.id, images: (d.images || []).filter((u) => typeof u === 'string' && u.startsWith('https://')), skus });
+        const specs = (Array.isArray(d.specs) ? d.specs : []).filter((x) => typeof x?.name === 'string' && typeof x?.value === 'string').slice(0, 16).map((x) => ({ name: x.name.slice(0, 40), value: x.value.slice(0, 80) }));
+        setGallery({
+          id: p.id, images: (d.images || []).filter((u) => typeof u === 'string' && u.startsWith('https://')), skus, specs,
+          about: typeof d.about === 'string' ? d.about.slice(0, 600) : '',
+          rating: Number(d.rating) > 0 && Number(d.rating) <= 5 ? Number(d.rating) : 0,
+          reviews: Math.max(0, parseInt(d.reviews, 10) || 0),
+          deliveryDays: Math.min(120, Math.max(0, parseInt(d.deliveryDays, 10) || 0))
+        });
       })
       .catch(() => {});
     return () => { alive = false; };
@@ -384,6 +390,7 @@ function ProductDetail({ p }) {
     document.getElementById('pd-options')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   };
   const SECTIONS = ['overview', 'reviews', 'description', 'recommended'];
+  const live = gallery.id === p.id ? gallery : {};
 
   // منتجات مشابهة: نفس القسم أولاً (الأكثر مبيعاً)، وبعدين الباقي
   const similar = useMemo(() => products.filter((x) => x.id !== p.id && x.category === p.category).sort((a, b) => (b.sales || 0) - (a.sales || 0)).slice(0, 6), [products, p]);
@@ -549,18 +556,19 @@ function ProductDetail({ p }) {
         {/* التقييمات: أرقام حقيقية من AliExpress بس، بدون أي تقييم مخترع */}
         <section id="pd-reviews" className={`${card} space-y-3`}>
           <h2 className="text-lg font-black text-zinc-900">{t('pd.reviews')}</h2>
-          {p.rating || p.positiveRate ? (
+          {live.rating || p.rating || p.positiveRate ? (
             <div className="flex items-center gap-4">
-              {p.rating > 0 && (
+              {(live.rating || p.rating) > 0 && (
                 <div className="flex items-baseline gap-1.5">
-                  <span className="text-4xl font-black text-zinc-900">{fmtNum(p.rating, 1)}</span>
+                  <span className="text-4xl font-black text-zinc-900">{fmtNum(live.rating || p.rating, 1)}</span>
                   <span className="text-xs text-zinc-500">{t('pd.outOf')}</span>
                 </div>
               )}
               <div className="space-y-0.5">
-                {p.rating > 0 && (
+                {live.reviews > 0 && <p className="text-xs text-zinc-600 font-bold">{t('pd.reviewCount', { n: fmtNum(live.reviews) })}</p>}
+                {(live.rating || p.rating) > 0 && (
                   <div className="flex gap-0.5">
-                    {[1, 2, 3, 4, 5].map((n) => <Star key={n} className={`w-4 h-4 ${p.rating >= n - 0.25 ? 'fill-amber-400 text-amber-400' : 'text-zinc-300'}`} />)}
+                    {[1, 2, 3, 4, 5].map((n) => <Star key={n} className={`w-4 h-4 ${(live.rating || p.rating) >= n - 0.25 ? 'fill-amber-400 text-amber-400' : 'text-zinc-300'}`} />)}
                   </div>
                 )}
                 {p.positiveRate > 0 && <p className="text-xs text-emerald-700 font-bold">{t('product.positive', { n: fmtNum(p.positiveRate, 0) })}</p>}
@@ -585,15 +593,18 @@ function ProductDetail({ p }) {
               [t('pd.category'), t(`cat.${p.category}`)],
               p.sales > 0 && [t('pd.salesLabel'), fmtNum(p.sales)],
               p.positiveRate > 0 && [t('pd.positiveLabel'), `${fmtNum(p.positiveRate, 0)}%`],
-              p.rating > 0 && [t('pd.rating'), `${fmtNum(p.rating, 1)} ★`]
+              p.rating > 0 && [t('pd.rating'), `${fmtNum(p.rating, 1)} ★`],
+              live.deliveryDays > 0 && [t('pd.delivery'), t('pd.deliveryDays', { n: fmtNum(live.deliveryDays) })],
+              ...(live.specs || []).map((x) => [x.name, x.value])
             ].filter(Boolean).map(([k, v]) => (
-              <div key={k} className="grid grid-cols-[40%_60%] border-b border-zinc-100 last:border-0">
+              <div key={`${k}-${v}`} className="grid grid-cols-[40%_60%] border-b border-zinc-100 last:border-0">
                 <dt className="bg-zinc-50 px-3 py-2.5 text-zinc-500">{k}</dt>
                 <dd className="px-3 py-2.5 text-zinc-900">{v}</dd>
               </div>
             ))}
           </dl>
           <p className="text-sm text-zinc-700 leading-relaxed">{nameOf(p)}</p>
+          {live.about && live.about.length > 40 && <p className="text-xs text-zinc-600 leading-relaxed whitespace-pre-line" dir="auto">{live.about}</p>}
         </section>
 
         {/* مقترحة */}
