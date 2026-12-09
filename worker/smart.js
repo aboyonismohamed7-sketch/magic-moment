@@ -5,7 +5,8 @@
 // 2) بيفحص كل منتج رجع: إذا مش قريب من طلب الزبون، بيشيله
 // إذا الذكاء مش متوفر (أو خلص الحد اليومي) البحث بيكمّل عادي بدونه
 // =====================================================================
-const LLM = '@cf/meta/llama-3.1-8b-instruct';
+const LLMS = ['@cf/meta/llama-3.1-8b-instruct-fast', '@cf/meta/llama-3.2-3b-instruct', '@cf/meta/llama-3.1-8b-instruct'];
+export let lastAiError = '';
 const EMBED = '@cf/baai/bge-m3'; // بيفهم كل اللغات (عربي، عبري، إنجليزي...)
 
 const clean = (s) => String(s || '').replace(/["'`<>{}[\]\\]/g, ' ').replace(/\s+/g, ' ').trim();
@@ -25,18 +26,21 @@ async function cached(key, ttl, make) {
 export async function understandQuery(env, q) {
   if (!env.AI) return null;
   return cached(`q2:${q.toLowerCase()}`, 7 * 86400, async () => {
-    try {
-      const r = await env.AI.run(LLM, {
-        max_tokens: 24,
-        temperature: 0,
-        messages: [
-          { role: 'system', content: 'You turn a shopper\'s request (any language, any wording) into the best English search keywords for AliExpress. Keep the exact product type the shopper wants, plus important details (size, color, material, for whom). 2 to 6 words. No brand guessing, no extra products. Reply with the keywords only.' },
-          { role: 'user', content: q.slice(0, 120) }
-        ]
-      });
-      const words = clean(r?.response).split('\n')[0].replace(/^keywords?:\s*/i, '').slice(0, 60);
-      return /[a-z]/i.test(words) ? words : null;
-    } catch { return null; }
+    for (const model of LLMS) {
+      try {
+        const r = await env.AI.run(model, {
+          max_tokens: 24,
+          temperature: 0,
+          messages: [
+            { role: 'system', content: 'You turn a shopper\'s request (any language, any wording, slang included) into the best English search keywords for AliExpress. Keep the exact product type the shopper wants, plus important details (size, color, material, for whom). 2 to 6 words. No brand guessing, no extra products. Reply with the keywords only.' },
+            { role: 'user', content: q.slice(0, 120) }
+          ]
+        });
+        const words = clean(r?.response).split('\n')[0].replace(/^keywords?:\s*/i, '').slice(0, 60);
+        if (/[a-z]/i.test(words)) return words;
+      } catch (err) { lastAiError = `${model}: ${String(err?.message || err).slice(0, 120)}`; }
+    }
+    return null;
   });
 }
 

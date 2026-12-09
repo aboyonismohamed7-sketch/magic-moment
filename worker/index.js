@@ -5,7 +5,7 @@
 import { CATEGORIES, LANGUAGES, SHIP_TO_COUNTRY, CURRENCY } from '../pipeline/config.js';
 import { handleShop } from './shop.js';
 import { toEnglish } from './translate.js';
-import { understandQuery, keepRelevant } from './smart.js';
+import { understandQuery, keepRelevant, lastAiError } from './smart.js';
 import { lookupProduct } from './supplier.js';
 import { sellPriceOf } from '../src/shared/pricing.js';
 import { runOrderDesk } from './orders-desk.js';
@@ -170,7 +170,7 @@ export default {
     const to = /^[A-Z]{2}$/.test(url.searchParams.get('to') || '') ? url.searchParams.get('to') : SHIP_TO_COUNTRY;
 
     // كاش: نفس الطلب ما بيروح على AliExpress أكثر من مرة بالساعة
-    const cacheKey = new Request(`https://cache.local/products?q=${encodeURIComponent(q)}&cat=${cat}&page=${page}&lang=${lang}&to=${to}&s=${encodeURIComponent(url.searchParams.get("sort") || "")}`);
+    const cacheKey = new Request(`https://cache.local/v2/products?w=${url.searchParams.get("why") || ""}&q=${encodeURIComponent(q)}&cat=${cat}&page=${page}&lang=${lang}&to=${to}&s=${encodeURIComponent(url.searchParams.get("sort") || "")}`);
     const cache = caches.default;
     const cached = await cache.match(cacheKey);
     if (cached) {
@@ -229,7 +229,7 @@ export default {
           : await callApi(env, 'aliexpress.affiliate.hotproduct.query', { ...common, keywords: kw });
       }
       const products = items.map((it) => mapProduct(it, category, lang)).filter((p) => p.link && p.images.length);
-      const body = { products, page: pageOut, hasMore: q ? pageOut < MAX_SEARCH && (rawCount >= 0 ? rawCount : items.length) > 0 : page < MAX_PAGE, ...(q ? { understood: words } : {}) };
+      const body = { products, page: pageOut, hasMore: q ? pageOut < MAX_SEARCH && (rawCount >= 0 ? rawCount : items.length) > 0 : page < MAX_PAGE, ...(q ? { understood: words } : {}), ...(q && url.searchParams.get('why') === '1' ? { ai: lastAiError || 'ok' } : {}) };
       const response = json(body, 200, corsOrigin, { 'Cache-Control': `public, max-age=${CACHE_SECONDS}` });
       ctx.waitUntil(cache.put(cacheKey, response.clone()));
       return response;
