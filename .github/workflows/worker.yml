@@ -1,55 +1,106 @@
 # نشر خدمة البحث المباشر على Cloudflare (مجاني لحد 100,000 طلب باليوم)
+# كل 6 ساعات بيجدد إذن علي إكسبريس وبيبعته للخدمة عشان البحث ما يوقف
 name: deploy-search-api
 
 on:
   workflow_dispatch: {}
+  schedule:
+    - cron: '47 */6 * * *'
   push:
     branches: [main]
-    paths: ['worker/**', 'pipeline/config.js', 'pipeline/ds-map.js', 'src/shared/pricing.js', 'src/shared/prizes.js']
+    paths: ['worker/**', 'pipeline/config.js', 'pipeline/ds-map.js', 'pipeline/ae-auth.js', 'src/shared/pricing.js', 'src/shared/prizes.js', '.github/workflows/worker.yml']
 
 permissions:
   contents: read
 
+concurrency:
+  group: search-api
+  cancel-in-progress: false
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    if: ${{ vars.ENABLE_SEARCH_API == 'true' }}
+    if: ${{ vars.ENABLE_SEARCH_API != 'false' }}
+    permissions:
+      contents: write
     env:
       HAS_SHOP_KEYS: ${{ secrets.PAYPAL_CLIENT_ID != '' && secrets.PAYPAL_CLIENT_SECRET != '' && secrets.ORDERS_ADMIN_TOKEN != '' && vars.ORDERS_KV_ID != '' }}
+      HAS_CF: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+      # رقم الحساب مش سري — بنستعمل السر إذا انحط، وإلا الرقم المعروف
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || '43875978fcd2224bfaf1b878ee12a4af' }}
     steps:
+      - name: Cloudflare key present?
+        if: ${{ env.HAS_CF != 'true' }}
+        run: echo "::warning title=search-api::CLOUDFLARE_API_TOKEN is missing — skipping"
+
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        if: ${{ env.HAS_CF == 'true' }}
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        if: ${{ env.HAS_CF == 'true' }}
+        with:
+          node-version: 20
+          cache: npm
+
+      - run: npm ci
+        if: ${{ env.HAS_CF == 'true' }}
+
+      - name: AliExpress authorization (renew the token)
+        if: ${{ env.HAS_CF == 'true' }}
+        env:
+          ALIEXPRESS_APP_KEY: ${{ secrets.ALIEXPRESS_APP_KEY }}
+          ALIEXPRESS_APP_SECRET: ${{ secrets.ALIEXPRESS_APP_SECRET }}
+          ADMIN_PIN: ${{ secrets.ADMIN_PIN }}
+        run: node pipeline/ae-auth.js refresh
+
+      - name: Save the renewed token
+        if: ${{ env.HAS_CF == 'true' }}
+        run: |
+          git config user.name "magic-moment-team"
+          git config user.email "team@users.noreply.github.com"
+          git add pipeline/ae-token.enc
+          if ! git diff --cached --quiet; then
+            git commit -m "Renew AliExpress authorization"
+            for i in 1 2 3; do git pull --rebase -q && git push && break; sleep 5; done
+          fi
+
       - name: Product source (affiliate or dropship)
-        if: ${{ vars.ALIEXPRESS_MODE == 'dropship' }}
+        if: ${{ env.HAS_CF == 'true' && vars.ALIEXPRESS_MODE != 'affiliate' }}
         run: sed -i 's/^ALIEXPRESS_MODE = .*/ALIEXPRESS_MODE = "dropship"/' worker/wrangler.toml
+
       - name: Connect the orders store (if set up)
-        if: ${{ vars.ORDERS_KV_ID != '' }}
+        if: ${{ env.HAS_CF == 'true' && vars.ORDERS_KV_ID != '' }}
         env:
           KV_ID: ${{ vars.ORDERS_KV_ID }}
         run: |
           printf '\n[[kv_namespaces]]\nbinding = "ORDERS"\nid = "%s"\n' "$KV_ID" >> worker/wrangler.toml
           grep -q "^PAYPAL_ENV" worker/wrangler.toml && sed -i "s/^PAYPAL_ENV = .*/PAYPAL_ENV = \"${{ vars.PAYPAL_ENV || 'sandbox' }}\"/" worker/wrangler.toml
+
       - uses: cloudflare/wrangler-action@9acf94ace14e7dc412b076f2c5c20b8ce93c79cd # v3
+        if: ${{ env.HAS_CF == 'true' }}
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          accountId: ${{ env.CLOUDFLARE_ACCOUNT_ID }}
           workingDirectory: worker
           secrets: |
             ALIEXPRESS_APP_KEY
             ALIEXPRESS_APP_SECRET
             ALIEXPRESS_TRACKING_ID
+            ALIEXPRESS_ACCESS_TOKEN
         env:
           ALIEXPRESS_APP_KEY: ${{ secrets.ALIEXPRESS_APP_KEY }}
           ALIEXPRESS_APP_SECRET: ${{ secrets.ALIEXPRESS_APP_SECRET }}
           # بالدروبشيبينغ ما في Tracking ID، فبنحط قيمة مكانها عشان الرفع ما يفشل
           ALIEXPRESS_TRACKING_ID: ${{ secrets.ALIEXPRESS_TRACKING_ID || 'none' }}
+          ALIEXPRESS_ACCESS_TOKEN: ${{ env.ALIEXPRESS_ACCESS_TOKEN || 'none' }}
 
-      # مفاتيح البيع المباشر بتنرفع بس إذا انحطت (وإلا المتجر بيضل على العمولة)
+      # مفاتيح البيع المباشر بتنرفع بس إذا انحطت
       - name: Shop keys (PayPal + orders)
-        if: ${{ env.HAS_SHOP_KEYS == 'true' }}
+        if: ${{ env.HAS_CF == 'true' && env.HAS_SHOP_KEYS == 'true' }}
         uses: cloudflare/wrangler-action@9acf94ace14e7dc412b076f2c5c20b8ce93c79cd # v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          accountId: ${{ env.CLOUDFLARE_ACCOUNT_ID }}
           workingDirectory: worker
           command: deploy
           secrets: |
@@ -60,3 +111,7 @@ jobs:
           PAYPAL_CLIENT_ID: ${{ secrets.PAYPAL_CLIENT_ID }}
           PAYPAL_CLIENT_SECRET: ${{ secrets.PAYPAL_CLIENT_SECRET }}
           ORDERS_ADMIN_TOKEN: ${{ secrets.ORDERS_ADMIN_TOKEN }}
+
+      - name: Service address
+        if: ${{ env.HAS_CF == 'true' }}
+        run: echo "::notice title=search-api::deployed as magic-moment-api (workers.dev)"

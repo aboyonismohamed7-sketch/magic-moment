@@ -89,7 +89,7 @@ async function main() {
   if (cmd === 'refresh') {
     let token = await load();
     if (!token) { note('warning', 'ae-token', 'no AliExpress authorization yet — run the "aliexpress-authorize" workflow'); return; }
-    const soon = Date.now() + 6 * 3_600_000;
+    const soon = Date.now() + 12 * 3_600_000; // بنجدد قبل بنص يوم عشان البحث المباشر ما يوقف
     if (token.accessUntil < soon && token.refresh && token.refreshUntil > Date.now()) {
       try {
         token = pack(await rest('/auth/token/refresh', { refresh_token: token.refresh }));

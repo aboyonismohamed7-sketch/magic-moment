@@ -41,6 +41,8 @@ async function callApi(env, method, biz) {
     v: '2.0',
     ...Object.fromEntries(Object.entries(biz).filter(([, v]) => v !== undefined && v !== ''))
   };
+  // الدروبشيبينغ بيحتاج إذن الدخول (بيتجدد تلقائياً من GitHub كل 6 ساعات)
+  if (env.ALIEXPRESS_ACCESS_TOKEN) { params.session = env.ALIEXPRESS_ACCESS_TOKEN; params.access_token = env.ALIEXPRESS_ACCESS_TOKEN; }
   params.sign = await sign(params, env.ALIEXPRESS_APP_SECRET);
   const res = await fetch(API_URL, {
     method: 'POST',
