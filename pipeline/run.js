@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import {
   CATEGORIES, LANGUAGES, SHIP_TO_COUNTRY, CURRENCY, QUALITY, VIDEO, CATEGORY_HINTS, HISTORY_DAYS
 } from './config.js';
-import { hasAliExpressKeys, hotProducts, affiliateLink, MODE } from './aliexpress.js';
+import { hasAliExpressKeys, hotProducts, affiliateLink, productImages, MODE } from './aliexpress.js';
 import { hasFalKey, generateVideo, downloadTo } from './video.js';
 import { loadRequests, replyAndClose } from './requests.js';
 import { STATUS_FILE, HISTORY_FILE, EARNINGS_FILE, writeJson } from './office-store.js';
@@ -417,11 +417,24 @@ async function main() {
     E[who].done(made);
   }
 
+  // معرض الصور: كل صور المنتج (مش بس الرئيسية). اللي عنده صور من قبل ما منسأل عنه كمان مرة
+  const galleries = new Map();
+  if (MODE === 'dropship') {
+    const known = new Map(previous.products.map((p) => [String(p.id), p.images || []]));
+    let fetched = 0; let failed = 0;
+    for (const k of kept) {
+      const old = known.get(k.id);
+      if (old && old.length > 1) { galleries.set(k.id, old); continue; }
+      try { galleries.set(k.id, await productImages(k.id, SHIP_TO_COUNTRY)); fetched++; } catch { failed++; }
+    }
+    console.log(`::notice title=gallery::fetched=${fetched} failed=${failed}`);
+  }
+
   // تجهيز الكتالوج
   const now = new Date().toISOString();
   let products = kept.map((k) => {
     const e = k.en;
-    const gallery = [e.product_main_image_url, ...((e.product_small_image_urls?.string) || [])].filter(isHttps);
+    const gallery = [e.product_main_image_url, ...((e.product_small_image_urls?.string) || []), ...(galleries.get(k.id) || [])].filter(isHttps);
     return {
       id: k.id,
       category: k.category,
@@ -432,7 +445,7 @@ async function main() {
       currency: e.target_sale_price_currency || CURRENCY,
       positiveRate: k.positive,
       sales: k.sales,
-      images: [...new Set(gallery)].slice(0, 6),
+      images: [...new Set(gallery)].slice(0, 8),
       link: links.get(k.id),
       commissionRate: num(e.commission_rate) / 100,
       videos: (videos.get(k.id) || []).filter(Boolean),

@@ -5,18 +5,18 @@
 // الأقسام وكلمات البحث اللي "صياد المنتجات" بيدوّر فيها عن الأكثر مبيعاً
 // (لازم الأرقام تطابق src/shared/categories.js)
 export const CATEGORIES = [
-  { id: 'women', keywords: ['women dress', 'women blouse', 'women cardigan sweater'] },
-  { id: 'men', keywords: ['men t shirt cotton', 'men jacket', 'men sneakers'] },
-  { id: 'phones', keywords: ['phone case', 'usb c fast charger', 'wireless earbuds bluetooth'] },
-  { id: 'electronics', keywords: ['smart watch', 'portable bluetooth speaker', 'mini projector'] },
-  { id: 'home', keywords: ['kitchen gadgets', 'led strip lights', 'home storage organizer'] },
-  { id: 'beauty', keywords: ['makeup brush set', 'hair straightener', 'nail art kit'] },
-  { id: 'jewelry', keywords: ['women necklace', 'stainless steel bracelet', 'men watch'] },
-  { id: 'bags', keywords: ['women handbag', 'laptop backpack', 'men leather wallet'] },
-  { id: 'kids', keywords: ['educational toys kids', 'baby clothes', 'rc car toy'] },
-  { id: 'sports', keywords: ['yoga mat', 'resistance bands fitness', 'cycling accessories'] },
-  { id: 'auto', keywords: ['car phone holder', 'car interior accessories', 'car vacuum cleaner'] },
-  { id: 'pets', keywords: ['cat toys', 'dog harness', 'pet grooming brush'] },
+  { id: 'women', keywords: ['women dress', 'women blouse', 'women cardigan sweater', 'women jeans', 'women sneakers', 'women coat winter'] },
+  { id: 'men', keywords: ['men t shirt cotton', 'men jacket', 'men sneakers', 'men hoodie', 'men watch sport', 'men shorts'] },
+  { id: 'phones', keywords: ['phone case', 'usb c fast charger', 'wireless earbuds bluetooth', 'phone holder stand', 'screen protector', 'power bank'] },
+  { id: 'electronics', keywords: ['smart watch', 'portable bluetooth speaker', 'mini projector', 'wireless mouse', 'bluetooth earphones', 'smart home camera'] },
+  { id: 'home', keywords: ['kitchen gadgets', 'led strip lights', 'home storage organizer', 'bathroom accessories', 'bedding set', 'wall decor'] },
+  { id: 'beauty', keywords: ['makeup brush set', 'hair straightener', 'nail art kit', 'skin care serum', 'perfume women', 'makeup palette'] },
+  { id: 'jewelry', keywords: ['women necklace', 'stainless steel bracelet', 'men watch', 'earrings women', 'ring set', 'men chain necklace'] },
+  { id: 'bags', keywords: ['women handbag', 'laptop backpack', 'men leather wallet', 'crossbody bag', 'travel bag', 'school backpack'] },
+  { id: 'kids', keywords: ['educational toys kids', 'baby clothes', 'rc car toy', 'baby toys', 'girls dress', 'building blocks'] },
+  { id: 'sports', keywords: ['yoga mat', 'resistance bands fitness', 'cycling accessories', 'fitness tracker', 'sports bottle', 'camping gear'] },
+  { id: 'auto', keywords: ['car phone holder', 'car interior accessories', 'car vacuum cleaner', 'car seat cover', 'car led lights', 'dash cam'] },
+  { id: 'pets', keywords: ['cat toys', 'dog harness', 'pet grooming brush', 'dog toys', 'cat bed', 'pet collar'] },
   {
     id: 'cameras',
     keywords: ['instax mini 12 instant camera', 'instant print camera', 'kids instant print camera', 'instax mini evo']
@@ -50,8 +50,8 @@ export const CURRENCY = 'ILS';
 export const QUALITY = {
   minPositiveRate: 90,      // أقل نسبة تقييم إيجابي (%)
   minSales: 100,            // أقل عدد مبيعات
-  perCategory: 20,          // كم منتج نخلي من كل قسم
-  maxTotal: 300             // سقف المنتجات المحفوظة بالتطبيق (الباقي بييجي مباشرة من البحث)
+  perCategory: 40,          // كم منتج نخلي من كل قسم
+  maxTotal: 700             // سقف المنتجات المحفوظة بالتطبيق (الباقي بييجي مباشرة من البحث)
 };
 
 // "مخرج الفيديو": فيديوهين لكل منتج جديد

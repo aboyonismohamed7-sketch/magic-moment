@@ -59,6 +59,16 @@ export async function callApi(method, bizParams = {}) {
   return result.result;
 }
 
+// صور المنتج كاملة (واجهة الدروبشيبينغ): بترجّع قائمة روابط https
+export async function productImages(productId, shipTo) {
+  if (MODE !== 'dropship' || !process.env.ALIEXPRESS_ACCESS_TOKEN) return [];
+  const data = await request('aliexpress.ds.product.get', { product_id: productId, ship_to_country: shipTo, target_currency: 'USD', target_language: 'EN' });
+  const body = data?.aliexpress_ds_product_get_response ?? data;
+  const result = body?.result ?? body;
+  const raw = String(result?.ae_multimedia_info_dto?.image_urls || '');
+  return raw.split(';').map((u) => u.trim().replace(/^\/\//, 'https://').replace(/^http:\/\//, 'https://')).filter((u) => u.startsWith('https://'));
+}
+
 // الأكثر مبيعاً لكلمة بحث معيّنة بلغة معيّنة
 export async function hotProducts({ keywords, language, currency, shipTo, pageSize = 30 }) {
   if (MODE === 'dropship') {
