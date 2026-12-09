@@ -10,6 +10,7 @@ const MAX_TRIES = 6;
 async function save(env, order) {
   order.updatedAt = new Date().toISOString();
   await env.ORDERS.put(`order:${order.number}`, JSON.stringify(order));
+  if (!['paid', 'ordered', 'shipped'].includes(order.status)) await env.ORDERS.delete(`open:${order.number}`);
 }
 
 // فتح طلبية وحدة عند المورّد (بنستعملها كمان لحظة ما الزبون يدفع)
@@ -47,10 +48,19 @@ async function follow(env, order) {
 
 export async function runOrderDesk(env) {
   if (!env.ORDERS || !env.ALIEXPRESS_APP_KEY) return;
-  const keys = await env.ORDERS.list({ prefix: 'order:', limit: 300 });
-  for (const k of keys.keys) {
-    const order = JSON.parse(await env.ORDERS.get(k.name) || 'null');
-    if (!order) continue;
+  // بس الطلبيات المفتوحة (مش كل الأرشيف) — سريع ورخيص حتى مع آلاف الطلبيات
+  let cursor;
+  const open = [];
+  for (let i = 0; i < 5; i++) {
+    const page = await env.ORDERS.list({ prefix: 'open:', limit: 1000, cursor });
+    open.push(...page.keys.map((k) => k.name.slice(5)));
+    if (page.list_complete) break;
+    cursor = page.cursor;
+  }
+  for (const number of open.slice(0, 200)) {
+    const order = JSON.parse(await env.ORDERS.get(`order:${number}`) || 'null');
+    if (!order) { await env.ORDERS.delete(`open:${number}`); continue; }
+    if (!['paid', 'ordered', 'shipped'].includes(order.status)) { await env.ORDERS.delete(`open:${number}`); continue; }
     if (order.status === 'paid') await placeNow(env, order);
     else if (order.status === 'ordered' || order.status === 'shipped') await follow(env, order);
   }

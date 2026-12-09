@@ -216,6 +216,7 @@ export async function handleShop(request, env, path, reply) {
     // الكوبون بينحرق بس بعد ما الدفع ينجح (إذا الزبون ما كمّل، بيضل يقدر يستعمله)
     if (order.coupon?.nonce) await env.ORDERS.put(`used:${order.coupon.nonce}`, number, { expirationTtl: 60 * 60 * 24 * 7 });
     await env.ORDERS.put(`order:${number}`, JSON.stringify(order));
+    await env.ORDERS.put(`open:${number}`, '1'); // قائمة الطلبيات المفتوحة لموظف الطلبيات
     // الموظف بيفتح الطلبية بعلي إكسبريس فوراً (وإذا ما زبط، بيرجع يحاول كل نص ساعة)
     try { await placeNow(env, order); } catch { /* المكتب الأوتوماتيكي بيكمّل */ }
     return reply({ number, status: 'paid', total: order.total });
@@ -242,8 +243,17 @@ export async function handleShop(request, env, path, reply) {
       return reply({ error: 'unauthorized' }, 401);
     }
     if (path === '/admin/orders' && request.method === 'GET') {
-      const list = await env.ORDERS.list({ prefix: 'order:', limit: 200 });
-      const orders = (await Promise.all(list.keys.map((k) => env.ORDERS.get(k.name)))).filter(Boolean).map((s) => JSON.parse(s));
+      // الأحدث أولاً (بنقرأ كل الأسماء وبناخد آخر 200)
+      const names = [];
+      let cursor;
+      for (let i = 0; i < 10; i++) {
+        const page = await env.ORDERS.list({ prefix: 'order:', limit: 1000, cursor });
+        names.push(...page.keys.map((k) => k.name));
+        if (page.list_complete) break;
+        cursor = page.cursor;
+      }
+      const newest = names.sort().reverse().slice(0, 200);
+      const orders = (await Promise.all(newest.map((k) => env.ORDERS.get(k)))).filter(Boolean).map((s) => JSON.parse(s));
       orders.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
       return reply({ orders });
     }
@@ -273,6 +283,8 @@ export async function handleShop(request, env, path, reply) {
       if (typeof body?.tracking === 'string') order.tracking = clean(body.tracking, 60);
       order.updatedAt = new Date().toISOString();
       await env.ORDERS.put(`order:${number}`, JSON.stringify(order));
+      if (['paid', 'ordered', 'shipped'].includes(order.status)) await env.ORDERS.put(`open:${number}`, '1');
+      else await env.ORDERS.delete(`open:${number}`);
       return reply({ ok: true, order });
     }
   }
