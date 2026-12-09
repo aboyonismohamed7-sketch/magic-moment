@@ -2,6 +2,10 @@ name = "magic-moment-api"
 main = "index.js"
 compatibility_date = "2026-11-01"
 
+# ذكاء Cloudflare الاصطناعي لترجمة كلمات البحث (مجاني)
+[ai]
+binding = "AI"
+
 [vars]
 # الموقع الوحيد المسموحله يستعمل خدمة البحث
 ALLOWED_ORIGIN = "https://aboyonismohamed7-sketch.github.io"

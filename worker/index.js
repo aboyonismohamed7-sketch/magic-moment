@@ -4,6 +4,7 @@
 // =====================================================================
 import { CATEGORIES, LANGUAGES, SHIP_TO_COUNTRY, CURRENCY } from '../pipeline/config.js';
 import { handleShop } from './shop.js';
+import { toEnglish } from './translate.js';
 import { modeOf, DS_SEARCH, dsSearchParams, dsProductsFrom, normalizeDsProduct } from '../pipeline/ds-map.js';
 
 const API_URL = 'https://api-sg.aliexpress.com/sync';
@@ -160,10 +161,12 @@ export default {
       const search = (keywords, pageNo) => (dropship
         ? callApi(env, DS_SEARCH, dsSearchParams({ keywords, language: LANGUAGES[lang], currency: CURRENCY, shipTo: to, page: pageNo, pageSize: PAGE_SIZE }))
         : null);
+      // الزبون بيكتب بالعربي أو العبري، وعلي إكسبريس بيدوّر بالإنجليزي
+      const words = q ? await toEnglish(env, q) : '';
       if (q && dropship) {
-        items = await search(q, page);
+        items = await search(words, page);
       } else if (q) {
-        items = await callApi(env, 'aliexpress.affiliate.product.query', { ...common, keywords: q });
+        items = await callApi(env, 'aliexpress.affiliate.product.query', { ...common, keywords: words });
       } else {
         // تصفح بدون بحث: بنلف على كلمات الأقسام عشان تطلع منتجات منوعة بلا نهاية
         const pool = cat === 'all' ? CATEGORIES.flatMap((c) => c.keywords.map((k) => [c.id, k])) : CATEGORIES.find((c) => c.id === cat).keywords.map((k) => [cat, k]);
