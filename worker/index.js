@@ -17,6 +17,11 @@ const MAX_PAGE = 20000; // تصفّح بلا نهاية: كل الأقسام × 
 const SORTS = ['orders,desc', 'comments,desc', 'min_price,asc', 'min_price,desc'];
 const CAP = 40;
 const MAX_DEPTH = CAP * SORTS.length;
+// كلمات بنزيدها على البحث عشان نوصل لمنتجات أكثر من نفس النوع
+const MODIFIERS = ['set', 'kit', 'professional', 'mini', 'portable', 'new', 'accessories', 'for home', 'for car', 'for kids',
+  'for women', 'for men', 'gift', 'cheap', 'premium', 'wireless', 'electric', 'large', 'small', 'multifunction',
+  'original', 'outdoor', 'travel', 'smart', 'luxury', 'cute', 'vintage', 'waterproof', 'metal', 'plastic'];
+const MAX_SEARCH = MAX_DEPTH * (MODIFIERS.length + 1); // ~4960 صفحة ≈ 99,000 منتج لكل بحث
 const slot = (n) => ({ sortBy: SORTS[Math.floor((n - 1) / CAP) % SORTS.length], inner: ((n - 1) % CAP) + 1 });
 const CACHE_SECONDS = 3600;
 
@@ -157,7 +162,7 @@ export default {
     const q = (url.searchParams.get('q') || '').trim().replace(/[<>"'`;{}]/g, '').slice(0, 80);
     const catParam = url.searchParams.get('cat') || 'all';
     const cat = CATEGORIES.find((c) => c.id === catParam) ? catParam : 'all';
-    const page = Math.min(MAX_PAGE, Math.max(1, parseInt(url.searchParams.get('page') || '1', 10) || 1));
+    const page = Math.min(Math.max(MAX_PAGE, MAX_SEARCH), Math.max(1, parseInt(url.searchParams.get('page') || '1', 10) || 1));
     const lang = Object.prototype.hasOwnProperty.call(LANGUAGES, url.searchParams.get('lang')) ? url.searchParams.get('lang') : 'ar';
     // بلد الزبون (حرفين بس)، عشان الأسعار والشحن يطلعوا لبلده
     const to = /^[A-Z]{2}$/.test(url.searchParams.get('to') || '') ? url.searchParams.get('to') : SHIP_TO_COUNTRY;
@@ -192,14 +197,16 @@ export default {
       const words = q ? await toEnglish(env, q) : '';
       if (q && dropship) {
         // إذا ترتيب خلص قبل الـ 40 صفحة، بنقفز للترتيب اللي بعده
+        // وبعد ما يخلص البحث نفسه، بنكمّل بأنواع قريبة منه (مثلاً: tools set، tools kit...)
         let n = page;
-        while (n <= MAX_DEPTH) {
-          const { sortBy, inner } = slot(n);
-          items = await search(words, inner, sortBy);
+        for (let tries = 0; n <= MAX_SEARCH && tries < 6; tries++) {
+          const v = Math.floor((n - 1) / MAX_DEPTH);
+          const { sortBy, inner } = slot(((n - 1) % MAX_DEPTH) + 1);
+          items = await search(v ? `${words} ${MODIFIERS[v - 1]}` : words, inner, sortBy);
           if (items.length) break;
           n = (Math.floor((n - 1) / CAP) + 1) * CAP + 1;
         }
-        pageOut = Math.min(n, MAX_DEPTH);
+        pageOut = n;
       } else if (q) {
         items = await callApi(env, 'aliexpress.affiliate.product.query', { ...common, keywords: words });
       } else {
@@ -214,7 +221,7 @@ export default {
           : await callApi(env, 'aliexpress.affiliate.hotproduct.query', { ...common, keywords: kw });
       }
       const products = items.map((it) => mapProduct(it, category, lang)).filter((p) => p.link && p.images.length);
-      const body = { products, page: pageOut, hasMore: q ? pageOut < MAX_DEPTH && items.length > 0 : page < MAX_PAGE };
+      const body = { products, page: pageOut, hasMore: q ? pageOut < MAX_SEARCH && items.length > 0 : page < MAX_PAGE };
       const response = json(body, 200, corsOrigin, { 'Cache-Control': `public, max-age=${CACHE_SECONDS}` });
       ctx.waitUntil(cache.put(cacheKey, response.clone()));
       return response;
