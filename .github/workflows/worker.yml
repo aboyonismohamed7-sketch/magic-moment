@@ -121,6 +121,7 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ env.CLOUDFLARE_ACCOUNT_ID }}
           workingDirectory: worker
+          wranglerVersion: '4.86.0'
           secrets: |
             ALIEXPRESS_APP_KEY
             ALIEXPRESS_APP_SECRET
@@ -141,6 +142,7 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ env.CLOUDFLARE_ACCOUNT_ID }}
           workingDirectory: worker
+          wranglerVersion: '4.86.0'
           command: deploy
           secrets: |
             PAYPAL_CLIENT_ID
