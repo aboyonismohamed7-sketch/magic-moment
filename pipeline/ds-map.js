@@ -23,7 +23,7 @@ export function dsSearchParams({ keywords, language = 'EN', currency, shipTo, pa
     currency,
     sortBy: 'orders,desc',
     pageIndex: page,
-    pageSize: Math.min(50, Math.max(1, pageSize))
+    pageSize: Math.min(20, Math.max(1, pageSize))
   };
 }
 
@@ -59,7 +59,7 @@ export function normalizeDsProduct(it, currency) {
     product_main_image_url: https(it.itemMainPic),
     product_small_image_urls: undefined,
     target_sale_price: it.targetSalePrice ?? it.salePrice ?? '',
-    target_sale_price_currency: it.targetSalePriceCurrency || currency,
+    target_sale_price_currency: it.targetSalePriceCurrency || it.targetOriginalPriceCurrency || currency,
     target_original_price: it.targetOriginalPrice ?? it.originalPrice ?? '',
     sale_price: it.salePrice ?? '',
     original_price: it.originalPrice ?? '',
