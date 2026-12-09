@@ -46,6 +46,15 @@ jobs:
           ADMIN_PIN: ${{ secrets.ADMIN_PIN }}
         run: node pipeline/vault-cli.js open
 
+      - name: AliExpress authorization (renew the token)
+        if: github.event_name != 'push'
+        env:
+          ALIEXPRESS_APP_KEY: ${{ secrets.ALIEXPRESS_APP_KEY }}
+          ALIEXPRESS_APP_SECRET: ${{ secrets.ALIEXPRESS_APP_SECRET }}
+          ADMIN_PIN: ${{ secrets.ADMIN_PIN }}
+        run: node pipeline/ae-auth.js refresh
+        continue-on-error: true
+
       - name: Team shift (products + videos)
         if: github.event_name != 'push'
         env:
@@ -124,7 +133,7 @@ jobs:
           git config user.name "magic-moment-team"
           git config user.email "team@users.noreply.github.com"
           git rm --cached --ignore-unmatch -q public/data/team-status.json public/data/history.json public/data/earnings.json || true
-          git add public/data public/videos || true
+          git add public/data public/videos pipeline/ae-token.enc 2>/dev/null || git add public/data public/videos || true
           git diff --cached --quiet || git commit -m "Daily products update $(date -u +%F)"
           git push || true
 

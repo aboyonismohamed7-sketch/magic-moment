@@ -41,6 +41,11 @@ export function dsProductsFrom(data, method = DS_SEARCH) {
     throw new Error(`${method}: ${data.error_response.code} ${data.error_response.msg || ''}`.trim());
   }
   const body = data?.[`${method.replace(/\./g, '_')}_response`] ?? data;
+  // كود نجاح علي إكسبريس "00"؛ أي كود تاني (زي EXCEPTION_TEXT_SEARCH_FOR_DS) = غلط واضح بدل قائمة فاضية
+  const code = body?.code ?? body?.rsp_code;
+  if (code !== undefined && !['00', '0', '200', 200, 0].includes(code)) {
+    throw new Error(`${method}: ${code} ${body?.msg || body?.message || ''}`.trim());
+  }
   const inner = body?.data ?? body?.result ?? body;
   if (!inner || typeof inner !== 'object') throw new Error(`${method}: empty response`);
   const list = inner.products;

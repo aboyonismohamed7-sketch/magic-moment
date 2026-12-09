@@ -32,6 +32,9 @@ async function request(method, bizParams) {
     v: '2.0',
     ...Object.fromEntries(Object.entries(bizParams).filter(([, v]) => v !== undefined && v !== ''))
   };
+  // توكن التصريح (للدروبشيبينغ) — بيجي من خطوة ae-auth.js
+  const token = process.env.ALIEXPRESS_ACCESS_TOKEN;
+  if (token) { params.session = token; params.access_token = token; }
   params.sign = sign(params, ALIEXPRESS_APP_SECRET);
 
   const res = await fetch(API_URL, {
@@ -60,7 +63,6 @@ export async function callApi(method, bizParams = {}) {
 export async function hotProducts({ keywords, language, currency, shipTo, pageSize = 30 }) {
   if (MODE === 'dropship') {
     const data = await request(DS_SEARCH, dsSearchParams({ keywords, language, currency, shipTo, pageSize }));
-    if (!globalThis.__dsShown) { globalThis.__dsShown = 1; console.log(`::notice title=ds-sample::${JSON.stringify(data).slice(0, 900).replace(/%/g, '%25')}`); }
     return dsProductsFrom(data).map((it) => normalizeDsProduct(it, currency)).filter((p) => p.product_id);
   }
   const result = await callApi('aliexpress.affiliate.hotproduct.query', {

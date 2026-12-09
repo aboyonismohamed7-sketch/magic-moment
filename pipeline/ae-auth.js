@@ -1,0 +1,111 @@
+// =====================================================================
+// تصريح علي إكسبريس (OAuth) لواجهة الدروبشيبينغ
+//   node pipeline/ae-auth.js create <code>  → بيحوّل كود التصريح لـ access token
+//   node pipeline/ae-auth.js refresh        → بيجدّد التوكن قبل ما يخلص، وبيحطه للفريق
+// التوكن بينحفظ مشفّر بـ ADMIN_PIN بملف pipeline/ae-token.enc (ما في ولا سر مكشوف)
+// =====================================================================
+import crypto from 'node:crypto';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { sealData, openData } from '../src/shared/vault.js';
+
+const ROOT = path.dirname(fileURLToPath(import.meta.url));
+const TOKEN_FILE = path.join(ROOT, 'ae-token.enc');
+const REST = 'https://api-sg.aliexpress.com/rest';
+const { ALIEXPRESS_APP_KEY: KEY, ALIEXPRESS_APP_SECRET: SECRET, ADMIN_PIN: PIN, GITHUB_ENV } = process.env;
+
+const note = (level, title, msg) => console.log(`::${level} title=${title}::${String(msg).replace(/%/g, '%25').replace(/\r?\n/g, ' ')}`);
+
+// توقيع واجهات /rest: اسم المسار + المفاتيح مرتبة (مفتاح+قيمة)، HMAC-SHA256 بالحروف الكبيرة
+function signRest(apiPath, params) {
+  const base = apiPath + Object.keys(params).sort().map((k) => `${k}${params[k]}`).join('');
+  return crypto.createHmac('sha256', SECRET).update(base, 'utf8').digest('hex').toUpperCase();
+}
+
+async function rest(apiPath, extra) {
+  const params = { app_key: KEY, timestamp: Date.now().toString(), sign_method: 'sha256', ...extra };
+  params.sign = signRest(apiPath, params);
+  const res = await fetch(`${REST}${apiPath}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=utf-8' },
+    body: new URLSearchParams(params).toString()
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!data.access_token) {
+    // ما منطبع الرد كامل؛ بس الكود والرسالة (ما فيهم أسرار)
+    throw new Error(`${apiPath}: ${data.code ?? res.status} ${data.message || data.msg || data.error_msg || ''}`.trim());
+  }
+  return data;
+}
+
+const toMs = (v, fallbackSec) => {
+  const n = Number(v);
+  if (n > 1e12) return n;              // وقت بالملّي ثانية
+  if (n > 0) return Date.now() + n * 1000; // مدة بالثواني
+  return Date.now() + fallbackSec * 1000;
+};
+
+function pack(data) {
+  return {
+    access: String(data.access_token),
+    refresh: String(data.refresh_token || ''),
+    accessUntil: toMs(data.expire_time, Number(data.expires_in) || 86_400),
+    refreshUntil: toMs(data.refresh_token_valid_time, Number(data.refresh_expires_in) || 172_800),
+    savedAt: Date.now()
+  };
+}
+
+async function save(token) {
+  await fs.writeFile(TOKEN_FILE, `${JSON.stringify(await sealData(token, PIN), null, 1)}\n`);
+}
+
+async function load() {
+  try { return await openData(JSON.parse(await fs.readFile(TOKEN_FILE, 'utf8')), PIN); } catch { return null; }
+}
+
+async function exportForTeam(token) {
+  console.log(`::add-mask::${token.access}`);
+  if (GITHUB_ENV) await fs.appendFile(GITHUB_ENV, `ALIEXPRESS_ACCESS_TOKEN=${token.access}\n`);
+  const hours = Math.round((token.accessUntil - Date.now()) / 3_600_000);
+  note('notice', 'ae-token', `ready, valid ~${hours}h`);
+}
+
+async function main() {
+  const [cmd, rawCode] = process.argv.slice(2);
+  if (!KEY || !SECRET) { note('warning', 'ae-token', 'AliExpress keys are missing'); return; }
+  if (!PIN || PIN.length < 8) { note('error', 'ae-token', 'ADMIN_PIN (8+ characters) is needed to store the token safely'); process.exitCode = 1; return; }
+
+  if (cmd === 'create') {
+    const code = String(rawCode || '').trim();
+    if (!/^[\w.-]{6,200}$/.test(code)) { note('error', 'ae-token', 'the code looks wrong — copy it again from the Lumi page'); process.exitCode = 1; return; }
+    console.log(`::add-mask::${code}`);
+    const token = pack(await rest('/auth/token/create', { code }));
+    await save(token);
+    await exportForTeam(token);
+    return;
+  }
+
+  if (cmd === 'refresh') {
+    let token = await load();
+    if (!token) { note('warning', 'ae-token', 'no AliExpress authorization yet — run the "aliexpress-authorize" workflow'); return; }
+    const soon = Date.now() + 6 * 3_600_000;
+    if (token.accessUntil < soon && token.refresh && token.refreshUntil > Date.now()) {
+      try {
+        token = pack(await rest('/auth/token/refresh', { refresh_token: token.refresh }));
+        await save(token);
+      } catch (err) { note('warning', 'ae-token', `refresh failed: ${err.message}`); }
+    }
+    if (token.accessUntil <= Date.now()) {
+      note('warning', 'ae-token', 'authorization expired — authorize Lumi again (one tap)');
+      return;
+    }
+    await exportForTeam(token);
+    return;
+  }
+
+  note('error', 'ae-token', 'usage: create <code> | refresh');
+  process.exitCode = 1;
+}
+
+main().catch((err) => { note('error', 'ae-token', err.message); process.exitCode = 1; });
