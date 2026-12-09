@@ -701,11 +701,40 @@ function ProductCard({ p }) {
             {boxed ? <Check className="w-4 h-4" /> : <Gift className="w-4 h-4" />}
           </button>
         </div>
-        <div className="flex items-center gap-1.5 text-[10.5px] text-zinc-500">
-          <Stars product={p} t={t} fmtNum={fmtNum} />
-          {p.sales > 0 && <span className="truncate">{t('product.sold', { n: fmtNum(p.sales) })}</span>}
+        {/* زي علي إكسبريس: ★4.8 | 10,000+ نمכרו */}
+        <div className="flex items-center gap-1 text-[10.5px] text-zinc-500 whitespace-nowrap overflow-hidden">
+          {(p.rating || p.positiveRate) > 0 && (
+            <span className="flex items-center gap-0.5 font-bold text-zinc-700">
+              <Star className="w-3 h-3 fill-zinc-800 text-zinc-800" />
+              {fmtNum(p.rating || Math.min(5, Math.round(p.positiveRate / 2) / 10), 1)}
+            </span>
+          )}
+          {(p.rating || p.positiveRate) > 0 && p.sales > 0 && <span className="text-zinc-300">|</span>}
+          {p.sales > 0 && <span className="truncate">{t('product.sold', { n: `${fmtNum(p.sales)}+` })}</span>}
         </div>
       </div>
+    </div>
+  );
+}
+
+// عرض المنتجات بعمودين متدرّجين (زي "More to love" بعلي إكسبريس)
+function Masonry({ items }) {
+  const cols = typeof window !== 'undefined' && window.innerWidth >= 1024 ? 4 : typeof window !== 'undefined' && window.innerWidth >= 640 ? 3 : 2;
+  const columns = Array.from({ length: cols }, () => []);
+  // كل منتج بيروح للعمود الأقصر (تقدير حسب طول الاسم والشارات)
+  const heights = new Array(cols).fill(0);
+  for (const p of items) {
+    const h = 1 + (p.trending || p.priceDrop > 0 ? 0.08 : 0) + (discountOf(p) > 0 ? 0.06 : 0);
+    const i = heights.indexOf(Math.min(...heights));
+    columns[i].push(p); heights[i] += h;
+  }
+  return (
+    <div className="flex gap-2 px-3 items-start">
+      {columns.map((col, i) => (
+        <div key={i} className="flex-1 min-w-0 flex flex-col gap-2">
+          {col.map((p) => <ProductCard key={p.id} p={p} />)}
+        </div>
+      ))}
     </div>
   );
 }
@@ -1179,9 +1208,17 @@ function StoreTab() {
   // البحث المحلي: بيدوّر بأسماء المنتج باللغات الثلاث
   const localMatches = useMemo(() => {
     const needle = q.toLowerCase();
-    return [...products].sort((a, b) => Number(b.season) - Number(a.season)).filter((p) =>
+    const list = [...products].sort((a, b) => Number(b.season) - Number(a.season)).filter((p) =>
       (category === 'all' || p.category === category) &&
       (!needle || Object.values(p.names).some((n) => n.toLowerCase().includes(needle))));
+    if (category !== 'all' || needle) return list;
+    // الصفحة الرئيسية زي علي إكسبريس: الأقسام متداخلة (مش كل قسم لحاله)
+    const byCat = new Map();
+    for (const p of list) { if (!byCat.has(p.category)) byCat.set(p.category, []); byCat.get(p.category).push(p); }
+    const queues = [...byCat.values()];
+    const mixed = [];
+    while (mixed.length < list.length) for (const qu of queues) if (qu.length) mixed.push(qu.shift());
+    return mixed;
   }, [products, category, q]);
 
   // كل ما تغيّر البحث أو القسم أو اللغة، بنبلّش من الأول
@@ -1337,14 +1374,14 @@ function StoreTab() {
             <p className="text-sm text-zinc-600">{q ? t('search.none') : t('store.emptyCategory')}</p>
           </div>
         ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2 px-3">
-            {grid.map((p, i) => (
-              <Fragment key={p.id}>
-                {p.suggested && !grid[i - 1]?.suggested && <p className="col-span-full pt-2 text-sm font-black text-zinc-700">✨ {t('home.alsoLike')}</p>}
-                <ProductCard p={p} />
+          <>
+            {[grid.filter((p) => !p.suggested), grid.filter((p) => p.suggested)].map((part, k) => part.length > 0 && (
+              <Fragment key={k}>
+                {k === 1 && <p className="px-3 pt-2 text-sm font-black text-zinc-700">✨ {t('home.alsoLike')}</p>}
+                <Masonry items={part} />
               </Fragment>
             ))}
-          </div>
+          </>
         )}
         <div ref={sentinel} className="h-8" />
         {loading && <p className="text-center text-xs text-zinc-500 flex items-center justify-center gap-2"><Loader2 className="w-4 h-4 animate-spin" />{t('home.loadingMore')}</p>}

@@ -214,7 +214,8 @@ export default {
         const pool = cat === 'all' ? CATEGORIES.flatMap((c) => c.keywords.map((k) => [c.id, k])) : CATEGORIES.find((c) => c.id === cat).keywords.map((k) => [cat, k]);
         // كل لفّة على كل الكلمات بتنزل صفحة أعمق، فالمنتجات ما بتتكرر وما بتخلص
         const [c, kw] = pool[(page - 1) % pool.length];
-        const { sortBy, inner } = slot(Math.floor((page - 1) / pool.length) + 1);
+        // أول 3 صفحات من كل كلمة موجودة أصلاً بالواجهة، فبنبلّش من الرابعة عشان ما يتكرر إشي
+        const { sortBy, inner } = slot(Math.floor((page - 1) / pool.length) + 4);
         category = c;
         items = dropship
           ? await search(kw, inner, sortBy)
