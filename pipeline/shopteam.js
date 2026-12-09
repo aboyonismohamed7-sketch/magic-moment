@@ -4,7 +4,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { ROOT, makeEmployee, readJson } from './office-store.js';
-import { PRICING, sellPriceOf } from '../src/shared/pricing.js';
+import { PRICING, sellPriceOf, netProfitOf } from '../src/shared/pricing.js';
 import { PRICING_SQUAD, SUPPORT_SQUAD, pricingId, supportId } from '../src/office/crew3.js';
 
 const DIST = path.join(ROOT, 'dist');
@@ -49,7 +49,7 @@ async function main() {
   await one('revenueAccountant', (me) => (s ? (me.log('shop.revenue', { amount: s.revenue }), {}) : off(me)));
   await one('profitTracker', (me) => (s ? (me.log('shop.profit', { amount: s.profit }), {}) : off(me)));
   await one('marginGuard', (me) => {
-    const ok = list.filter((p) => sellPriceOf(p.price) - p.price >= PRICING.minProfit - 0.01).length;
+    const ok = list.filter((p) => netProfitOf(p.price, sellPriceOf(p.price)) >= PRICING.minProfit - 0.01).length;
     me.log('shop.margin', { count: ok, min: PRICING.minProfit });
     return { count: ok, status: ok === list.length ? 'done' : 'warning' };
   });
