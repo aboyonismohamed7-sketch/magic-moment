@@ -5,6 +5,7 @@
 import { CATEGORIES, LANGUAGES, SHIP_TO_COUNTRY, CURRENCY } from '../pipeline/config.js';
 import { handleShop } from './shop.js';
 import { toEnglish } from './translate.js';
+import { understandQuery, keepRelevant } from './smart.js';
 import { lookupProduct } from './supplier.js';
 import { sellPriceOf } from '../src/shared/pricing.js';
 import { runOrderDesk } from './orders-desk.js';
@@ -180,6 +181,7 @@ export default {
     try {
       let items = [];
       let pageOut = page;
+      let rawCount = -1;
       let category = cat === 'all' ? 'accessories' : cat;
       const common = {
         page_no: q ? page : Math.ceil(page / 4),
@@ -195,7 +197,8 @@ export default {
         ? callApi(env, DS_SEARCH, dsSearchParams({ keywords, language: LANGUAGES[lang], currency: CURRENCY, shipTo: to, page: pageNo, pageSize: PAGE_SIZE, sortBy }))
         : null);
       // الزبون بيكتب بالعربي أو العبري، وعلي إكسبريس بيدوّر بالإنجليزي
-      const words = q ? await toEnglish(env, q) : '';
+      // الذكاء بيفهم طلب الزبون وبيحوّله لكلمات بحث دقيقة (واحتياط: ترجمة عادية)
+      const words = q ? ((await understandQuery(env, q)) || (await toEnglish(env, q))) : '';
       if (q && dropship) {
         // إذا ترتيب خلص قبل الـ 40 صفحة، بنقفز للترتيب اللي بعده
         // وبعد ما يخلص البحث نفسه، بنكمّل بأنواع قريبة منه (مثلاً: tools set، tools kit...)
@@ -208,6 +211,9 @@ export default {
           n = (Math.floor((n - 1) / CAP) + 1) * CAP + 1;
         }
         pageOut = n;
+        rawCount = items.length;
+        // الذكاء بيشيل المنتجات اللي مش من نوع طلب الزبون
+        items = await keepRelevant(env, q, items, (it) => it.product_title || '');
       } else if (q) {
         items = await callApi(env, 'aliexpress.affiliate.product.query', { ...common, keywords: words });
       } else {
@@ -223,7 +229,7 @@ export default {
           : await callApi(env, 'aliexpress.affiliate.hotproduct.query', { ...common, keywords: kw });
       }
       const products = items.map((it) => mapProduct(it, category, lang)).filter((p) => p.link && p.images.length);
-      const body = { products, page: pageOut, hasMore: q ? pageOut < MAX_SEARCH && items.length > 0 : page < MAX_PAGE };
+      const body = { products, page: pageOut, hasMore: q ? pageOut < MAX_SEARCH && (rawCount >= 0 ? rawCount : items.length) > 0 : page < MAX_PAGE, ...(q ? { understood: words } : {}) };
       const response = json(body, 200, corsOrigin, { 'Cache-Control': `public, max-age=${CACHE_SECONDS}` });
       ctx.waitUntil(cache.put(cacheKey, response.clone()));
       return response;
