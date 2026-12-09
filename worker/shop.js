@@ -6,6 +6,8 @@
 // المفاتيح المطلوبة: PAYPAL_CLIENT_ID, PAYPAL_CLIENT_SECRET, PAYPAL_ENV (sandbox|live), ORDERS_ADMIN_TOKEN
 // =====================================================================
 import { PRICING, sellPriceOf } from '../src/shared/pricing.js';
+import { lookupProduct } from './supplier.js';
+import { placeNow } from './orders-desk.js';
 import { PRIZE_RULES, prizeById, discountFor, drawPrize } from '../src/shared/prizes.js';
 
 const STATUSES = ['pending', 'paid', 'ordered', 'shipped', 'delivered', 'cancelled', 'refunded'];
@@ -112,11 +114,30 @@ export async function handleShop(request, env, path, reply) {
     const map = await catalog(env);
     const items = [];
     for (const it of wanted) {
-      const p = map.get(String(it?.id));
+      const id = String(it?.id || '').replace(/\D/g, '').slice(0, 20);
       const qty = Math.min(PRICING.maxQty, Math.max(1, parseInt(it?.qty, 10) || 1));
+      if (!id) continue;
+      // السعر دايماً من علي إكسبريس هلأ (مش من التلفون) — أي منتج من البحث بينباع
+      let live = null;
+      try { live = await lookupProduct(env, id, customer.country); } catch { live = null; }
+      const skus = (live?.skus || []).filter((s) => s.currency === 'ILS' && s.stock > 0);
+      if (skus.length) {
+        const wantSku = String(it?.sku || '').replace(/\D/g, '');
+        const sku = skus.find((s) => s.id === wantSku) || (skus.length === 1 ? skus[0] : null);
+        if (!sku) return reply({ error: 'choose option', id }, 400);
+        const unit = sellPriceOf(sku.price);
+        if (!unit) continue;
+        items.push({
+          id, sku: sku.id, skuAttr: sku.attr, option: clean(sku.props.map((p) => `${p.name}: ${p.value}`).join(', '), 120),
+          name: clean(live.name || map.get(id)?.names?.en, 120), qty, unit, cost: sku.price, supplierLink: `https://www.aliexpress.com/item/${id}.html`
+        });
+        continue;
+      }
+      // احتياط: سعر الكتالوج المنشور
+      const p = map.get(id);
       const unit = p ? sellPriceOf(p.price) : 0;
       if (!p || !unit) continue;
-      items.push({ id: String(p.id), name: clean(p.names?.en || p.names?.ar, 120), qty, unit, cost: p.price, supplierLink: p.link });
+      items.push({ id, name: clean(p.names?.en || p.names?.ar, 120), qty, unit, cost: p.price, supplierLink: p.link });
     }
     if (!items.length) return reply({ error: 'items' }, 400);
     const subtotal = Number(items.reduce((s, i) => s + i.unit * i.qty, 0).toFixed(2));
@@ -193,6 +214,8 @@ export async function handleShop(request, env, path, reply) {
     // الكوبون بينحرق بس بعد ما الدفع ينجح (إذا الزبون ما كمّل، بيضل يقدر يستعمله)
     if (order.coupon?.nonce) await env.ORDERS.put(`used:${order.coupon.nonce}`, number, { expirationTtl: 60 * 60 * 24 * 7 });
     await env.ORDERS.put(`order:${number}`, JSON.stringify(order));
+    // الموظف بيفتح الطلبية بعلي إكسبريس فوراً (وإذا ما زبط، بيرجع يحاول كل نص ساعة)
+    try { await placeNow(env, order); } catch { /* المكتب الأوتوماتيكي بيكمّل */ }
     return reply({ number, status: 'paid', total: order.total });
   }
 

@@ -4,6 +4,7 @@
 // الرمز بيضل بالذاكرة بس، وبينطلب من جديد كل ما تفتح المكتب
 // =====================================================================
 import React, { useState } from 'react';
+import { sha256 } from '../security.js';
 import { Package, Lock, ExternalLink, RefreshCw, Truck, Check, X } from 'lucide-react';
 
 const API_URL = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
@@ -56,7 +57,13 @@ export default function Orders({ t, fmtDate, locale }) {
 
   if (!token) {
     return (
-      <form onSubmit={(e) => { e.preventDefault(); if (input.trim().length >= 24) load(input.trim()); }} className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-5 space-y-3">
+      <form onSubmit={async (e) => {
+        e.preventDefault();
+        const v = input.trim();
+        // رمز المكتب العادي (ADMIN_PIN) بيتحوّل لرمز الطلبيات، أو رمز طلبيات خاص إذا انحط
+        if (v.length >= 24) load(v);
+        else if (v.length >= 8) load(await sha256(`lumi-orders:${v}`));
+      }} className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-5 space-y-3">
         <p className="text-sm font-black text-white flex items-center gap-2"><Lock className="w-4 h-4 text-emerald-400" />{t('orders.locked')}</p>
         <input type="password" value={input} onChange={(e) => setInput(e.target.value)} autoComplete="off" placeholder={t('orders.token')}
           className="w-full bg-black/40 border border-zinc-700 rounded-xl px-3 py-2.5 text-sm text-white outline-none focus:border-emerald-400" dir="ltr" />
@@ -93,14 +100,22 @@ export default function Orders({ t, fmtDate, locale }) {
           </div>
           <ul className="space-y-1">
             {(o.items || []).map((i) => (
-              <li key={i.id} className="flex items-center justify-between gap-2 text-xs">
-                <span className="text-zinc-300 line-clamp-1">×{i.qty} {i.name}</span>
+              <li key={`${i.id}-${i.sku || ''}`} className="flex items-center justify-between gap-2 text-xs">
+                <span className="text-zinc-300 line-clamp-2">×{i.qty} {i.name}{i.option && <span className="text-amber-200"> · {i.option}</span>}</span>
                 {safeLink(i.supplierLink) && (
                   <a href={safeLink(i.supplierLink)} target="_blank" rel="noopener noreferrer" className="shrink-0 text-emerald-300 flex items-center gap-1 font-bold">{t('orders.supplier')} <ExternalLink className="w-3 h-3" /></a>
                 )}
               </li>
             ))}
           </ul>
+          {o.aeOrders?.length > 0 && !o.aePaid && (
+            <a href="https://www.aliexpress.com/p/order/index.html" target="_blank" rel="noopener noreferrer"
+              className="block rounded-xl bg-amber-400 text-black text-xs font-black p-2.5 text-center">
+              💳 {t('orders.payAe')} <span dir="ltr">#{o.aeOrders.join(', #')}</span>
+            </a>
+          )}
+          {o.aeOrders?.length > 0 && o.aePaid && <p className="text-[11px] text-sky-300">✅ {t('orders.aePaid')} <span dir="ltr">#{o.aeOrders.join(', #')}</span></p>}
+          {o.status === 'paid' && o.aeError && <p className="text-[11px] text-rose-300">⚠️ {t('orders.aeError')}: <span dir="ltr">{o.aeError}</span></p>}
           <p className="text-[11px] text-emerald-300">{t('orders.profit', { amount: money((o.items || []).reduce((s, i) => s + (i.unit - i.cost) * i.qty, 0)) })}</p>
           {['ordered', 'shipped'].includes(o.status) && (
             <div className="flex gap-2">

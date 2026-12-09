@@ -80,7 +80,7 @@ const TEXT = {
   ar: {
     'dept.shopOrders': 'قسم الطلبيات والبيع المباشر', 'dept.pricing': 'فريق التسعير', 'dept.support': 'فريق خدمة الزبائن', 'tab.orders': 'الطلبيات',
     'orders.off': 'البيع المباشر غير مفعّل بعد', 'orders.offHint': 'عندما تفعّل خدمة الطلبيات والدفع (Cloudflare + PayPal)، ستظهر هنا كل طلبيات زبائنك مع عناوينهم ورابط المورّد.',
-    'orders.locked': 'الطلبيات محمية برمز خاص', 'orders.token': 'رمز الطلبيات (ORDERS_ADMIN_TOKEN)', 'orders.open': 'افتح الطلبيات', 'orders.denied': 'الرمز غير صحيح.', 'orders.error': 'تعذّر الاتصال، حاول مرة أخرى.',
+    'orders.locked': 'الطلبيات محمية برمز خاص', 'orders.token': 'رمز المكتب', 'orders.payAe': 'بتستنى دفعك بعلي إكسبريس — اكبس هون وادفع', 'orders.aePaid': 'انطلبت وانْدفعت بعلي إكسبريس', 'orders.aeError': 'الموظف ما قدر يفتح الطلبية، بيرجع يحاول', 'orders.open': 'افتح الطلبيات', 'orders.denied': 'الرمز غير صحيح.', 'orders.error': 'تعذّر الاتصال، حاول مرة أخرى.',
     'orders.title': 'الطلبيات', 'orders.refresh': 'تحديث', 'orders.active': 'طلبيات تحتاج متابعة: {n}', 'orders.none': 'لا توجد طلبيات بعد.',
     'orders.supplier': 'اطلب من المورّد', 'orders.profit': 'ربحك من الطلبية: {amount}', 'orders.tracking': 'رقم التتبّع', 'orders.cancel': 'إلغاء',
     'orders.status.pending': 'بانتظار الدفع', 'orders.status.paid': 'مدفوعة', 'orders.status.ordered': 'طُلبت من المورّد', 'orders.status.shipped': 'في الطريق', 'orders.status.delivered': 'وصلت', 'orders.status.cancelled': 'ملغاة', 'orders.status.refunded': 'مُرجعة',
@@ -103,7 +103,7 @@ const TEXT = {
   he: {
     'dept.shopOrders': 'מחלקת הזמנות ומכירה ישירה', 'dept.pricing': 'צוות תמחור', 'dept.support': 'צוות שירות לקוחות', 'tab.orders': 'הזמנות',
     'orders.off': 'המכירה הישירה עוד לא פעילה', 'orders.offHint': 'כשתפעיל את שירות ההזמנות והתשלום (Cloudflare + PayPal), יופיעו כאן כל ההזמנות עם הכתובות וקישור לספק.',
-    'orders.locked': 'ההזמנות מוגנות בקוד מיוחד', 'orders.token': 'קוד ההזמנות (ORDERS_ADMIN_TOKEN)', 'orders.open': 'לפתוח את ההזמנות', 'orders.denied': 'הקוד שגוי.', 'orders.error': 'אין חיבור, נסה שוב.',
+    'orders.locked': 'ההזמנות מוגנות בקוד מיוחד', 'orders.token': 'קוד המשרד', 'orders.payAe': 'ממתינה לתשלום שלך ב-AliExpress — לחץ כאן ושלם', 'orders.aePaid': 'הוזמנה ושולמה ב-AliExpress', 'orders.aeError': 'העובד לא הצליח לפתוח את ההזמנה, ינסה שוב', 'orders.open': 'לפתוח את ההזמנות', 'orders.denied': 'הקוד שגוי.', 'orders.error': 'אין חיבור, נסה שוב.',
     'orders.title': 'הזמנות', 'orders.refresh': 'רענון', 'orders.active': 'הזמנות שצריכות טיפול: {n}', 'orders.none': 'עוד אין הזמנות.',
     'orders.supplier': 'להזמין מהספק', 'orders.profit': 'הרווח שלך מההזמנה: {amount}', 'orders.tracking': 'מספר מעקב', 'orders.cancel': 'ביטול',
     'orders.status.pending': 'ממתינה לתשלום', 'orders.status.paid': 'שולמה', 'orders.status.ordered': 'הוזמנה מהספק', 'orders.status.shipped': 'בדרך', 'orders.status.delivered': 'הגיעה', 'orders.status.cancelled': 'בוטלה', 'orders.status.refunded': 'הוחזרה',
@@ -126,7 +126,7 @@ const TEXT = {
   en: {
     'dept.shopOrders': 'Orders & direct sales', 'dept.pricing': 'Pricing team', 'dept.support': 'Customer care team', 'tab.orders': 'Orders',
     'orders.off': 'Direct sales are not active yet', 'orders.offHint': 'Once you turn on the orders and payment service (Cloudflare + PayPal), all your customers’ orders will show here with addresses and the supplier link.',
-    'orders.locked': 'Orders are protected by a special code', 'orders.token': 'Orders code (ORDERS_ADMIN_TOKEN)', 'orders.open': 'Open orders', 'orders.denied': 'Wrong code.', 'orders.error': 'Could not connect, try again.',
+    'orders.locked': 'Orders are protected by a special code', 'orders.token': 'Office code', 'orders.payAe': 'Waiting for your AliExpress payment — tap to pay', 'orders.aePaid': 'Ordered and paid on AliExpress', 'orders.aeError': 'Could not place the supplier order, retrying', 'orders.open': 'Open orders', 'orders.denied': 'Wrong code.', 'orders.error': 'Could not connect, try again.',
     'orders.title': 'Orders', 'orders.refresh': 'Refresh', 'orders.active': 'Orders that need attention: {n}', 'orders.none': 'No orders yet.',
     'orders.supplier': 'Order from supplier', 'orders.profit': 'Your profit on this order: {amount}', 'orders.tracking': 'Tracking number', 'orders.cancel': 'Cancel',
     'orders.status.pending': 'Awaiting payment', 'orders.status.paid': 'Paid', 'orders.status.ordered': 'Ordered from supplier', 'orders.status.shipped': 'On the way', 'orders.status.delivered': 'Delivered', 'orders.status.cancelled': 'Cancelled', 'orders.status.refunded': 'Refunded',

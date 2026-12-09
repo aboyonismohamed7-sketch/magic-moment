@@ -5,6 +5,9 @@
 import { CATEGORIES, LANGUAGES, SHIP_TO_COUNTRY, CURRENCY } from '../pipeline/config.js';
 import { handleShop } from './shop.js';
 import { toEnglish } from './translate.js';
+import { lookupProduct } from './supplier.js';
+import { sellPriceOf } from '../src/shared/pricing.js';
+import { runOrderDesk } from './orders-desk.js';
 import { modeOf, DS_SEARCH, dsSearchParams, dsProductsFrom, normalizeDsProduct } from '../pipeline/ds-map.js';
 
 const API_URL = 'https://api-sg.aliexpress.com/sync';
@@ -30,35 +33,6 @@ async function sign(params, secret) {
   const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   const sig = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(base));
   return [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, '0')).join('').toUpperCase();
-}
-
-// صور المنتج كلها (البحث بيرجّع صورة وحدة بس)
-async function productGallery(env, id, to) {
-  const data = await rawApi(env, 'aliexpress.ds.product.get', { product_id: id, ship_to_country: to, target_currency: 'USD', target_language: 'EN' });
-  const body = data?.aliexpress_ds_product_get_response ?? data;
-  const result = body?.result ?? body;
-  const raw = String(result?.ae_multimedia_info_dto?.image_urls || '');
-  return [...new Set(raw.split(';').map((u) => u.trim().replace(/^\/\//, 'https://').replace(/^http:\/\//, 'https://')).filter((u) => /^https:\/\/[\w.-]+\.(alicdn|aliexpress-media)\.com\//.test(u)))].slice(0, 10);
-}
-
-async function rawApi(env, method, biz) {
-  const params = {
-    app_key: env.ALIEXPRESS_APP_KEY,
-    method,
-    sign_method: 'sha256',
-    timestamp: Date.now().toString(),
-    format: 'json',
-    v: '2.0',
-    ...Object.fromEntries(Object.entries(biz).filter(([, v]) => v !== undefined && v !== ''))
-  };
-  if (env.ALIEXPRESS_ACCESS_TOKEN) { params.session = env.ALIEXPRESS_ACCESS_TOKEN; params.access_token = env.ALIEXPRESS_ACCESS_TOKEN; }
-  params.sign = await sign(params, env.ALIEXPRESS_APP_SECRET);
-  const res = await fetch(API_URL, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=utf-8' },
-    body: new URLSearchParams(params).toString()
-  });
-  return res.json();
 }
 
 async function callApi(env, method, biz) {
@@ -128,6 +102,11 @@ function json(body, status, origin, extra = {}) {
 }
 
 export default {
+  // موظف الطلبيات: كل نص ساعة بيفتح الطلبيات المدفوعة بعلي إكسبريس وبيجيب أرقام التتبع
+  async scheduled(event, env, ctx) {
+    if (env.ORDERS) ctx.waitUntil(runOrderDesk(env));
+  },
+
   async fetch(request, env, ctx) {
     const allowed = env.ALLOWED_ORIGIN || '';
     const origin = request.headers.get('Origin') || '';
@@ -154,20 +133,17 @@ export default {
     }
 
     if (request.method !== 'GET') return json({ error: 'method' }, 405, corsOrigin);
-    if (url.pathname === '/images') {
+    // صور المنتج + خياراته (لون/مقاس) بسعر البيع — البحث بيجيب صورة وحدة بس
+    if (url.pathname === '/images' || url.pathname === '/quote') {
       const id = url.searchParams.get('id') || '';
       const to = /^[A-Z]{2}$/.test(url.searchParams.get('to') || '') ? url.searchParams.get('to') : SHIP_TO_COUNTRY;
       if (!/^\d{6,20}$/.test(id)) return json({ error: 'id' }, 400, corsOrigin);
-      const key = new Request(`https://cache.local/images?id=${id}&to=${to}`);
-      const hit = await caches.default.match(key);
-      if (hit) return new Response(await hit.text(), { headers: { ...Object.fromEntries(hit.headers), 'Access-Control-Allow-Origin': corsOrigin } });
       try {
-        const images = await productGallery(env, id, to);
-        const response = json({ images }, 200, corsOrigin, { 'Cache-Control': 'public, max-age=86400' });
-        if (images.length) ctx.waitUntil(caches.default.put(key, response.clone()));
-        return response;
+        const p = await lookupProduct(env, id, to);
+        const skus = p.skus.filter((s) => s.currency === 'ILS').map((s) => ({ id: s.id, price: sellPriceOf(s.price), stock: s.stock, props: s.props.map(({ name, value, image }) => ({ name, value, image: /^https:\/\/[\w.-]+\.(alicdn|aliexpress-media)\.com\//.test(image) ? image : '' })), image: s.image }));
+        return json({ images: p.images, skus }, 200, corsOrigin, { 'Cache-Control': 'public, max-age=900' });
       } catch {
-        return json({ images: [] }, 200, corsOrigin, { 'Cache-Control': 'no-store' });
+        return json({ images: [], skus: [] }, 200, corsOrigin, { 'Cache-Control': 'no-store' });
       }
     }
     if (url.pathname !== '/products') return json({ error: 'not found' }, 404, corsOrigin);

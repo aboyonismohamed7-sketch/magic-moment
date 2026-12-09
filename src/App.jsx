@@ -338,17 +338,49 @@ function ProductDetail({ p }) {
   const boxed = inBox(p);
   const off = discountOf(p);
   const fav = favorites.includes(p.id);
-  // البحث بيجيب صورة وحدة، فلما الزبون يفتح المنتج بنجيب كل صوره
+  // البحث بيجيب صورة وحدة، فلما الزبون يفتح المنتج بنجيب كل صوره + ألوانه ومقاساته
+  const baseId = String(p.pid || p.id);
   useEffect(() => {
-    if (!API_URL || (p.images || []).length > 2 || !/^\d{6,20}$/.test(String(p.id))) return undefined;
+    if (!API_URL || !/^\d{6,20}$/.test(baseId)) return undefined;
+    if (!SHOP && (p.images || []).length > 2) return undefined;
     let alive = true;
-    fetch(`${API_URL}/images?${new URLSearchParams({ id: String(p.id), to: shipTo || 'IL' })}`)
-      .then((r) => (r.ok ? r.json() : { images: [] }))
-      .then((d) => { if (alive) setGallery({ id: p.id, images: (d.images || []).filter((u) => typeof u === 'string' && u.startsWith('https://')) }); })
+    fetch(`${API_URL}/quote?${new URLSearchParams({ id: baseId, to: shipTo || 'IL' })}`)
+      .then((r) => (r.ok ? r.json() : {}))
+      .then((d) => {
+        if (!alive) return;
+        const skus = (Array.isArray(d.skus) ? d.skus : []).filter((k) => /^\d{1,30}$/.test(String(k.id)) && k.price > 0 && Array.isArray(k.props)).slice(0, 300);
+        setGallery({ id: p.id, images: (d.images || []).filter((u) => typeof u === 'string' && u.startsWith('https://')), skus });
+      })
       .catch(() => {});
     return () => { alive = false; };
-  }, [p.id, shipTo]);
+  }, [baseId, shipTo]);
   const images = useMemo(() => [...new Set([...(p.images || []), ...(gallery.id === p.id ? gallery.images : [])])].slice(0, 10), [p, gallery]);
+
+  // الخيارات (لون، مقاس...)
+  const skus = SHOP && gallery.id === p.id ? (gallery.skus || []) : [];
+  const optionNames = useMemo(() => [...new Set(skus.flatMap((k) => k.props.map((x) => x.name)))].slice(0, 4), [skus]);
+  const [picked, setPicked] = useState({});
+  useEffect(() => setPicked({}), [p.id]);
+  const valuesOf = (name) => {
+    const seen = new Map();
+    for (const k of skus) for (const x of k.props) if (x.name === name && !seen.has(x.value)) seen.set(x.value, typeof x.image === 'string' && x.image.startsWith('https://') ? x.image : '');
+    return [...seen.entries()].slice(0, 40);
+  };
+  const chosen = skus.length === 1 ? skus[0]
+    : skus.find((k) => optionNames.every((n) => k.props.some((x) => x.name === n && x.value === picked[n]))) || null;
+  const available = (name, value) => skus.some((k) => k.stock > 0 && k.props.some((x) => x.name === name && x.value === value)
+    && optionNames.every((n) => n === name || !picked[n] || k.props.some((x) => x.name === n && x.value === picked[n])));
+  const shownPrice = chosen ? chosen.price : p.price;
+  const cartItem = () => {
+    if (!skus.length) return p;
+    if (!chosen) return null;
+    const label = chosen.props.map((x) => x.value).join(' / ');
+    return { ...p, id: `${baseId}-s${chosen.id}`, pid: baseId, sku: String(chosen.id), skuLabel: label, price: chosen.price, images: chosen.image ? [chosen.image, ...images] : images };
+  };
+  const needOption = () => {
+    showToast(t('pd.chooseFirst'));
+    document.getElementById('pd-options')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  };
   const SECTIONS = ['overview', 'reviews', 'description', 'recommended'];
 
   // منتجات مشابهة: نفس القسم أولاً (الأكثر مبيعاً)، وبعدين الباقي
@@ -440,9 +472,9 @@ function ProductDetail({ p }) {
 
           <div className={`${card} space-y-1.5`}>
             <div className="flex items-end gap-2 flex-wrap">
-              <span className="text-3xl font-black text-rose-600">{fmtPrice(p.price, p.currency)}</span>
-              {off > 0 && <span className="text-sm text-zinc-400 line-through">{fmtPrice(p.originalPrice, p.currency)}</span>}
-              {off > 0 && <span className="text-xs font-black bg-rose-600 text-white px-1.5 py-0.5 rounded" dir="ltr">-{fmtNum(off)}%</span>}
+              <span className="text-3xl font-black text-rose-600">{fmtPrice(shownPrice, p.currency)}</span>
+              {off > 0 && !chosen && <span className="text-sm text-zinc-400 line-through">{fmtPrice(p.originalPrice, p.currency)}</span>}
+              {off > 0 && !chosen && <span className="text-xs font-black bg-rose-600 text-white px-1.5 py-0.5 rounded" dir="ltr">-{fmtNum(off)}%</span>}
             </div>
             {(p.trending || p.priceDrop > 0) && (
               <div className="flex gap-1.5">
@@ -458,6 +490,29 @@ function ProductDetail({ p }) {
             {p.tagline?.[lang] && <p className="text-xs font-bold text-orange-700">{p.tagline[lang]}</p>}
             {!SHOP && <p className="text-[11px] text-zinc-500">{t('product.priceNote')}</p>}
           </div>
+
+          {optionNames.length > 0 && (
+            <div id="pd-options" className={`${card} space-y-3`}>
+              {optionNames.map((name) => (
+                <div key={name} className="space-y-1.5">
+                  <p className="text-xs font-black text-zinc-900">{name}{picked[name] && <span className="font-bold text-zinc-500">: {picked[name]}</span>}</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {valuesOf(name).map(([value, img]) => {
+                      const on = picked[name] === value;
+                      const ok = available(name, value);
+                      return (
+                        <button key={value} disabled={!ok} onClick={() => setPicked((x) => ({ ...x, [name]: on ? undefined : value }))}
+                          className={`flex items-center gap-1.5 rounded-lg border-2 px-2 py-1 text-[12px] font-bold ${on ? 'border-zinc-900 bg-zinc-50' : 'border-zinc-200'} ${ok ? 'text-zinc-800' : 'text-zinc-300 line-through'}`}>
+                          {img && <img src={img} alt="" referrerPolicy="no-referrer" className="w-8 h-8 rounded object-cover" />}
+                          <span className="max-w-[9rem] truncate">{value}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
 
           <div className={`${card} space-y-2`}>
             <p className="flex items-start gap-2 text-xs text-zinc-700"><ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />{t(SHOP ? 'shop.secure' : 'product.secure')}</p>
@@ -581,8 +636,8 @@ function ProductDetail({ p }) {
         </button>
         {SHOP ? (
           <>
-            <button onClick={() => addToCart(p)} className="flex-1 py-3 rounded-full border-2 border-zinc-900 text-zinc-900 font-black text-[13px]">{t('shop.addToCart')}</button>
-            <button onClick={() => { addToCart(p, true); setSelected(null); go('checkout'); }} className="flex-1 py-3 rounded-full bg-rose-600 text-white font-black text-[13px]">{t('shop.buyNow')}</button>
+            <button onClick={() => { const it = cartItem(); if (it) addToCart(it); else needOption(); }} className="flex-1 py-3 rounded-full border-2 border-zinc-900 text-zinc-900 font-black text-[13px]">{t('shop.addToCart')}</button>
+            <button onClick={() => { const it = cartItem(); if (!it) { needOption(); return; } addToCart(it, true); setSelected(null); go('checkout'); }} className="flex-1 py-3 rounded-full bg-rose-600 text-white font-black text-[13px]">{t('shop.buyNow')}</button>
           </>
         ) : (
           <>
@@ -1338,7 +1393,7 @@ function CheckoutTab() {
       const res = await fetch(`${API_URL}/checkout`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ lang, customer: form, items: boxItems.map((p) => ({ id: p.id, qty: qtyOf(p) })), ...(couponOff > 0 ? { coupon: coupon.token } : {}) })
+        body: JSON.stringify({ lang, customer: form, items: boxItems.map((p) => ({ id: p.pid || p.id, ...(p.sku ? { sku: p.sku } : {}), qty: qtyOf(p) })), ...(couponOff > 0 ? { coupon: coupon.token } : {}) })
       });
       const data = await res.json();
       const url = new URL(String(data?.approveUrl || ''));
@@ -1371,7 +1426,7 @@ function CheckoutTab() {
         {boxItems.map((p) => (
           <div key={p.id} className="flex items-center gap-2.5">
             <span className="w-11 h-11 rounded-lg overflow-hidden bg-white shrink-0"><ProductImage product={p} alt="" className="w-full h-full" /></span>
-            <p className="flex-1 text-xs text-zinc-700 line-clamp-2">{nameOf(p)}</p>
+            <p className="flex-1 text-xs text-zinc-700 line-clamp-2">{nameOf(p)}{p.skuLabel && <span className="block text-[11px] font-bold text-zinc-500">{p.skuLabel}</span>}</p>
             <span className="text-xs text-zinc-500" dir="ltr">×{fmtNum(qtyOf(p))}</span>
             <span className="text-sm font-black text-zinc-900">{fmtPrice((p.price || 0) * qtyOf(p), p.currency)}</span>
           </div>
@@ -1396,6 +1451,7 @@ function CheckoutTab() {
           <input className={field} value={form.zip} onChange={set('zip')} placeholder={t('shop.zip')} autoComplete="postal-code" dir="ltr" />
         </div>
         <input className={field} value={form.address} onChange={set('address')} placeholder={t('shop.address')} autoComplete="street-address" />
+        <p className="text-[11px] text-zinc-500">{t('shop.latinHint')}</p>
         <textarea className={field} rows={2} value={form.notes} onChange={set('notes')} placeholder={t('shop.notes')} />
         <p className="text-[11px] text-zinc-500 flex items-start gap-1.5"><Lock className="w-3.5 h-3.5 shrink-0 mt-0.5" />{t('shop.privacy')} <a href="./privacy.html" className="underline">{t('footer.privacy')}</a></p>
       </section>
@@ -1668,6 +1724,7 @@ function GiftBoxTab() {
                 </button>
                 <div className="flex-1 min-w-0">
                   <p className="text-xs text-zinc-800 line-clamp-2">{nameOf(p)}</p>
+                  {p.skuLabel && <p className="text-[11px] font-bold text-zinc-500 truncate">{p.skuLabel}</p>}
                   <p className="text-sm font-black text-rose-600">{fmtPrice(p.price, p.currency)}</p>
                 </div>
                 {SHOP ? (

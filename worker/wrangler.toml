@@ -6,6 +6,10 @@ compatibility_date = "2026-11-01"
 [ai]
 binding = "AI"
 
+# موظف الطلبيات بيشتغل كل نص ساعة
+[triggers]
+crons = ["*/30 * * * *"]
+
 [vars]
 # الموقع الوحيد المسموحله يستعمل خدمة البحث
 ALLOWED_ORIGIN = "https://aboyonismohamed7-sketch.github.io"

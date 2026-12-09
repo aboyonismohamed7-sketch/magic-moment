@@ -70,7 +70,9 @@ export function sanitizeProduct(p) {
     images: (Array.isArray(p.images) ? p.images : []).map(safeImage).filter(Boolean).slice(0, 8),
     videos: (Array.isArray(p.videos) ? p.videos : []).map(safeVideo).filter(Boolean).slice(0, 2),
     link,
-    commissionRate: clampNum(p.commissionRate, 0, 1)
+    commissionRate: clampNum(p.commissionRate, 0, 1),
+    // الخيار اللي اختاره الزبون (لون/مقاس)
+    ...(/^\d{6,20}$/.test(String(p.pid || '')) && /^\d{1,30}$/.test(String(p.sku || '')) ? { pid: String(p.pid), sku: String(p.sku), skuLabel: clampText(p.skuLabel, 80) } : {})
   };
 }
 
