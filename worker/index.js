@@ -14,7 +14,8 @@ const API_URL = 'https://api-sg.aliexpress.com/sync';
 const PAGE_SIZE = 20;
 const MAX_PAGE = 20000; // تصفّح بلا نهاية: كل الأقسام × صفحات كثيرة
 // علي إكسبريس بيعطي لحد ~40 صفحة لكل ترتيب، فبنلف على 4 ترتيبات = 160 صفحة لكل بحث
-const SORTS = ['orders,desc', 'comments,desc', 'min_price,asc', 'min_price,desc'];
+// أول ترتيب = حسب الصلة بالبحث (زي علي إكسبريس)، بعدين الأكثر مبيعاً، الأحسن تقييم، الأرخص، الأغلى
+const SORTS = ['', 'orders,desc', 'comments,desc', 'min_price,asc', 'min_price,desc'];
 const CAP = 40;
 const MAX_DEPTH = CAP * SORTS.length;
 // كلمات بنزيدها على البحث عشان نوصل لمنتجات أكثر من نفس النوع

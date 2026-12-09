@@ -159,6 +159,10 @@ jobs:
             n=$(curl -s -m 40 -H "Origin: https://aboyonismohamed7-sketch.github.io" "https://magic-moment-api.lumi-shop.workers.dev/products?q=tools&to=IL&page=$pg" | jq -c '{n: (.products|length), more: .hasMore, page: .page}')
             echo "::notice title=search-check::tools page $pg -> $n"
           done
+          for w in home phone%20case; do
+            r=$(curl -s -m 40 -H "Origin: https://aboyonismohamed7-sketch.github.io" "https://magic-moment-api.lumi-shop.workers.dev/products?q=$w&to=IL&lang=en&page=1" | jq -r '[.products[0:4][].names.en[0:40]] | join(" || ")')
+            echo "::notice title=search-check::relevance $w -> $r"
+          done
           for pg in 2 95 300; do
             n=$(curl -s -m 40 -H "Origin: https://aboyonismohamed7-sketch.github.io" "https://magic-moment-api.lumi-shop.workers.dev/products?to=IL&page=$pg" | jq -c '{n: (.products|length), more: .hasMore}')
             echo "::notice title=search-check::browse page $pg -> $n"

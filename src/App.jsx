@@ -1207,10 +1207,13 @@ function StoreTab() {
 
   // البحث المحلي: بيدوّر بأسماء المنتج باللغات الثلاث
   const localMatches = useMemo(() => {
-    const needle = q.toLowerCase();
+    // البحث بيروح لعلي إكسبريس (نتايج حسب الصلة زي موقعهم). بدون اتصال: بحث محلي بكلمات كاملة
+    if (q && API_URL) return [];
+    const needle = q.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const re = needle ? new RegExp(`(^|[^\\p{L}])${needle}(s|es)?(?![\\p{L}])`, 'iu') : null;
     const list = [...products].sort((a, b) => Number(b.season) - Number(a.season)).filter((p) =>
       (category === 'all' || p.category === category) &&
-      (!needle || Object.values(p.names).some((n) => n.toLowerCase().includes(needle))));
+      (!re || re.test(p.names[lang] || '') || re.test(p.names.en || '')));
     if (category !== 'all' || needle) return list;
     // الصفحة الرئيسية زي علي إكسبريس: الأقسام متداخلة (مش كل قسم لحاله)
     const byCat = new Map();
@@ -1219,7 +1222,7 @@ function StoreTab() {
     const mixed = [];
     while (mixed.length < list.length) for (const qu of queues) if (qu.length) mixed.push(qu.shift());
     return mixed;
-  }, [products, category, q]);
+  }, [products, category, q, lang]);
 
   // كل ما تغيّر البحث أو القسم أو اللغة، بنبلّش من الأول
   useEffect(() => { setExtra([]); setPage(0); setHasMore(Boolean(API_URL)); setLocalCount(PAGE_SIZE); setPhase('main'); setFails(0); }, [q, category, lang, shipTo]);

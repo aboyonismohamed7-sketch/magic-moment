@@ -21,7 +21,7 @@ export function dsSearchParams({ keywords, language = 'EN', currency, shipTo, pa
     local: DS_LOCALES[String(language).toUpperCase()] || 'en_US',
     countryCode: shipTo,
     currency,
-    sortBy,
+    ...(sortBy ? { sortBy } : {}),
     pageIndex: page,
     pageSize: Math.min(20, Math.max(1, pageSize))
   };
