@@ -730,6 +730,12 @@ function ProductCard({ p }) {
   );
 }
 
+// رقم عشوائي ثابت لكل "خلطة" (نفس الـ seed = نفس الترتيب، عشان ما يتنطط وهو بيتمرّر)
+function seeded(seed) {
+  let a = Math.floor(seed * 2 ** 31) || 1;
+  return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+
 // عرض المنتجات بعمودين متدرّجين (زي "More to love" بعلي إكسبريس)
 function Masonry({ items }) {
   const cols = typeof window !== 'undefined' && window.innerWidth >= 1024 ? 4 : typeof window !== 'undefined' && window.innerWidth >= 640 ? 3 : 2;
@@ -1208,7 +1214,10 @@ function OccasionReminder() {
 function StoreTab() {
   const { t, fmtNum, fmtPrice, catalog, products, category, query, lang, canInstall, install, go, openProduct, nameOf, setPrizeOpen, shipTo, loadNextPart, moreParts } = useApp();
   const [extra, setExtra] = useState([]);      // منتجات إضافية من البحث المباشر
-  const [page, setPage] = useState(0);
+  // كل ما يسحب الشاشة لتحت (أو يفتح التطبيق) بتنخلط المنتجات من جديد
+  const [seed, setSeed] = useState(() => Math.random());
+  const browseStart = (sd) => Math.floor(sd * 400); // بداية مختلفة بالمنتجات المباشرة كل مرة
+  const [page, setPage] = useState(() => browseStart(seed));
   const [hasMore, setHasMore] = useState(true);
   const [loading, setLoading] = useState(false);
   // لما نتايج البحث تخلص، بنكمّل بمنتجات ممكن تعجبه (زي تيمو) — القائمة ما بتخلص
@@ -1231,18 +1240,23 @@ function StoreTab() {
     const list = [...products].sort((a, b) => Number(b.season) - Number(a.season)).filter((p) =>
       (category === 'all' || p.category === category) &&
       (!re || re.test(p.names[lang] || '') || re.test(p.names.en || '')));
-    if (category !== 'all' || needle) return list;
+    if (needle) return list;
+    // خلطة جديدة كل مرة: الأفضل بيضل قريب من فوق بس بترتيب مختلف
+    const rnd = seeded(seed);
+    const score = new Map(list.map((p, i) => [p.id, i * (0.35 + rnd() * 1.3)]));
+    list.sort((a, b) => score.get(a.id) - score.get(b.id));
+    if (category !== 'all') return list;
     // الصفحة الرئيسية زي علي إكسبريس: الأقسام متداخلة (مش كل قسم لحاله)
     const byCat = new Map();
     for (const p of list) { if (!byCat.has(p.category)) byCat.set(p.category, []); byCat.get(p.category).push(p); }
-    const queues = [...byCat.values()];
+    const queues = [...byCat.values()].sort(() => rnd() - 0.5);
     const mixed = [];
     while (mixed.length < list.length) for (const qu of queues) if (qu.length) mixed.push(qu.shift());
     return mixed;
-  }, [products, category, q, lang]);
+  }, [products, category, q, lang, seed]);
 
   // كل ما تغيّر البحث أو القسم أو اللغة، بنبلّش من الأول
-  useEffect(() => { setExtra([]); setPage(0); setHasMore(Boolean(API_URL)); setLocalCount(PAGE_SIZE); setPhase('main'); setFails(0); }, [q, category, lang, shipTo, sortBy]);
+  useEffect(() => { setExtra([]); setPage(q ? 0 : browseStart(seed)); setHasMore(Boolean(API_URL)); setLocalCount(PAGE_SIZE); setPhase('main'); setFails(0); }, [q, category, lang, shipTo, sortBy, seed]);
 
   const loadMore = useCallback(async () => {
     if (localCount < localMatches.length) { setLocalCount((c) => c + PAGE_SIZE); return; }
@@ -1298,8 +1312,38 @@ function StoreTab() {
   const maxOff = deals.length ? discountOf(deals[0]) : 0;
   const top = [...products].sort((a, b) => (b.sales || 0) - (a.sales || 0)).slice(0, 3);
 
+  // اسحب لتحت من أعلى الصفحة = منتجات جديدة (زي تطبيقات التسوق)
+  const [pull, setPull] = useState(0);
+  const pullStart = useRef(null);
+  useEffect(() => {
+    const down = (e) => { pullStart.current = window.scrollY <= 0 ? e.touches[0].clientY : null; };
+    const move = (e) => {
+      if (pullStart.current == null) return;
+      const d = e.touches[0].clientY - pullStart.current;
+      setPull(d > 0 && window.scrollY <= 0 ? Math.min(110, d * 0.5) : 0);
+    };
+    const up = () => {
+      setPull((d) => {
+        if (d >= 70) { setSeed(Math.random()); try { navigator.vibrate?.(15); } catch { /* */ } }
+        return 0;
+      });
+      pullStart.current = null;
+    };
+    window.addEventListener('touchstart', down, { passive: true });
+    window.addEventListener('touchmove', move, { passive: true });
+    window.addEventListener('touchend', up);
+    return () => { window.removeEventListener('touchstart', down); window.removeEventListener('touchmove', move); window.removeEventListener('touchend', up); };
+  }, []);
+
   return (
     <div className="py-3 space-y-3">
+      {pull > 0 && (
+        <div className="flex justify-center -mb-1" style={{ height: pull * 0.6 }}>
+          <span className={`self-end w-9 h-9 rounded-full bg-white shadow flex items-center justify-center ${pull >= 70 ? 'text-rose-600' : 'text-zinc-400'}`}>
+            <RefreshCw className="w-5 h-5" style={{ transform: `rotate(${pull * 4}deg)` }} />
+          </span>
+        </div>
+      )}
       {canInstall && !q && (
         <div className="mx-3 rounded-2xl bg-white p-3 flex items-center gap-3 shadow-[0_1px_3px_rgba(0,0,0,.05)]">
           <Smartphone className="w-6 h-6 text-orange-700 shrink-0" />

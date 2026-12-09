@@ -52,3 +52,6 @@ input[type='search']::-webkit-search-cancel-button { display: none; }
 .animate-glowRing { animation: glowRing 1.8s ease-in-out infinite; }
 .animate-bulbs { animation: bulbs .9s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .animate-confetti, .animate-glowRing, .animate-bulbs { animation: none; } }
+
+/* سحب لتحت = منتجات جديدة (منطقنا إحنا، بدل تحديث المتصفح) */
+html, body { overscroll-behavior-y: contain; }
