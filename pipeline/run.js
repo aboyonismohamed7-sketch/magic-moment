@@ -143,6 +143,7 @@ async function main() {
   const manualProducts = manualStore.products.map(({ failCount, ...p }) => p);
   const seasonMeta = season ? { id: season.id, date: season.date } : null;
 
+  console.log(`::notice title=aliexpress::mode=${MODE} keys=${hasAliExpressKeys() ? 'yes' : 'no'}`);
   if (!hasAliExpressKeys()) {
     const preKeys = new Set(['seasonPlanner', 'healthMonitor', 'linkCleaner']);
     for (const id of STAFF) { if (preKeys.has(id)) continue; E[id].log('waitingKeys'); E[id].done(0, 'waiting'); }
@@ -174,7 +175,7 @@ async function main() {
         const found = await hotProducts({ keywords: kw, language: LANGUAGES.en, currency: CURRENCY, shipTo: SHIP_TO_COUNTRY });
         queries++;
         for (const it of found) items.push({ id: String(it.product_id), category: cat.id, en: it });
-      } catch (err) { E.scout.log('error', { message: `${kw}: ${err.message}` }); }
+      } catch (err) { E.scout.log('error', { message: `${kw}: ${err.message}` }); if (!globalThis.__aeWarned) { globalThis.__aeWarned = 1; console.log(`::warning title=scout::${String(err.message).slice(0, 300)}`); } }
     }
   }
   // كلمات الموسم من جنى
@@ -184,10 +185,11 @@ async function main() {
         const found = await hotProducts({ keywords: kw, language: LANGUAGES.en, currency: CURRENCY, shipTo: SHIP_TO_COUNTRY });
         queries++;
         for (const it of found) items.push({ id: String(it.product_id), category: 'girls', en: it, season: true });
-      } catch (err) { E.scout.log('error', { message: `${kw}: ${err.message}` }); }
+      } catch (err) { E.scout.log('error', { message: `${kw}: ${err.message}` }); if (!globalThis.__aeWarned) { globalThis.__aeWarned = 1; console.log(`::warning title=scout::${String(err.message).slice(0, 300)}`); } }
     }
   }
 
+  console.log(`::notice title=scout::queries=${queries} items=${items.length}`);
   // طلبات البحث الخاصة من صاحب المتجر
   for (const r of requests) {
     try {
