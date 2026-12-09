@@ -20,6 +20,9 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DATA_DIR = path.join(ROOT, 'public', 'data');
 const VIDEO_DIR = path.join(ROOT, 'public', 'videos');
 const PRODUCTS_FILE = path.join(DATA_DIR, 'products.json');
+// كل كلمة بحث: كم صفحة نجيب (20 منتج بالصفحة) — أكثر صفحات = واجهة أكبر
+const SCOUT_PAGES = MODE === 'dropship' ? [1, 2, 3] : [1];
+const SHOP_CHUNK = 400; // التطبيق بيحمّل الواجهة على دفعات عشان يضل سريع
 // تقارير المكتب (team-status, history) صارت بـ .office وبتتشفّر بآخر الدوام
 const MANUAL_FILE = path.join(DATA_DIR, 'manual-products.json');
 
@@ -170,9 +173,9 @@ async function main() {
   let items = [];
   let queries = 0;
   for (const cat of CATEGORIES) {
-    for (const kw of cat.keywords) {
+    for (const kw of cat.keywords) for (const page of SCOUT_PAGES) {
       try {
-        const found = await hotProducts({ keywords: kw, language: LANGUAGES.en, currency: CURRENCY, shipTo: SHIP_TO_COUNTRY });
+        const found = await hotProducts({ keywords: kw, language: LANGUAGES.en, currency: CURRENCY, shipTo: SHIP_TO_COUNTRY, page });
         queries++;
         for (const it of found) items.push({ id: String(it.product_id), category: cat.id, en: it });
       } catch (err) { E.scout.log('error', { message: `${kw}: ${err.message}` }); if (!globalThis.__aeWarned) { globalThis.__aeWarned = 1; console.log(`::warning title=scout::${String(err.message).slice(0, 300)}`); } }
@@ -280,9 +283,10 @@ async function main() {
   for (const [lang, code] of Object.entries(LANGUAGES)) {
     if (lang === 'en') continue;
     for (const cat of CATEGORIES) {
-      for (const kw of cat.keywords) {
+      // العربي والعبري لكل الصفحات، باقي اللغات الصفحة الأولى (والباقي بالإنجليزي)
+      for (const kw of cat.keywords) for (const page of (['ar', 'he'].includes(lang) ? SCOUT_PAGES : [1])) {
         try {
-          const found = await hotProducts({ keywords: kw, language: code, currency: CURRENCY, shipTo: SHIP_TO_COUNTRY });
+          const found = await hotProducts({ keywords: kw, language: code, currency: CURRENCY, shipTo: SHIP_TO_COUNTRY, page });
           for (const it of found) {
             const n = names.get(String(it.product_id));
             if (n && it.product_title) n[lang] = it.product_title;
@@ -459,6 +463,13 @@ async function main() {
     };
   });
 
+  // كل منتج بالواجهة لازم يكون إله أكثر من صورة
+  if (MODE === 'dropship') {
+    const before = products.length;
+    products = products.filter((p) => p.images.length >= 2);
+    console.log(`::notice title=gallery::multi-photo products=${products.length} (dropped ${before - products.length} with one photo)`);
+  }
+
   // منتجاتك اليدوية دايماً بأول المتجر
   const autoIds = new Set(products.map((p) => p.link));
   products = [...manualProducts.filter((p) => !autoIds.has(p.link)), ...products];
@@ -467,7 +478,7 @@ async function main() {
   E.securityGuard.start();
   const beforeSec = products.length;
   products = products.filter((p) => isAliLink(p.link) && p.images.every(isHttps) && p.videos.every((v) => /^videos\/[A-Za-z0-9_-]+\.mp4$/.test(v)));
-  const output = JSON.stringify({ generatedAt: now, demo: false, season: seasonMeta, products }, null, 2);
+  const output = JSON.stringify({ generatedAt: now, demo: false, season: seasonMeta, products });
   const leaks = SECRET_PATTERNS.filter((secret) => output.includes(secret)).length;
   E.securityGuard.log('secured', { checked: beforeSec, removed: beforeSec - products.length, leaks });
   E.securityGuard.done(products.length, leaks ? 'error' : 'done');
@@ -489,6 +500,14 @@ async function main() {
   } else if (products.length) {
     await fs.mkdir(DATA_DIR, { recursive: true });
     await fs.writeFile(PRODUCTS_FILE, output);
+    // نسخة التطبيق: دفعات صغيرة (الأولى بتنزل فوراً، والباقي لما الزبون ينزل لتحت)
+    for (const f of await fs.readdir(DATA_DIR)) if (/^shop-\d+\.json$/.test(f)) await fs.unlink(path.join(DATA_DIR, f));
+    const parts = Math.max(1, Math.ceil(products.length / SHOP_CHUNK));
+    for (let i = 0; i < parts; i++) {
+      const chunk = products.slice(i * SHOP_CHUNK, (i + 1) * SHOP_CHUNK);
+      const meta = i === 0 ? { generatedAt: now, demo: false, season: seasonMeta, parts, total: products.length } : {};
+      await fs.writeFile(path.join(DATA_DIR, `shop-${i + 1}.json`), JSON.stringify({ ...meta, products: chunk }));
+    }
     E.publisher.log('published', { total: products.length, added, removed });
     E.publisher.done(products.length);
   } else {

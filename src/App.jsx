@@ -1164,7 +1164,7 @@ function OccasionReminder() {
 }
 
 function StoreTab() {
-  const { t, fmtNum, fmtPrice, catalog, products, category, query, lang, canInstall, install, go, openProduct, nameOf, setPrizeOpen, shipTo } = useApp();
+  const { t, fmtNum, fmtPrice, catalog, products, category, query, lang, canInstall, install, go, openProduct, nameOf, setPrizeOpen, shipTo, loadNextPart, moreParts } = useApp();
   const [extra, setExtra] = useState([]);      // منتجات إضافية من البحث المباشر
   const [page, setPage] = useState(0);
   const [hasMore, setHasMore] = useState(true);
@@ -1186,6 +1186,8 @@ function StoreTab() {
 
   const loadMore = useCallback(async () => {
     if (localCount < localMatches.length) { setLocalCount((c) => c + PAGE_SIZE); return; }
+    // باقي الواجهة قبل البحث المباشر
+    if (moreParts) { await loadNextPart(); return; }
     if (!API_URL || loading || !hasMore) return;
     setLoading(true);
     try {
@@ -1207,7 +1209,7 @@ function StoreTab() {
     } finally {
       setLoading(false);
     }
-  }, [localCount, localMatches.length, loading, hasMore, page, lang, category, q, products, shipTo]);
+  }, [localCount, localMatches.length, loading, hasMore, page, lang, category, q, products, shipTo, moreParts, loadNextPart]);
 
   // تحميل تلقائي لما توصل لآخر الصفحة (تمرير بلا نهاية)
   useEffect(() => {
@@ -1223,7 +1225,7 @@ function StoreTab() {
   const flagged = products.filter((p) => p.deal);
   const deals = (flagged.length ? flagged : products.filter((p) => discountOf(p) > 0))
     .sort((a, b) => discountOf(b) - discountOf(a)).slice(0, 12);
-  const finished = !loading && (!API_URL || !hasMore) && localCount >= localMatches.length;
+  const finished = !loading && !moreParts && (!API_URL || !hasMore) && localCount >= localMatches.length;
   const maxOff = deals.length ? discountOf(deals[0]) : 0;
   const top = [...products].sort((a, b) => (b.sales || 0) - (a.sales || 0)).slice(0, 3);
 
@@ -2152,11 +2154,29 @@ export default function App() {
   // --- البيانات من الفريق ---
   const [catalog, setCatalog] = useState(null);
   useEffect(() => {
-    fetch('./data/products.json', { cache: 'no-store' })
-      .then((r) => r.json())
-      .then((d) => setCatalog({ demo: Boolean(d.demo), season: sanitizeSeason(d.season), products: shopify(sanitizeList(d.products)) }))
+    // الواجهة على دفعات: الأولى فوراً، والباقي لما الزبون ينزل لتحت (التطبيق بيضل خفيف)
+    fetch('./data/shop-1.json', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : fetch('./data/products.json', { cache: 'no-store' }).then((x) => x.json())))
+      .then((d) => setCatalog({ demo: Boolean(d.demo), season: sanitizeSeason(d.season), products: shopify(sanitizeList(d.products)), parts: Math.min(20, Math.max(1, parseInt(d.parts, 10) || 1)), loaded: 1 }))
       .catch(() => setCatalog({ products: [] }));
   }, []);
+  const partLoading = useRef(false);
+  const loadNextPart = useCallback(async () => {
+    if (!catalog || partLoading.current || (catalog.loaded || 1) >= (catalog.parts || 1)) return false;
+    partLoading.current = true;
+    try {
+      const next = (catalog.loaded || 1) + 1;
+      const d = await fetch(`./data/shop-${next}.json`, { cache: 'no-store' }).then((r) => r.json());
+      const more = shopify(sanitizeList(d.products));
+      setCatalog((c) => {
+        const seen = new Set(c.products.map((p) => p.id));
+        return { ...c, loaded: next, products: [...c.products, ...more.filter((p) => !seen.has(p.id))] };
+      });
+      return true;
+    } catch { setCatalog((c) => ({ ...c, parts: c.loaded || 1 })); return false; }
+    finally { partLoading.current = false; }
+  }, [catalog]);
+  const moreParts = Boolean(catalog) && (catalog.loaded || 1) < (catalog.parts || 1);
   const products = catalog?.products || [];
   const isDemo = Boolean(catalog?.demo);
   const nameOf = (p) => p.names?.[lang] || p.names?.en || '';
@@ -2356,7 +2376,7 @@ export default function App() {
   // =====================================================================
   // الهيكل
   // =====================================================================
-  const ctx = { t, lang, dir, BackIcon, fmtNum, fmtPrice, fmtDate, catalog, products, isDemo, nameOf, category, setCategory, favorites, favItems, setLang, toggleFavorite, buy, openProduct, go, fileRef, uploadedImage, message, setMessage, shownMessage, visible, setSelected, showToast, query, canInstall, install, currency, setCurrency, availableCurrencies, boxItems, inBox, toggleBox, removeFromBox, clearBox, addManyToBox, advisorWho, setAdvisorWho, qtyOf, setQty, addToCart, orderDone, history, clearHistory, myOrders , coupon, saveCoupon, setPrizeOpen, shipTo, setShipTo, profileName, setProfileName};
+  const ctx = { t, lang, dir, BackIcon, fmtNum, fmtPrice, fmtDate, catalog, products, isDemo, nameOf, category, setCategory, favorites, favItems, setLang, toggleFavorite, buy, openProduct, go, fileRef, uploadedImage, message, setMessage, shownMessage, visible, setSelected, showToast, query, canInstall, install, currency, setCurrency, availableCurrencies, boxItems, inBox, toggleBox, removeFromBox, clearBox, addManyToBox, advisorWho, setAdvisorWho, qtyOf, setQty, addToCart, orderDone, history, clearHistory, myOrders , coupon, saveCoupon, setPrizeOpen, shipTo, setShipTo, profileName, setProfileName, loadNextPart, moreParts };
 
   const navItems = [
     { id: 'store', icon: Home },

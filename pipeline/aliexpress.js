@@ -70,9 +70,9 @@ export async function productImages(productId, shipTo) {
 }
 
 // الأكثر مبيعاً لكلمة بحث معيّنة بلغة معيّنة
-export async function hotProducts({ keywords, language, currency, shipTo, pageSize = 30 }) {
+export async function hotProducts({ keywords, language, currency, shipTo, pageSize = 30, page = 1 }) {
   if (MODE === 'dropship') {
-    const data = await request(DS_SEARCH, dsSearchParams({ keywords, language, currency, shipTo, pageSize }));
+    const data = await request(DS_SEARCH, dsSearchParams({ keywords, language, currency, shipTo, pageSize, page }));
     return dsProductsFrom(data).map((it) => normalizeDsProduct(it, currency)).filter((p) => p.product_id);
   }
   const result = await callApi('aliexpress.affiliate.hotproduct.query', {
