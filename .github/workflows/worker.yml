@@ -76,6 +76,22 @@ jobs:
           printf '\n[[kv_namespaces]]\nbinding = "ORDERS"\nid = "%s"\n' "$KV_ID" >> worker/wrangler.toml
           grep -q "^PAYPAL_ENV" worker/wrangler.toml && sed -i "s/^PAYPAL_ENV = .*/PAYPAL_ENV = \"${{ vars.PAYPAL_ENV || 'sandbox' }}\"/" worker/wrangler.toml
 
+      - name: Free Cloudflare address (workers.dev, once)
+        if: ${{ env.HAS_CF == 'true' }}
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          api="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain"
+          have=$(curl -s -H "Authorization: Bearer $CF_TOKEN" "$api" | jq -r '.result.subdomain // empty')
+          if [ -z "$have" ]; then
+            for name in lumi-shop lumi-store lumi-shop-app "lumi-$(date +%s | tail -c 6)"; do
+              have=$(curl -s -X PUT -H "Authorization: Bearer $CF_TOKEN" -H "Content-Type: application/json" \
+                --data "{\"subdomain\":\"$name\"}" "$api" | jq -r '.result.subdomain // empty')
+              [ -n "$have" ] && break
+            done
+          fi
+          echo "::notice title=search-api::address https://magic-moment-api.$have.workers.dev"
+
       - uses: cloudflare/wrangler-action@9acf94ace14e7dc412b076f2c5c20b8ce93c79cd # v3
         if: ${{ env.HAS_CF == 'true' }}
         with:
