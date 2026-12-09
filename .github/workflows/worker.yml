@@ -122,36 +122,36 @@ jobs:
           accountId: ${{ env.CLOUDFLARE_ACCOUNT_ID }}
           workingDirectory: worker
           wranglerVersion: '4.86.0'
-          secrets: |
-            ALIEXPRESS_APP_KEY
-            ALIEXPRESS_APP_SECRET
-            ALIEXPRESS_TRACKING_ID
-            ALIEXPRESS_ACCESS_TOKEN
-        env:
-          ALIEXPRESS_APP_KEY: ${{ secrets.ALIEXPRESS_APP_KEY }}
-          ALIEXPRESS_APP_SECRET: ${{ secrets.ALIEXPRESS_APP_SECRET }}
-          # بالدروبشيبينغ ما في Tracking ID، فبنحط قيمة مكانها عشان الرفع ما يفشل
-          ALIEXPRESS_TRACKING_ID: ${{ secrets.ALIEXPRESS_TRACKING_ID || 'none' }}
-          ALIEXPRESS_ACCESS_TOKEN: ${{ env.ALIEXPRESS_ACCESS_TOKEN || 'none' }}
-
-      # مفاتيح البيع المباشر بتنرفع بس إذا انحطت
-      - name: Shop keys (PayPal + orders)
-        if: ${{ env.HAS_CF == 'true' && env.HAS_SHOP_KEYS == 'true' }}
-        uses: cloudflare/wrangler-action@9acf94ace14e7dc412b076f2c5c20b8ce93c79cd # v3
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ env.CLOUDFLARE_ACCOUNT_ID }}
-          workingDirectory: worker
-          wranglerVersion: '4.86.0'
           command: deploy
-          secrets: |
-            PAYPAL_CLIENT_ID
-            PAYPAL_CLIENT_SECRET
-            ORDERS_ADMIN_TOKEN
+
+      # المفاتيح السرية بتنبعت مباشرة لـ Cloudflare (كل واحد لحاله، مع إعادة محاولة)
+      - name: Upload secrets
+        if: ${{ env.HAS_CF == 'true' }}
         env:
-          PAYPAL_CLIENT_ID: ${{ secrets.PAYPAL_CLIENT_ID }}
-          PAYPAL_CLIENT_SECRET: ${{ secrets.PAYPAL_CLIENT_SECRET }}
-          ORDERS_ADMIN_TOKEN: ${{ env.ORDERS_ADMIN_TOKEN }}
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          S_ALIEXPRESS_APP_KEY: ${{ secrets.ALIEXPRESS_APP_KEY }}
+          S_ALIEXPRESS_APP_SECRET: ${{ secrets.ALIEXPRESS_APP_SECRET }}
+          S_ALIEXPRESS_TRACKING_ID: ${{ secrets.ALIEXPRESS_TRACKING_ID || 'none' }}
+          S_ALIEXPRESS_ACCESS_TOKEN: ${{ env.ALIEXPRESS_ACCESS_TOKEN || 'none' }}
+          S_PAYPAL_CLIENT_ID: ${{ secrets.PAYPAL_CLIENT_ID }}
+          S_PAYPAL_CLIENT_SECRET: ${{ secrets.PAYPAL_CLIENT_SECRET }}
+          S_ORDERS_ADMIN_TOKEN: ${{ env.ORDERS_ADMIN_TOKEN }}
+        run: |
+          api="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/magic-moment-api/secrets"
+          failed=0
+          for name in ALIEXPRESS_APP_KEY ALIEXPRESS_APP_SECRET ALIEXPRESS_TRACKING_ID ALIEXPRESS_ACCESS_TOKEN PAYPAL_CLIENT_ID PAYPAL_CLIENT_SECRET ORDERS_ADMIN_TOKEN; do
+            var="S_$name"; val="${!var}"
+            [ -z "$val" ] && continue
+            ok=""
+            for i in 1 2 3 4; do
+              res=$(jq -n --arg n "$name" --arg v "$val" '{name:$n, text:$v, type:"secret_text"}' | curl -s -X PUT -H "Authorization: Bearer $CF_TOKEN" -H "Content-Type: application/json" --data @- "$api")
+              if [ "$(echo "$res" | jq -r '.success')" = "true" ]; then ok=1; break; fi
+              sleep $((i * 5))
+            done
+            if [ -z "$ok" ]; then failed=$((failed+1)); echo "::warning title=secrets::$name failed: $(echo "$res" | jq -c '.errors' | head -c 200)"; fi
+          done
+          echo "::notice title=secrets::uploaded (failed: $failed)"
+          [ "$failed" = 0 ]
 
       - name: Live search check
         if: ${{ env.HAS_CF == 'true' }}
