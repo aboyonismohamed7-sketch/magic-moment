@@ -3,7 +3,7 @@ name: daily-team
 
 on:
   schedule:
-    - cron: '17 3 * * *'   # كل يوم 05:17 بتوقيت فلسطين/إسرائيل (شتوي)
+    - cron: '17 */3 * * *'   # الفريق بيشتغل كل 3 ساعات، ليل نهار
   workflow_dispatch: {}     # زر "Run workflow" لتشغيله يدوياً بأي وقت
   issues:
     types: [opened]         # طلب جديد من تطبيق المكتب = الفريق بيشتغل فوراً
@@ -54,6 +54,26 @@ jobs:
           ADMIN_PIN: ${{ secrets.ADMIN_PIN }}
         run: node pipeline/ae-auth.js refresh
         continue-on-error: true
+
+      # الإذن الجديد بينحفظ فوراً (حتى لو صار إشي بعدين) وبينبعت لخدمة البحث المباشر
+      - name: Save the renewed token + send it to live search
+        if: github.event_name != 'push'
+        continue-on-error: true
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || '43875978fcd2224bfaf1b878ee12a4af' }}
+        run: |
+          git config user.name "magic-moment-team"
+          git config user.email "team@users.noreply.github.com"
+          git add pipeline/ae-token.enc
+          if ! git diff --cached --quiet; then
+            git commit -m "Renew AliExpress authorization"
+            for i in 1 2 3 4 5; do git push && break; git pull --rebase -q || true; sleep 5; done
+            if [ -n "$CF_TOKEN" ] && [ -n "$ALIEXPRESS_ACCESS_TOKEN" ]; then
+              res=$(jq -n --arg v "$ALIEXPRESS_ACCESS_TOKEN" '{name:"ALIEXPRESS_ACCESS_TOKEN", text:$v, type:"secret_text"}' | curl -s -X PUT -H "Authorization: Bearer $CF_TOKEN" -H "Content-Type: application/json" --data @- "https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT/workers/scripts/magic-moment-api/secrets")
+              echo "::notice title=ae-token::sent to live search: $(echo "$res" | jq -r '.success')"
+            fi
+          fi
 
       - name: Team shift (products + videos)
         if: github.event_name != 'push'

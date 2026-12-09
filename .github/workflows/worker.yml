@@ -51,18 +51,7 @@ jobs:
           ALIEXPRESS_APP_KEY: ${{ secrets.ALIEXPRESS_APP_KEY }}
           ALIEXPRESS_APP_SECRET: ${{ secrets.ALIEXPRESS_APP_SECRET }}
           ADMIN_PIN: ${{ secrets.ADMIN_PIN }}
-        run: node pipeline/ae-auth.js refresh
-
-      - name: Save the renewed token
-        if: ${{ env.HAS_CF == 'true' }}
-        run: |
-          git config user.name "magic-moment-team"
-          git config user.email "team@users.noreply.github.com"
-          git add pipeline/ae-token.enc
-          if ! git diff --cached --quiet; then
-            git commit -m "Renew AliExpress authorization"
-            for i in 1 2 3; do git pull --rebase -q && git push && break; sleep 5; done
-          fi
+        run: node pipeline/ae-auth.js current
 
       - name: Product source (affiliate or dropship)
         if: ${{ env.HAS_CF == 'true' && vars.ALIEXPRESS_MODE != 'affiliate' }}
@@ -166,7 +155,7 @@ jobs:
           id=$(curl -s -m 40 -H "Origin: https://aboyonismohamed7-sketch.github.io" "https://magic-moment-api.lumi-shop.workers.dev/products?q=watch&to=IL" | jq -r '.products[0].id')
           q=$(curl -s -m 40 -H "Origin: https://aboyonismohamed7-sketch.github.io" "https://magic-moment-api.lumi-shop.workers.dev/quote?id=$id&to=IL")
           echo "::notice title=search-check::quote $id -> images=$(echo "$q" | jq '.images|length') options=$(echo "$q" | jq '.skus|length') first=$(echo "$q" | jq -c '.skus[0] | {price, stock, props: [.props[]?.name]}' | head -c 150)"
-          for pg in 2 5 20; do
+          for pg in 2 60 120 200 300; do
             n=$(curl -s -m 40 -H "Origin: https://aboyonismohamed7-sketch.github.io" "https://magic-moment-api.lumi-shop.workers.dev/products?q=tools&to=IL&page=$pg" | jq -c '{n: (.products|length), more: .hasMore}')
             echo "::notice title=search-check::tools page $pg -> $n"
           done

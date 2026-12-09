@@ -13,7 +13,7 @@ import { modeOf, DS_SEARCH, dsSearchParams, dsProductsFrom, normalizeDsProduct }
 const API_URL = 'https://api-sg.aliexpress.com/sync';
 const PAGE_SIZE = 20;
 const MAX_PAGE = 5000; // تصفّح بلا نهاية: كل الأقسام × صفحات كثيرة
-const MAX_DEPTH = 60;  // أعمق صفحة بنطلبها من علي إكسبريس لكل كلمة
+const MAX_DEPTH = 300; // أعمق صفحة بنطلبها من علي إكسبريس لكل كلمة
 const CACHE_SECONDS = 3600;
 
 // حد بسيط لعدد الطلبات من نفس الجهاز (أفضل جهد داخل نفس النسخة من الخدمة)

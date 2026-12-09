@@ -86,6 +86,14 @@ async function main() {
     return;
   }
 
+  // بس قراءة (بدون تجديد) — التجديد بيعمله فريق المكتب لحاله، عشان ما يصير تجديدين بنفس الوقت
+  if (cmd === 'current') {
+    const token = await load();
+    if (!token || token.accessUntil <= Date.now()) { note('warning', 'ae-token', 'no valid AliExpress authorization right now'); return; }
+    await exportForTeam(token);
+    return;
+  }
+
   if (cmd === 'refresh') {
     let token = await load();
     if (!token) { note('warning', 'ae-token', 'no AliExpress authorization yet — run the "aliexpress-authorize" workflow'); return; }
@@ -104,7 +112,7 @@ async function main() {
     return;
   }
 
-  note('error', 'ae-token', 'usage: create <code> | refresh');
+  note('error', 'ae-token', 'usage: create <code> | refresh | current');
   process.exitCode = 1;
 }
 
