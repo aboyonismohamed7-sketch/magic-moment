@@ -1585,6 +1585,40 @@ function OrderDoneTab() {
   );
 }
 
+// صفحة الإشعارات
+function NotesTab() {
+  const { t, notes, setNotes, go, fmtDate, products, openProduct, BackIcon } = useApp();
+  useEffect(() => { const id = setTimeout(() => setNotes((l) => l.map((n) => ({ ...n, read: true }))), 1200); return () => clearTimeout(id); }, []);
+  const canAsk = typeof Notification !== 'undefined' && Notification.permission === 'default';
+  return (
+    <div className="p-3 space-y-3">
+      <div className="flex items-center gap-2">
+        <button onClick={() => go('account')} className="p-1.5 text-zinc-700" aria-label={t('product.back')}><BackIcon className="w-5 h-5" /></button>
+        <h1 className="text-lg font-black text-zinc-900 flex-1">{t('note.title')}</h1>
+        {notes.length > 0 && <button onClick={() => setNotes([])} className="text-xs font-bold text-zinc-500">{t('note.clear')}</button>}
+      </div>
+      {canAsk && (
+        <button onClick={() => Notification.requestPermission().then(() => setNotes((l) => [...l]))} className="w-full rounded-2xl bg-orange-50 border border-orange-200 p-3 text-xs font-black text-orange-800 text-start">
+          🔔 {t('note.enable')}
+        </button>
+      )}
+      {notes.length === 0 ? (
+        <div className="bg-white rounded-2xl p-8 text-center text-sm text-zinc-500">{t('note.none')}</div>
+      ) : notes.map((n) => (
+        <button key={n.id} onClick={() => { if (n.kind === 'order') go('myorders'); else { const p = products.find((x) => x.id === n.productId); if (p) openProduct(p); } }}
+          className={`w-full text-start bg-white rounded-2xl p-3 flex gap-3 ${n.read ? '' : 'ring-2 ring-orange-300'}`}>
+          <span className="text-2xl">{n.kind === 'order' ? '📦' : '📉'}</span>
+          <span className="flex-1 min-w-0">
+            <span className="block text-sm font-black text-zinc-900">{n.title}</span>
+            <span className="block text-xs text-zinc-600 truncate">{n.body}</span>
+            <span className="block text-[10px] text-zinc-400 mt-0.5">{fmtDate(n.at)}</span>
+          </span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
 // =====================================================================
 // حسابي: نفس ترتيب صفحات الحساب بتطبيقات التسوق الكبيرة
 // طلبياتي (5 حالات) · شاهدتها مؤخراً · المفضلة · السلة · عجلة الحظ · الخدمات · قد يعجبك
@@ -1598,7 +1632,7 @@ const ORDER_GROUPS = [
 ];
 
 function AccountTab() {
-  const { t, fmtNum, favorites, boxItems, go, myOrders, history, products, openProduct, nameOf, showToast, profileName, shipTo } = useApp();
+  const { t, fmtNum, favorites, boxItems, go, myOrders, history, products, openProduct, nameOf, showToast, profileName, shipTo, unread } = useApp();
   const countOf = (g) => myOrders.filter((o) => g.match.includes(o.status)).length;
   const activeOrders = myOrders.filter((o) => ['paid', 'ordered', 'shipped'].includes(o.status)).length;
   const tile = (icon, label, onClick, badge) => {
@@ -1625,9 +1659,9 @@ function AccountTab() {
         </div>
         <button onClick={() => go('settings')} aria-label={t('set.shipTo')} className="w-9 h-9 rounded-full border border-zinc-200 text-lg flex items-center justify-center">{flagOf(shipTo)}</button>
         <button onClick={() => go('settings')} aria-label={t('settings.title')} className="p-2 text-zinc-700"><Settings className="w-6 h-6" /></button>
-        <button onClick={() => go(SHOP ? 'myorders' : 'deals')} aria-label={t('acct.orders')} className="relative p-2 text-zinc-700">
+        <button onClick={() => go('notes')} aria-label={t('note.title')} className="relative p-2 text-zinc-700">
           <Bell className="w-6 h-6" />
-          {activeOrders > 0 && <span className="absolute top-0.5 end-0.5 min-w-4 h-4 px-1 rounded-full bg-rose-600 text-white text-[10px] font-black flex items-center justify-center">{fmtNum(activeOrders)}</span>}
+          {unread > 0 && <span className="absolute top-0.5 end-0.5 min-w-4 h-4 px-1 rounded-full bg-rose-600 text-white text-[10px] font-black flex items-center justify-center">{fmtNum(unread)}</span>}
         </button>
       </div>
 
@@ -2448,13 +2482,61 @@ export default function App() {
   const [myOrders, setMyOrders] = useState(() => (store.get('mm.orders', []) || []).filter((o) => o && typeof o.number === 'string').slice(0, 50));
   useEffect(() => store.set('mm.orders', myOrders), [myOrders]);
   useEffect(() => {
-    if (!SHOP_LIVE || !myOrders.length) return;
-    const email = store.get('mm.address', {})?.email || '';
-    Promise.all(myOrders.map((o) => fetch(`${API_URL}/order-status?number=${encodeURIComponent(o.number)}&email=${encodeURIComponent(o.email || email)}`)
-      .then((r) => (r.ok ? r.json() : null)).catch(() => null)))
-      .then((res) => setMyOrders((list) => list.map((o, i) => (res[i]?.status ? { ...o, status: String(res[i].status).slice(0, 20), tracking: String(res[i].tracking || '').slice(0, 60) } : o))));
-  }, []);
+    if (!SHOP_LIVE) return undefined;
+    // بنفحص الطلبيات اللي لسا ما وصلت: أول ما يفتح التطبيق، وكل 10 دقايق وهو مفتوح
+    const check = () => {
+      const open = myOrders.filter((o) => !['delivered', 'cancelled', 'refunded'].includes(o.status)).slice(0, 8);
+      if (!open.length) return;
+      const email = store.get('mm.address', {})?.email || '';
+      Promise.all(open.map((o) => fetch(`${API_URL}/order-status?number=${encodeURIComponent(o.number)}&email=${encodeURIComponent(o.email || email)}`)
+        .then((r) => (r.ok ? r.json() : null)).catch(() => null)))
+        .then((res) => setMyOrders((list) => list.map((o) => {
+          const i = open.findIndex((x) => x.number === o.number);
+          return i >= 0 && res[i]?.status ? { ...o, status: String(res[i].status).slice(0, 20), tracking: String(res[i].tracking || '').slice(0, 60) } : o;
+        })));
+    };
+    check();
+    const id = setInterval(check, 10 * 60 * 1000);
+    return () => clearInterval(id);
+  }, [myOrders.length]);
   const go = (next) => { setSelected(null); setTab(next); window.scrollTo?.({ top: 0 }); };
+
+  // ===== الإشعارات: تحديثات الطلبيات + نزول سعر على المفضلة (على الجهاز، بدون جمع بيانات) =====
+  const [notes, setNotes] = useState(() => (store.get('mm.notes', []) || []).filter((n) => n && typeof n.id === 'string').slice(0, 40));
+  useEffect(() => store.set('mm.notes', notes.slice(0, 40)), [notes]);
+  const unread = notes.filter((n) => !n.read).length;
+  const notify = useCallback((note) => {
+    setNotes((list) => (list.some((n) => n.id === note.id) ? list : [{ ...note, at: new Date().toISOString(), read: false }, ...list].slice(0, 40)));
+    // إشعار على التلفون (إذا الزبون سمح)
+    try {
+      if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+        navigator.serviceWorker?.getRegistration?.().then((reg) => reg?.showNotification(note.title, { body: note.body, icon: './icons/icon-192.png', tag: note.id }));
+      }
+    } catch { /* مش مدعوم */ }
+  }, []);
+  // طلبية تغيّرت حالتها
+  const lastStatus = useRef(store.get('mm.orderSeen', {}) || {});
+  useEffect(() => {
+    for (const o of myOrders) {
+      const prev = lastStatus.current[o.number];
+      if (prev && prev !== o.status && ['ordered', 'shipped', 'delivered', 'refunded', 'cancelled'].includes(o.status)) {
+        notify({ id: `o-${o.number}-${o.status}`, kind: 'order', title: t(`note.order.${o.status}`), body: `#${o.number}${o.tracking ? ` · ${o.tracking}` : ''}` });
+      }
+      lastStatus.current[o.number] = o.status;
+    }
+    store.set('mm.orderSeen', lastStatus.current);
+  }, [myOrders]);
+  // سعر نزل على منتج بالمفضلة (5% وأكثر)
+  useEffect(() => {
+    if (!products.length || !favItems.length) return;
+    const now = new Map(products.map((p) => [p.id, p]));
+    for (const f of favItems) {
+      const cur = now.get(f.id);
+      if (cur && f.price > 0 && cur.price > 0 && cur.price <= f.price * 0.95) {
+        notify({ id: `d-${f.id}-${cur.price}`, kind: 'drop', productId: f.id, title: t('note.drop'), body: `${nameOf(cur).slice(0, 60)} · ${fmtPrice(f.price, cur.currency)} → ${fmtPrice(cur.price, cur.currency)}` });
+      }
+    }
+  }, [products.length]);
 
   const onUpload = (e) => {
     const file = e.target.files?.[0];
@@ -2500,7 +2582,7 @@ export default function App() {
     finally { setPhotoBusy(false); }
   };
 
-  const ctx = { t, lang, dir, BackIcon, fmtNum, fmtPrice, fmtDate, catalog, products, isDemo, nameOf, category, setCategory, favorites, favItems, setLang, toggleFavorite, buy, openProduct, go, fileRef, uploadedImage, message, setMessage, shownMessage, visible, setSelected, showToast, query, canInstall, install, currency, setCurrency, availableCurrencies, boxItems, inBox, toggleBox, removeFromBox, clearBox, addManyToBox, advisorWho, setAdvisorWho, qtyOf, setQty, addToCart, orderDone, history, clearHistory, myOrders , coupon, saveCoupon, setPrizeOpen, shipTo, setShipTo, profileName, setProfileName, loadNextPart, moreParts, cartProfit };
+  const ctx = { t, lang, dir, BackIcon, fmtNum, fmtPrice, fmtDate, catalog, products, isDemo, nameOf, category, setCategory, favorites, favItems, setLang, toggleFavorite, buy, openProduct, go, fileRef, uploadedImage, message, setMessage, shownMessage, visible, setSelected, showToast, query, canInstall, install, currency, setCurrency, availableCurrencies, boxItems, inBox, toggleBox, removeFromBox, clearBox, addManyToBox, advisorWho, setAdvisorWho, qtyOf, setQty, addToCart, orderDone, history, clearHistory, myOrders , coupon, saveCoupon, setPrizeOpen, shipTo, setShipTo, profileName, setProfileName, loadNextPart, moreParts, cartProfit, notes, setNotes, unread };
 
   const navItems = [
     { id: 'store', icon: Home },
@@ -2632,12 +2714,13 @@ export default function App() {
               {tab === 'checkout' && <CheckoutTab />}
               {tab === 'history' && <HistoryTab />}
               {tab === 'myorders' && <MyOrdersTab />}
+              {tab === 'notes' && <NotesTab />}
               {tab === 'done' && <OrderDoneTab />}
             </>
           )}
         </main>
 
-        <p className="px-4 pt-3 text-center text-[10px] text-zinc-400">{t('disclosure')}</p>
+        {!SHOP && <p className="px-4 pt-3 text-center text-[10px] text-zinc-400">{t('disclosure')}</p>}
         <p className="px-4 pb-3 pt-1 text-center text-[10px] text-zinc-500 space-x-3 rtl:space-x-reverse">
           <a href="./about.html" className="underline">{t('footer.about')}</a>
           <a href="./privacy.html" className="underline">{t('footer.privacy')}</a>
