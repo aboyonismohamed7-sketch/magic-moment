@@ -128,6 +128,9 @@ jobs:
           PAYPAL_CLIENT_SECRET: ${{ secrets.PAYPAL_CLIENT_SECRET }}
           ORDERS_ADMIN_TOKEN: ${{ secrets.ORDERS_ADMIN_TOKEN }}
 
-      - name: Service address
+      - name: Live search check
         if: ${{ env.HAS_CF == 'true' }}
-        run: echo "::notice title=search-api::deployed as magic-moment-api (workers.dev)"
+        run: |
+          sleep 10
+          n=$(curl -s -m 40 -H "Origin: https://aboyonismohamed7-sketch.github.io" "https://magic-moment-api.lumi-shop.workers.dev/products?q=phone%20case&to=IL" | jq '(.products // .items // []) | length' 2>/dev/null || echo error)
+          echo "::notice title=search-check::'phone case' -> $n products"

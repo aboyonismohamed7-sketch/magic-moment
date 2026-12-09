@@ -72,7 +72,7 @@ jobs:
 
       - name: Build app
         env:
-          VITE_API_URL: ${{ vars.API_URL }}
+          VITE_API_URL: ${{ vars.API_URL || 'https://magic-moment-api.lumi-shop.workers.dev' }}
           VITE_CHECKOUT: ${{ vars.ENABLE_CHECKOUT }}
           VITE_REPO: ${{ github.repository }}
         # الرمز السري ما بيدخل التطبيق أبداً، ولا حتى بصمته: هو بس مفتاح فك التشفير
