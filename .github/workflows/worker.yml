@@ -171,6 +171,10 @@ jobs:
           curl -s -m 30 "${img}_220x220.jpg" -o /tmp/p.jpg || curl -s -m 30 "$img" -o /tmp/p.jpg
           r=$(curl -s -m 60 -X POST -H "Origin: https://aboyonismohamed7-sketch.github.io" -H "Content-Type: image/jpeg" --data-binary @/tmp/p.jpg "https://magic-moment-api.lumi-shop.workers.dev/image-search?why=1")
           echo "::notice title=search-check::photo of a red backpack ($(stat -c %s /tmp/p.jpg) bytes) -> $r"
+          for pg in 1 2; do
+            r=$(curl -s -m 60 -w ' HTTP:%{http_code} T:%{time_total}' -H "Origin: https://aboyonismohamed7-sketch.github.io" "https://magic-moment-api.lumi-shop.workers.dev/products?q=Tools%20car&to=IL&lang=he&cat=all&page=$pg&why=1")
+            echo "::notice title=search-check::Tools car he p$pg -> ${r##* HTTP} $(echo "${r% HTTP:*}" | jq -c '{n: (.products|length), more: .hasMore, page, understood, ai, error}' 2>/dev/null || echo "${r:0:200}")"
+          done
           # تجربة دفع (Sandbox): بنفتح طلبية تجريبية وبنتأكد إن PayPal بيعطي رابط دفع (ما في مصاري)
           pid=$(echo "$q" | jq -r '.skus | length') ; wid=$(curl -s -m 40 -H "Origin: https://aboyonismohamed7-sketch.github.io" "https://magic-moment-api.lumi-shop.workers.dev/products?q=watch&to=IL" | jq -r '.products[0].id')
           sku=$(curl -s -m 40 -H "Origin: https://aboyonismohamed7-sketch.github.io" "https://magic-moment-api.lumi-shop.workers.dev/quote?id=$wid&to=IL" | jq -r '[.skus[] | select(.stock > 0)][0].id')
