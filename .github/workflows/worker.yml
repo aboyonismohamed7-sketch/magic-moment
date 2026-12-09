@@ -131,6 +131,10 @@ jobs:
       - name: Live search check
         if: ${{ env.HAS_CF == 'true' }}
         run: |
-          sleep 10
-          n=$(curl -s -m 40 -H "Origin: https://aboyonismohamed7-sketch.github.io" "https://magic-moment-api.lumi-shop.workers.dev/products?q=phone%20case&to=IL" | jq '(.products // .items // []) | length' 2>/dev/null || echo error)
-          echo "::notice title=search-check::'phone case' -> $n products"
+          for i in 1 2 3 4; do
+            sleep 15
+            body=$(curl -s -m 40 -w ' HTTP:%{http_code}' -H "Origin: https://aboyonismohamed7-sketch.github.io" "https://magic-moment-api.lumi-shop.workers.dev/products?q=phone%20case&to=IL" || true)
+            n=$(echo "${body% HTTP:*}" | jq '.products | length' 2>/dev/null || echo "?")
+            echo "::notice title=search-check::try $i: ${body##* } products=$n $(echo "${body% HTTP:*}" | head -c 120 | tr -d '\n')"
+            [ "$n" != "?" ] && [ "$n" -gt 0 ] 2>/dev/null && break
+          done
