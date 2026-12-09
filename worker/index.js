@@ -12,7 +12,8 @@ import { modeOf, DS_SEARCH, dsSearchParams, dsProductsFrom, normalizeDsProduct }
 
 const API_URL = 'https://api-sg.aliexpress.com/sync';
 const PAGE_SIZE = 20;
-const MAX_PAGE = 50;
+const MAX_PAGE = 5000; // تصفّح بلا نهاية: كل الأقسام × صفحات كثيرة
+const MAX_DEPTH = 60;  // أعمق صفحة بنطلبها من علي إكسبريس لكل كلمة
 const CACHE_SECONDS = 3600;
 
 // حد بسيط لعدد الطلبات من نفس الجهاز (أفضل جهد داخل نفس النسخة من الخدمة)
@@ -185,20 +186,22 @@ export default {
       // الزبون بيكتب بالعربي أو العبري، وعلي إكسبريس بيدوّر بالإنجليزي
       const words = q ? await toEnglish(env, q) : '';
       if (q && dropship) {
-        items = await search(words, page);
+        items = page <= MAX_DEPTH ? await search(words, page) : [];
       } else if (q) {
         items = await callApi(env, 'aliexpress.affiliate.product.query', { ...common, keywords: words });
       } else {
         // تصفح بدون بحث: بنلف على كلمات الأقسام عشان تطلع منتجات منوعة بلا نهاية
         const pool = cat === 'all' ? CATEGORIES.flatMap((c) => c.keywords.map((k) => [c.id, k])) : CATEGORIES.find((c) => c.id === cat).keywords.map((k) => [cat, k]);
+        // كل لفّة على كل الكلمات بتنزل صفحة أعمق، فالمنتجات ما بتتكرر وما بتخلص
         const [c, kw] = pool[(page - 1) % pool.length];
+        const depth = Math.min(MAX_DEPTH, Math.floor((page - 1) / pool.length) + 1);
         category = c;
         items = dropship
-          ? await search(kw, Math.ceil(page / 4))
+          ? await search(kw, depth)
           : await callApi(env, 'aliexpress.affiliate.hotproduct.query', { ...common, keywords: kw });
       }
       const products = items.map((it) => mapProduct(it, category, lang)).filter((p) => p.link && p.images.length);
-      const body = { products, page, hasMore: page < MAX_PAGE && items.length > 0 };
+      const body = { products, page, hasMore: q ? page < MAX_DEPTH && items.length > 0 : page < MAX_PAGE };
       const response = json(body, 200, corsOrigin, { 'Cache-Control': `public, max-age=${CACHE_SECONDS}` });
       ctx.waitUntil(cache.put(cacheKey, response.clone()));
       return response;

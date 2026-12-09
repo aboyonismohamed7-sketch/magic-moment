@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback, Fragment } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Sparkles, Gift, Heart, Star, Upload, Scan, Wand2, Settings, ChevronRight, ChevronLeft,
@@ -1169,6 +1169,9 @@ function StoreTab() {
   const [page, setPage] = useState(0);
   const [hasMore, setHasMore] = useState(true);
   const [loading, setLoading] = useState(false);
+  // لما نتايج البحث تخلص، بنكمّل بمنتجات ممكن تعجبه (زي تيمو) — القائمة ما بتخلص
+  const [phase, setPhase] = useState('main'); // main | more
+  const [fails, setFails] = useState(0);
   const [localCount, setLocalCount] = useState(PAGE_SIZE);
   const sentinel = useRef(null);
   const q = query.trim();
@@ -1182,34 +1185,38 @@ function StoreTab() {
   }, [products, category, q]);
 
   // كل ما تغيّر البحث أو القسم أو اللغة، بنبلّش من الأول
-  useEffect(() => { setExtra([]); setPage(0); setHasMore(Boolean(API_URL)); setLocalCount(PAGE_SIZE); }, [q, category, lang, shipTo]);
+  useEffect(() => { setExtra([]); setPage(0); setHasMore(Boolean(API_URL)); setLocalCount(PAGE_SIZE); setPhase('main'); setFails(0); }, [q, category, lang, shipTo]);
 
   const loadMore = useCallback(async () => {
     if (localCount < localMatches.length) { setLocalCount((c) => c + PAGE_SIZE); return; }
     // باقي الواجهة قبل البحث المباشر
     if (moreParts) { await loadNextPart(); return; }
-    if (!API_URL || loading || !hasMore) return;
+    if (!API_URL || loading || !hasMore || fails >= 3) return;
     setLoading(true);
     try {
       const next = page + 1;
-      const params = new URLSearchParams({ page: String(next), lang, cat: category, to: shipTo });
-      if (q) params.set('q', q);
+      const params = new URLSearchParams({ page: String(next), lang, cat: phase === 'more' ? 'all' : category, to: shipTo });
+      if (q && phase === 'main') params.set('q', q);
       const res = await fetch(`${API_URL}/products?${params}`);
       if (!res.ok) throw new Error('api');
       const data = await res.json();
-      const clean = shopify(sanitizeList(data.products));
+      const clean = shopify(sanitizeList(data.products)).map((p) => (phase === 'more' && q ? { ...p, suggested: true } : p));
       setExtra((prev) => {
         const seen = new Set([...products.map((p) => p.id), ...prev.map((p) => p.id)]);
         return [...prev, ...clean.filter((p) => !seen.has(p.id))];
       });
-      setPage(next);
-      setHasMore(Boolean(data.hasMore) && clean.length > 0);
+      setFails(0);
+      if (data.hasMore) setPage(next);
+      else if (phase === 'main') { setPhase('more'); setPage(0); } // البحث خلص؟ بنكمّل بمنتجات مقترحة
+      else setHasMore(false);
     } catch {
-      setHasMore(false);
+      // خطأ بالشبكة: منحاول كمان مرة بعد شوي بدل ما نوقف
+      setFails((f) => f + 1);
+      await new Promise((r) => setTimeout(r, 1500));
     } finally {
       setLoading(false);
     }
-  }, [localCount, localMatches.length, loading, hasMore, page, lang, category, q, products, shipTo, moreParts, loadNextPart]);
+  }, [localCount, localMatches.length, loading, hasMore, page, lang, category, q, products, shipTo, moreParts, loadNextPart, phase, fails]);
 
   // تحميل تلقائي لما توصل لآخر الصفحة (تمرير بلا نهاية)
   useEffect(() => {
@@ -1331,11 +1338,19 @@ function StoreTab() {
           </div>
         ) : (
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2 px-3">
-            {grid.map((p) => <ProductCard key={p.id} p={p} />)}
+            {grid.map((p, i) => (
+              <Fragment key={p.id}>
+                {p.suggested && !grid[i - 1]?.suggested && <p className="col-span-full pt-2 text-sm font-black text-zinc-700">✨ {t('home.alsoLike')}</p>}
+                <ProductCard p={p} />
+              </Fragment>
+            ))}
           </div>
         )}
         <div ref={sentinel} className="h-8" />
         {loading && <p className="text-center text-xs text-zinc-500 flex items-center justify-center gap-2"><Loader2 className="w-4 h-4 animate-spin" />{t('home.loadingMore')}</p>}
+        {fails >= 3 && (
+          <button onClick={() => setFails(0)} className="mx-auto block px-5 py-2 rounded-full bg-zinc-900 text-white text-xs font-black">{t('home.retry')}</button>
+        )}
         {finished && grid.length > 0 && <p className="text-center text-[11px] text-zinc-400">{t('home.end')}</p>}
       </section>
     </div>
