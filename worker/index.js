@@ -140,7 +140,7 @@ export default {
       if (!/^\d{6,20}$/.test(id)) return json({ error: 'id' }, 400, corsOrigin);
       try {
         const p = await lookupProduct(env, id, to);
-        const skus = p.skus.filter((s) => s.currency === 'ILS').map((s) => ({ id: s.id, price: sellPriceOf(s.price), stock: s.stock, props: s.props.map(({ name, value, image }) => ({ name, value, image: /^https:\/\/[\w.-]+\.(alicdn|aliexpress-media)\.com\//.test(image) ? image : '' })), image: s.image }));
+        const skus = p.skus.filter((s) => s.currency === 'ILS').map((s) => ({ id: s.id, price: sellPriceOf(s.price), cost: s.price, stock: s.stock, props: s.props.map(({ name, value, image }) => ({ name, value, image: /^https:\/\/[\w.-]+\.(alicdn|aliexpress-media)\.com\//.test(image) ? image : '' })), image: s.image }));
         return json({ images: p.images, skus }, 200, corsOrigin, { 'Cache-Control': 'public, max-age=900' });
       } catch {
         return json({ images: [], skus: [] }, 200, corsOrigin, { 'Cache-Control': 'no-store' });

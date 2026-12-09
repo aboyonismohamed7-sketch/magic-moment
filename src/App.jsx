@@ -375,7 +375,7 @@ function ProductDetail({ p }) {
     if (!skus.length) return p;
     if (!chosen) return null;
     const label = chosen.props.map((x) => x.value).join(' / ');
-    return { ...p, id: `${baseId}-s${chosen.id}`, pid: baseId, sku: String(chosen.id), skuLabel: label, price: chosen.price, images: chosen.image ? [chosen.image, ...images] : images };
+    return { ...p, id: `${baseId}-s${chosen.id}`, pid: baseId, sku: String(chosen.id), skuLabel: label, price: chosen.price, cost: Number(chosen.cost) || 0, images: chosen.image ? [chosen.image, ...images] : images };
   };
   const needOption = () => {
     showToast(t('pd.chooseFirst'));
@@ -1088,7 +1088,7 @@ function PrizeCard() {
 
 // سطر الكوبون بالسلة والدفع: الخصم، أو قديش ناقص عشان يستفيد
 function CouponLine({ subtotal }) {
-  const { t, fmtPrice, coupon, setPrizeOpen } = useApp();
+  const { t, fmtPrice, coupon, setPrizeOpen, cartProfit } = useApp();
   if (!SHOP) return null;
   if (!couponValid(coupon)) {
     return (
@@ -1098,7 +1098,7 @@ function CouponLine({ subtotal }) {
     );
   }
   const prize = prizeById(coupon.prize);
-  const off = discountFor(prize, subtotal);
+  const off = discountFor(prize, subtotal, cartProfit);
   if (off > 0) {
     return (
       <div className="flex justify-between text-sm font-black text-emerald-700">
@@ -1371,14 +1371,14 @@ function DealsTab() {
 }
 
 function CheckoutTab() {
-  const { t, lang, fmtNum, fmtPrice, boxItems, qtyOf, nameOf, go, coupon, shipTo, profileName } = useApp();
+  const { t, lang, fmtNum, fmtPrice, boxItems, qtyOf, nameOf, go, coupon, shipTo, profileName, cartProfit } = useApp();
   const [form, setForm] = useState(() => ({ ...EMPTY_FORM, country: shipTo, name: profileName, ...(store.get('mm.address', {}) || {}) }));
   const [state, setState] = useState('idle'); // idle | sending | error | invalid
   const regionName = useMemo(() => {
     try { const dn = new Intl.DisplayNames([LANGS[lang].locale], { type: 'region' }); return (c) => dn.of(c); } catch { return (c) => c; }
   }, [lang]);
   const subtotal = boxItems.reduce((s, p) => s + (p.price || 0) * qtyOf(p), 0);
-  const couponOff = couponValid(coupon) ? discountFor(prizeById(coupon.prize), subtotal) : 0;
+  const couponOff = couponValid(coupon) ? discountFor(prizeById(coupon.prize), subtotal, cartProfit) : 0;
   const total = subtotal - couponOff;
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value.slice(0, k === 'notes' ? 300 : 160) }));
   const valid = form.name.trim().length >= 2 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim()) && /^[+\d][\d\s-]{6,}$/.test(form.phone.trim())
@@ -1651,10 +1651,10 @@ function MyOrdersTab() {
 }
 
 function GiftBoxTab() {
-  const { t, fmtNum, fmtPrice, boxItems, removeFromBox, clearBox, buy, openProduct, nameOf, go, qtyOf, setQty, coupon } = useApp();
+  const { t, fmtNum, fmtPrice, boxItems, removeFromBox, clearBox, buy, openProduct, nameOf, go, qtyOf, setQty, coupon, cartProfit } = useApp();
   const total = boxItems.reduce((sum, p) => sum + (p.price || 0) * qtyOf(p), 0);
   const currency = boxItems[0]?.currency || 'ILS';
-  const couponOff = SHOP && couponValid(coupon) ? discountFor(prizeById(coupon.prize), total) : 0;
+  const couponOff = SHOP && couponValid(coupon) ? discountFor(prizeById(coupon.prize), total, cartProfit) : 0;
 
   const share = () => {
     const site = `${location.origin}${location.pathname}`;
@@ -2206,11 +2206,14 @@ export default function App() {
   const [coupon, setCoupon] = useState(() => { const c = store.get('mm.coupon', null); return couponValid(c) ? c : null; });
   const saveCoupon = (c) => { store.set('mm.coupon', c); setCoupon(c); };
   const [prizeOpen, setPrizeOpen] = useState(false);
-  // العجلة بتطلع لحالها مرة باليوم بعد شوي تصفّح، إذا ما عنده كوبون
+  // العجلة بتطلع لحالها كل ما يفتح التطبيق (لحد 3 مرات باليوم) لحد ما يلف ويربح كوبون
   useEffect(() => {
     if (!SHOP || welcome || couponValid(coupon)) return undefined;
-    if (store.get('mm.prizeShown', '') === todayKey()) return undefined;
-    const id = setTimeout(() => { store.set('mm.prizeShown', todayKey()); setPrizeOpen(true); }, 2500);
+    const seen = store.get('mm.prizeShown', {});
+    const today = todayKey();
+    const count = seen && seen.day === today ? Number(seen.n) || 0 : 0;
+    if (count >= 3) return undefined;
+    const id = setTimeout(() => { store.set('mm.prizeShown', { day: today, n: count + 1 }); setPrizeOpen(true); }, 2500);
     return () => clearTimeout(id);
   }, [welcome]);
   // تذكير التثبيت بعد ما الزائر يتصفّح شوي (مش أول ما يفتح)
@@ -2376,7 +2379,11 @@ export default function App() {
   // =====================================================================
   // الهيكل
   // =====================================================================
-  const ctx = { t, lang, dir, BackIcon, fmtNum, fmtPrice, fmtDate, catalog, products, isDemo, nameOf, category, setCategory, favorites, favItems, setLang, toggleFavorite, buy, openProduct, go, fileRef, uploadedImage, message, setMessage, shownMessage, visible, setSelected, showToast, query, canInstall, install, currency, setCurrency, availableCurrencies, boxItems, inBox, toggleBox, removeFromBox, clearBox, addManyToBox, advisorWho, setAdvisorWho, qtyOf, setQty, addToCart, orderDone, history, clearHistory, myOrders , coupon, saveCoupon, setPrizeOpen, shipTo, setShipTo, profileName, setProfileName, loadNextPart, moreParts };
+  // ربحك الصافي من السلة (عشان خصم العجلة ما ياكل ربحك) — undefined إذا في منتج ما بنعرف سعر مورّده
+  const cartProfit = boxItems.every((p) => p.cost > 0)
+    ? boxItems.reduce((x, p) => x + (p.price * (1 - PRICING.paypalPct / 100) - p.cost) * qtyOf(p), 0) - PRICING.paypalFixed
+    : undefined;
+  const ctx = { t, lang, dir, BackIcon, fmtNum, fmtPrice, fmtDate, catalog, products, isDemo, nameOf, category, setCategory, favorites, favItems, setLang, toggleFavorite, buy, openProduct, go, fileRef, uploadedImage, message, setMessage, shownMessage, visible, setSelected, showToast, query, canInstall, install, currency, setCurrency, availableCurrencies, boxItems, inBox, toggleBox, removeFromBox, clearBox, addManyToBox, advisorWho, setAdvisorWho, qtyOf, setQty, addToCart, orderDone, history, clearHistory, myOrders , coupon, saveCoupon, setPrizeOpen, shipTo, setShipTo, profileName, setProfileName, loadNextPart, moreParts, cartProfit };
 
   const navItems = [
     { id: 'store', icon: Home },

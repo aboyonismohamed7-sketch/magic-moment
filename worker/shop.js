@@ -5,7 +5,7 @@
 // - صفحة الطلبيات بالمكتب بتحتاج ORDERS_ADMIN_TOKEN
 // المفاتيح المطلوبة: PAYPAL_CLIENT_ID, PAYPAL_CLIENT_SECRET, PAYPAL_ENV (sandbox|live), ORDERS_ADMIN_TOKEN
 // =====================================================================
-import { PRICING, sellPriceOf } from '../src/shared/pricing.js';
+import { PRICING, sellPriceOf, netProfitOf } from '../src/shared/pricing.js';
 import { lookupProduct } from './supplier.js';
 import { placeNow } from './orders-desk.js';
 import { PRIZE_RULES, prizeById, discountFor, drawPrize } from '../src/shared/prizes.js';
@@ -143,7 +143,9 @@ export async function handleShop(request, env, path, reply) {
     const subtotal = Number(items.reduce((s, i) => s + i.unit * i.qty, 0).toFixed(2));
     // كوبون العجلة (إذا موجود وصالح والسلة فوق الحد الأدنى)
     const coupon = body?.coupon ? await readCoupon(env, body.coupon) : null;
-    const discount = coupon ? discountFor(coupon.prize, subtotal) : 0;
+    // ربحك الصافي من الطلبية (بعد عمولة PayPal) — الخصم ما بياكل أكثر من 40% منه
+    const profit = items.reduce((x, i) => x + (i.unit * (1 - PRICING.paypalPct / 100) - i.cost) * i.qty, 0) - PRICING.paypalFixed;
+    const discount = coupon ? discountFor(coupon.prize, subtotal, profit) : 0;
     const total = Number((subtotal - discount).toFixed(2));
     const number = orderNumber();
     const site = env.SITE_URL.replace(/\/?$/, '/');

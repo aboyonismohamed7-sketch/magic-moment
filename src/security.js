@@ -71,6 +71,7 @@ export function sanitizeProduct(p) {
     videos: (Array.isArray(p.videos) ? p.videos : []).map(safeVideo).filter(Boolean).slice(0, 2),
     link,
     commissionRate: clampNum(p.commissionRate, 0, 1),
+    cost: clampNum(p.cost),
     // الخيار اللي اختاره الزبون (لون/مقاس)
     ...(/^\d{6,20}$/.test(String(p.pid || '')) && /^\d{1,30}$/.test(String(p.sku || '')) ? { pid: String(p.pid), sku: String(p.sku), skuLabel: clampText(p.skuLabel, 80) } : {})
   };
