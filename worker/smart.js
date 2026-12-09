@@ -25,14 +25,22 @@ async function cached(key, ttl, make) {
 // طلب الزبون → كلمات بحث إنجليزية دقيقة
 export async function understandQuery(env, q) {
   if (!env.AI) return null;
-  return cached(`q2:${q.toLowerCase()}`, 7 * 86400, async () => {
+  // كلمات إنجليزية قصيرة وواضحة؟ بنستعملها زي ما هي
+  if (/^[\x20-\x7E]+$/.test(q) && q.trim().split(/\s+/).length <= 4) return null;
+  return cached(`q3:${q.toLowerCase()}`, 7 * 86400, async () => {
     for (const model of LLMS) {
       try {
         const r = await env.AI.run(model, {
           max_tokens: 24,
           temperature: 0,
           messages: [
-            { role: 'system', content: 'You turn a shopper\'s request (any language, any wording, slang included) into the best English search keywords for AliExpress. Keep the exact product type the shopper wants, plus important details (size, color, material, for whom). 2 to 6 words. No brand guessing, no extra products. Reply with the keywords only.' },
+            { role: 'system', content: 'Translate a shopper\'s request (any language, any wording, slang included) into English AliExpress search keywords. Keep exactly what the shopper said: the product type and only the details they mentioned. NEVER add details they did not say (no models, sizes, brands or types they did not mention). 1 to 6 words. Reply with the keywords only.' },
+            { role: 'user', content: 'شي لتنظيف السيارة من جوا' },
+            { role: 'assistant', content: 'car interior cleaning' },
+            { role: 'user', content: 'כיסוי לטלפון' },
+            { role: 'assistant', content: 'phone case' },
+            { role: 'user', content: 'فستان احمر طويل للسهرة' },
+            { role: 'assistant', content: 'long red evening dress' },
             { role: 'user', content: q.slice(0, 120) }
           ]
         });

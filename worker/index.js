@@ -170,7 +170,7 @@ export default {
     const to = /^[A-Z]{2}$/.test(url.searchParams.get('to') || '') ? url.searchParams.get('to') : SHIP_TO_COUNTRY;
 
     // كاش: نفس الطلب ما بيروح على AliExpress أكثر من مرة بالساعة
-    const cacheKey = new Request(`https://cache.local/v2/products?w=${url.searchParams.get("why") || ""}&q=${encodeURIComponent(q)}&cat=${cat}&page=${page}&lang=${lang}&to=${to}&s=${encodeURIComponent(url.searchParams.get("sort") || "")}`);
+    const cacheKey = new Request(`https://cache.local/v3/products?w=${url.searchParams.get("why") || ""}&q=${encodeURIComponent(q)}&cat=${cat}&page=${page}&lang=${lang}&to=${to}&s=${encodeURIComponent(url.searchParams.get("sort") || "")}`);
     const cache = caches.default;
     const cached = await cache.match(cacheKey);
     if (cached) {

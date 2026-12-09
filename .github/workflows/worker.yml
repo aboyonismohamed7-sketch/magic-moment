@@ -159,7 +159,7 @@ jobs:
             n=$(curl -s -m 40 -H "Origin: https://aboyonismohamed7-sketch.github.io" "https://magic-moment-api.lumi-shop.workers.dev/products?q=tools&to=IL&page=$pg" | jq -c '{n: (.products|length), more: .hasMore, page: .page}')
             echo "::notice title=search-check::tools page $pg -> $n"
           done
-          for w in home phone%20case %D8%B4%D9%8A%20%D9%84%D8%AA%D9%86%D8%B8%D9%8A%D9%81%20%D8%A7%D9%84%D8%B3%D9%8A%D8%A7%D8%B1%D8%A9%20%D9%85%D9%86%20%D8%AC%D9%88%D8%A7 %D7%A0%D7%A2%D7%9C%D7%99%20%D7%A8%D7%99%D7%A6%D7%94%20%D7%9C%D7%A0%D7%A9%D7%99%D7%9D; do
+          for w in home %D7%9B%D7%99%D7%A1%D7%95%D7%99%20%D7%9C%D7%98%D7%9C%D7%A4%D7%95%D7%9F %D8%B4%D9%8A%20%D9%84%D8%AA%D9%86%D8%B8%D9%8A%D9%81%20%D8%A7%D9%84%D8%B3%D9%8A%D8%A7%D8%B1%D8%A9%20%D9%85%D9%86%20%D8%AC%D9%88%D8%A7 %D7%A0%D7%A2%D7%9C%D7%99%20%D7%A8%D7%99%D7%A6%D7%94%20%D7%9C%D7%A0%D7%A9%D7%99%D7%9D; do
             r=$(curl -s -m 40 -H "Origin: https://aboyonismohamed7-sketch.github.io" "https://magic-moment-api.lumi-shop.workers.dev/products?q=$w&to=IL&lang=en&page=1&why=1" | jq -r '"[\(.understood)] {\(.ai)} n=\(.products|length) :: " + ([.products[0:4][].names.en[0:38]] | join(" || "))')
             echo "::notice title=search-check::relevance $w -> $r"
           done
