@@ -10,6 +10,7 @@ import { LANGS, translate } from './i18n.js';
 import { sanitizeList, sanitizeProduct, sanitizeSeason } from './security.js';
 import { toShopProduct, PRICING } from './shared/pricing.js';
 import { CATEGORY_IDS } from './shared/categories.js';
+import { isFamilySafeProduct } from './shared/family.js';
 import { PRIZES, PRIZE_RULES, MAX_PRIZE, prizeById, discountFor, drawPrize } from './shared/prizes.js';
 
 // =====================================================================
@@ -30,7 +31,8 @@ const SHOP_PREVIEW = (() => {
   } catch { return false; }
 })();
 const SHOP = SHOP_LIVE || SHOP_PREVIEW;
-const shopify = (list) => (SHOP ? list.map(toShopProduct).filter(Boolean) : list);
+// فلتر العائلة دايماً، وبعدين أسعار البيع (إذا البيع مفعّل)
+const shopify = (list) => { const safe = list.filter(isFamilySafeProduct); return SHOP ? safe.map(toShopProduct).filter(Boolean) : safe; };
 const PAGE_SIZE = 20;
 const MAX_UPLOAD_MB = 10;
 
@@ -1200,6 +1202,10 @@ function StoreTab() {
   const [loading, setLoading] = useState(false);
   // لما نتايج البحث تخلص، بنكمّل بمنتجات ممكن تعجبه (زي تيمو) — القائمة ما بتخلص
   const [phase, setPhase] = useState('main'); // main | more
+  // فلترة وترتيب نتايج البحث (زي علي إكسبريس)
+  const [sortBy, setSortBy] = useState('');
+  const [minStars, setMinStars] = useState(0);
+  const [priceRange, setPriceRange] = useState({ min: '', max: '' });
   const [fails, setFails] = useState(0);
   const [localCount, setLocalCount] = useState(PAGE_SIZE);
   const sentinel = useRef(null);
@@ -1225,7 +1231,7 @@ function StoreTab() {
   }, [products, category, q, lang]);
 
   // كل ما تغيّر البحث أو القسم أو اللغة، بنبلّش من الأول
-  useEffect(() => { setExtra([]); setPage(0); setHasMore(Boolean(API_URL)); setLocalCount(PAGE_SIZE); setPhase('main'); setFails(0); }, [q, category, lang, shipTo]);
+  useEffect(() => { setExtra([]); setPage(0); setHasMore(Boolean(API_URL)); setLocalCount(PAGE_SIZE); setPhase('main'); setFails(0); }, [q, category, lang, shipTo, sortBy]);
 
   const loadMore = useCallback(async () => {
     if (localCount < localMatches.length) { setLocalCount((c) => c + PAGE_SIZE); return; }
@@ -1237,6 +1243,7 @@ function StoreTab() {
       const next = page + 1;
       const params = new URLSearchParams({ page: String(next), lang, cat: phase === 'more' ? 'all' : category, to: shipTo });
       if (q && phase === 'main') params.set('q', q);
+      if (q && phase === 'main' && sortBy) params.set('sort', sortBy);
       const res = await fetch(`${API_URL}/products?${params}`);
       if (!res.ok) throw new Error('api');
       const data = await res.json();
@@ -1256,7 +1263,7 @@ function StoreTab() {
     } finally {
       setLoading(false);
     }
-  }, [localCount, localMatches.length, loading, hasMore, page, lang, category, q, products, shipTo, moreParts, loadNextPart, phase, fails]);
+  }, [localCount, localMatches.length, loading, hasMore, page, lang, category, q, products, shipTo, moreParts, loadNextPart, phase, fails, sortBy]);
 
   // تحميل تلقائي لما توصل لآخر الصفحة (تمرير بلا نهاية)
   useEffect(() => {
@@ -1267,7 +1274,11 @@ function StoreTab() {
     return () => io.disconnect();
   }, [loadMore]);
 
-  const grid = [...localMatches.slice(0, localCount), ...extra];
+  const starsOf = (p) => p.rating || (p.positiveRate ? Math.round(p.positiveRate / 2) / 10 : 0);
+  const pMin = parseFloat(priceRange.min) || 0;
+  const pMax = parseFloat(priceRange.max) || Infinity;
+  const filtered = (p) => (!minStars || starsOf(p) >= minStars) && p.price >= pMin && p.price <= pMax;
+  const grid = [...localMatches.slice(0, localCount), ...extra].filter(filtered);
   const reels = [...products.filter((p) => p.videos?.length), ...products.filter((p) => !p.videos?.length)].slice(0, 12);
   const flagged = products.filter((p) => p.deal);
   const deals = (flagged.length ? flagged : products.filter((p) => discountOf(p) > 0))
@@ -1369,6 +1380,25 @@ function StoreTab() {
           {q ? t('search.results', { n: fmtNum(grid.length) }) : (category === 'all' ? t('home.moreToLove') : t(`cat.${category}`))}
           <span className="h-px w-8 bg-zinc-300" />
         </h2>
+        {q && (
+          <div className="px-3 space-y-2">
+            <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
+              {[['', 'sort.best'], ['orders,desc', 'sort.orders'], ['min_price,asc', 'sort.cheap'], ['min_price,desc', 'sort.expensive']].map(([v, k]) => (
+                <button key={k} onClick={() => setSortBy(v)} className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-black border ${sortBy === v ? 'bg-zinc-900 text-white border-zinc-900' : 'bg-white text-zinc-700 border-zinc-200'}`}>{t(k)}</button>
+              ))}
+              <button onClick={() => setMinStars(minStars ? 0 : 4)} className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-black border flex items-center gap-1 ${minStars ? 'bg-zinc-900 text-white border-zinc-900' : 'bg-white text-zinc-700 border-zinc-200'}`}>
+                <Star className="w-3 h-3 fill-current" />4+
+              </button>
+            </div>
+            <div className="flex items-center gap-1.5 text-xs">
+              <span className="font-bold text-zinc-600 shrink-0">{t('sort.price')}</span>
+              <input inputMode="decimal" value={priceRange.min} onChange={(e) => setPriceRange((r) => ({ ...r, min: e.target.value.replace(/[^\d.]/g, '').slice(0, 7) }))} placeholder={t('sort.min')} className="w-20 px-2 py-1.5 rounded-lg border border-zinc-200 bg-white" />
+              <span className="text-zinc-400">–</span>
+              <input inputMode="decimal" value={priceRange.max} onChange={(e) => setPriceRange((r) => ({ ...r, max: e.target.value.replace(/[^\d.]/g, '').slice(0, 7) }))} placeholder={t('sort.max')} className="w-20 px-2 py-1.5 rounded-lg border border-zinc-200 bg-white" />
+              {(priceRange.min || priceRange.max || minStars > 0) && <button onClick={() => { setPriceRange({ min: '', max: '' }); setMinStars(0); }} className="text-rose-600 font-black">{t('sort.clear')}</button>}
+            </div>
+          </div>
+        )}
         {!catalog ? (
           <p className="text-center text-sm text-zinc-500 py-10">{t('common.loading')}</p>
         ) : grid.length === 0 && !loading ? (

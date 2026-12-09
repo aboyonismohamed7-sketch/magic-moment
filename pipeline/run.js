@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import {
   CATEGORIES, LANGUAGES, SHIP_TO_COUNTRY, CURRENCY, QUALITY, VIDEO, CATEGORY_HINTS, HISTORY_DAYS
 } from './config.js';
+import { isFamilySafeProduct } from '../src/shared/family.js';
 import { hasAliExpressKeys, hotProducts, affiliateLink, productImages, MODE } from './aliexpress.js';
 import { hasFalKey, generateVideo, downloadTo } from './video.js';
 import { loadRequests, replyAndClose } from './requests.js';
@@ -477,7 +478,7 @@ async function main() {
   // 16) حارس الأمن: فحص أخير قبل النشر
   E.securityGuard.start();
   const beforeSec = products.length;
-  products = products.filter((p) => isAliLink(p.link) && p.images.every(isHttps) && p.videos.every((v) => /^videos\/[A-Za-z0-9_-]+\.mp4$/.test(v)));
+  products = products.filter((p) => isFamilySafeProduct(p) && isAliLink(p.link) && p.images.every(isHttps) && p.videos.every((v) => /^videos\/[A-Za-z0-9_-]+\.mp4$/.test(v)));
   const output = JSON.stringify({ generatedAt: now, demo: false, season: seasonMeta, products });
   const leaks = SECRET_PATTERNS.filter((secret) => output.includes(secret)).length;
   E.securityGuard.log('secured', { checked: beforeSec, removed: beforeSec - products.length, leaks });

@@ -5,6 +5,7 @@
 import { CATEGORIES, LANGUAGES, SHIP_TO_COUNTRY, CURRENCY } from '../pipeline/config.js';
 import { handleShop } from './shop.js';
 import { toEnglish } from './translate.js';
+import { isFamilySafeProduct } from '../src/shared/family.js';
 import { understandQuery, keepRelevant, lastAiError } from './smart.js';
 import { lookupProduct } from './supplier.js';
 import { sellPriceOf } from '../src/shared/pricing.js';
@@ -193,6 +194,7 @@ export default {
         tracking_id: env.ALIEXPRESS_TRACKING_ID
       };
       const dropship = modeOf(env.ALIEXPRESS_MODE) === 'dropship';
+      const sortParam = url.searchParams.get('sort') || '';
       const search = (keywords, pageNo, sortBy) => (dropship
         ? callApi(env, DS_SEARCH, dsSearchParams({ keywords, language: LANGUAGES[lang], currency: CURRENCY, shipTo: to, page: pageNo, pageSize: PAGE_SIZE, sortBy }))
         : null);
@@ -202,10 +204,14 @@ export default {
       if (q && dropship) {
         // إذا ترتيب خلص قبل الـ 40 صفحة، بنقفز للترتيب اللي بعده
         // وبعد ما يخلص البحث نفسه، بنكمّل بأنواع قريبة منه (مثلاً: tools set، tools kit...)
+        // الزبون اختار ترتيب (الأرخص مثلاً)؟ بنلتزم فيه
+        const fixed = SORTS.includes(sortParam) && sortParam ? sortParam : null;
+        const block = fixed ? CAP : MAX_DEPTH;
+        const last = fixed ? CAP * (MODIFIERS.length + 1) : MAX_SEARCH;
         let n = page;
-        for (let tries = 0; n <= MAX_SEARCH && tries < 6; tries++) {
-          const v = Math.floor((n - 1) / MAX_DEPTH);
-          const { sortBy, inner } = slot(((n - 1) % MAX_DEPTH) + 1);
+        for (let tries = 0; n <= last && tries < 6; tries++) {
+          const v = Math.floor((n - 1) / block);
+          const { sortBy, inner } = fixed ? { sortBy: fixed, inner: ((n - 1) % CAP) + 1 } : slot(((n - 1) % MAX_DEPTH) + 1);
           items = await search(v ? `${words} ${MODIFIERS[v - 1]}` : words, inner, sortBy);
           if (items.length) break;
           n = (Math.floor((n - 1) / CAP) + 1) * CAP + 1;
@@ -228,7 +234,7 @@ export default {
           ? await search(kw, inner, sortBy)
           : await callApi(env, 'aliexpress.affiliate.hotproduct.query', { ...common, keywords: kw });
       }
-      const products = items.map((it) => mapProduct(it, category, lang)).filter((p) => p.link && p.images.length);
+      const products = items.map((it) => mapProduct(it, category, lang)).filter((p) => p.link && p.images.length && isFamilySafeProduct(p));
       const body = { products, page: pageOut, hasMore: q ? pageOut < MAX_SEARCH && (rawCount >= 0 ? rawCount : items.length) > 0 : page < MAX_PAGE, ...(q ? { understood: words } : {}), ...(q && url.searchParams.get('why') === '1' ? { ai: lastAiError || 'ok' } : {}) };
       const response = json(body, 200, corsOrigin, { 'Cache-Control': `public, max-age=${CACHE_SECONDS}` });
       ctx.waitUntil(cache.put(cacheKey, response.clone()));
