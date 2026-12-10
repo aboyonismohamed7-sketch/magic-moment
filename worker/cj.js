@@ -111,7 +111,9 @@ export async function cjProduct(env, id, to = 'IL') {
   // الشحن: بنحسبه مرة للخيار الأول (نفس الوزن تقريباً لكل الخيارات) — بالدفع بينحسب للخيار المختار بالزبط
   let ship = null;
   try { if (variants[0]?.vid) ship = await cjFreight(env, variants[0].vid, 1, to); } catch { ship = null; }
-  const shipUsd = ship ? ship.usd : EST_SHIP_USD;
+  // إذا CJ ما بيشحن هالمنتج لبلد الزبون، ما منبيعه (عشان ما ينباع إشي ما بيوصل)
+  if (!ship) return { id, name: txt(d?.productNameEn, 200), images, skus: [], specs: [], about: '', rating: 0, reviews: 0, deliveryDays: 0, logistic: '', noShipping: true };
+  const shipUsd = ship.usd;
   const skus = variants.map((v) => {
     const label = txt(v.variantKey || v.variantNameEn, 60);
     return {

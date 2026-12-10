@@ -123,6 +123,7 @@ export async function handleShop(request, env, path, reply) {
         const skus = p?.skus || [];
         const want = String(it?.sku || '').replace(/[^A-Za-z0-9-]/g, '');
         const sku = skus.find((x) => x.id === want) || (skus.length === 1 ? skus[0] : null);
+        if (!skus.length) return reply({ error: 'unavailable', id: it.id }, 400);
         if (!sku) return reply({ error: 'choose option', id: it.id }, 400);
         const unit = sellPriceOf(sku.price);
         if (!unit) continue;

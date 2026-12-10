@@ -196,7 +196,7 @@ export default {
       try {
         const p = isCJ(id) ? await cjProduct(env, id, to) : await lookupProduct(env, id, to);
         const skus = p.skus.filter((s) => s.currency === 'ILS').map((s) => ({ id: s.id, price: sellPriceOf(s.price), cost: s.price, stock: s.stock, props: s.props.map(({ name, value, image }) => ({ name, value, image: /^https:\/\/[\w.-]+\.(alicdn|aliexpress-media|cjdropshipping|cjdropshipping\.cn|cloudfront)\.[a-z.]+\//.test(image) ? image : '' })), image: s.image }));
-        return json({ images: p.images, skus, specs: p.specs || [], about: p.about || '', rating: p.rating || 0, reviews: p.reviews || 0, deliveryDays: p.deliveryDays || 0 }, 200, corsOrigin, { 'Cache-Control': 'public, max-age=900' });
+        return json({ images: p.images, skus, specs: p.specs || [], about: p.about || '', rating: p.rating || 0, reviews: p.reviews || 0, deliveryDays: p.deliveryDays || 0, ...(p.noShipping ? { noShipping: true } : {}) }, 200, corsOrigin, { 'Cache-Control': 'public, max-age=900' });
       } catch {
         return json({ images: [], skus: [], specs: [] }, 200, corsOrigin, { 'Cache-Control': 'no-store' });
       }

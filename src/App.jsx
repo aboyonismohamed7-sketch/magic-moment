@@ -356,7 +356,8 @@ function ProductDetail({ p }) {
           about: typeof d.about === 'string' ? d.about.slice(0, 600) : '',
           rating: Number(d.rating) > 0 && Number(d.rating) <= 5 ? Number(d.rating) : 0,
           reviews: Math.max(0, parseInt(d.reviews, 10) || 0),
-          deliveryDays: Math.min(120, Math.max(0, parseInt(d.deliveryDays, 10) || 0))
+          deliveryDays: Math.min(120, Math.max(0, parseInt(d.deliveryDays, 10) || 0)),
+          noShipping: d.noShipping === true
         });
       })
       .catch(() => {});
@@ -380,12 +381,14 @@ function ProductDetail({ p }) {
     && optionNames.every((n) => n === name || !picked[n] || k.props.some((x) => x.name === n && x.value === picked[n])));
   const shownPrice = chosen ? chosen.price : p.price;
   const cartItem = () => {
+    if (live.noShipping) return null;
     if (!skus.length) return p;
     if (!chosen) return null;
     const label = chosen.props.map((x) => x.value).join(' / ');
     return { ...p, id: `${baseId}-s${chosen.id}`, pid: baseId, sku: String(chosen.id), skuLabel: label, price: chosen.price, cost: Number(chosen.cost) || 0, images: chosen.image ? [chosen.image, ...images] : images };
   };
   const needOption = () => {
+    if (live.noShipping) { showToast(t('pd.noShipping')); return; }
     showToast(t('pd.chooseFirst'));
     document.getElementById('pd-options')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   };
