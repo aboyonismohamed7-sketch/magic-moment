@@ -4,7 +4,6 @@
 // الرمز بيضل بالذاكرة بس، وبينطلب من جديد كل ما تفتح المكتب
 // =====================================================================
 import React, { useState } from 'react';
-import { sha256 } from '../security.js';
 import { Package, Lock, ExternalLink, RefreshCw, Truck, Check, X } from 'lucide-react';
 
 const API_URL = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
@@ -62,7 +61,12 @@ export default function Orders({ t, fmtDate, locale }) {
         const v = input.trim();
         // رمز المكتب العادي (ADMIN_PIN) بيتحوّل لرمز الطلبيات، أو رمز طلبيات خاص إذا انحط
         if (v.length >= 24) load(v);
-        else if (v.length >= 8) load(await sha256(`lumi-orders:${v}`));
+        else if (v.length >= 8) {
+          // نفس الاشتقاق اللي على السيرفر (PBKDF2، بطيء عن قصد ضد التخمين)
+          const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(v), 'PBKDF2', false, ['deriveBits']);
+          const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: new TextEncoder().encode('lumi-orders-v2'), iterations: 300000, hash: 'SHA-256' }, key, 256);
+          load([...new Uint8Array(bits)].map((b) => b.toString(16).padStart(2, '0')).join(''));
+        }
       }} className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-5 space-y-3">
         <p className="text-sm font-black text-white flex items-center gap-2"><Lock className="w-4 h-4 text-emerald-400" />{t('orders.locked')}</p>
         <input type="password" value={input} onChange={(e) => setInput(e.target.value)} autoComplete="off" placeholder={t('orders.token')}

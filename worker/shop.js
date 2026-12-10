@@ -9,6 +9,7 @@ import { PRICING, sellPriceOf, netProfitOf } from '../src/shared/pricing.js';
 import { lookupProduct } from './supplier.js';
 import { isCJ, cjProduct } from './cj.js';
 import { placeNow } from './orders-desk.js';
+import { bump, peek, remember, recall, hourKey, dayKey } from './guard.js';
 import { PRIZE_RULES, prizeById, discountFor, drawPrize } from '../src/shared/prizes.js';
 
 const STATUSES = ['pending', 'paid', 'ordered', 'shipped', 'delivered', 'cancelled', 'refunded'];
@@ -97,17 +98,21 @@ export async function handleShop(request, env, path, reply) {
   if (path === '/spin' && request.method === 'POST') {
     if (!strongToken(env)) return reply({ error: 'unavailable' }, 503);
     const ip = clean(request.headers.get('CF-Connecting-IP') || 'unknown', 64);
-    const key = `spin:${ip}:${new Date().toISOString().slice(0, 10)}`;
-    const earlier = await env.ORDERS.get(key);
-    if (earlier) return reply(JSON.parse(earlier));
+    // اللفّة بتنحفظ بالكاش (مش بالـ KV) — نفس الجايزة إذا رجع يلف بنفس اليوم
+    const key = `spin:${ip}:${dayKey()}`;
+    const earlier = await recall(key);
+    if (earlier?.token) return reply(earlier);
     const rand = crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
     const coupon = await makeCoupon(env, drawPrize(rand));
-    await env.ORDERS.put(key, JSON.stringify(coupon), { expirationTtl: 60 * 60 * 48 });
+    await remember(key, coupon, 26 * 3600);
     return reply(coupon);
   }
 
   // ---------- الزبون: إنشاء طلبية ----------
   if (path === '/checkout' && request.method === 'POST') {
+    // حد: 12 طلبية بالساعة لكل اتصال (بيمنع حدا يغرّق النظام بطلبيات وهمية)
+    const cip = clean(request.headers.get('CF-Connecting-IP') || 'unknown', 64);
+    if (await bump(`co:${cip}:${hourKey()}`, 3600) > 12) return reply({ error: 'too many' }, 429);
     const body = await request.json().catch(() => null);
     const customer = validCustomer(body?.customer);
     if (!customer) return reply({ error: 'customer' }, 400);
@@ -257,7 +262,14 @@ export async function handleShop(request, env, path, reply) {
   // ---------- المكتب: الطلبيات (برمز سري) ----------
   if (path.startsWith('/admin/')) {
     const auth = (request.headers.get('Authorization') || '').slice(0, 300);
+    const aip = clean(request.headers.get('CF-Connecting-IP') || 'unknown', 64);
+    // تخمين الرمز: بعد 8 محاولات غلط بالساعة من نفس الاتصال، أو 60 من الكل، المكتب بيتسكّر ساعة
+    if (await peek(`adminfail:${aip}:${hourKey()}`) >= 8 || await peek(`adminfail:all:${hourKey()}`) >= 60) {
+      return reply({ error: 'locked' }, 429);
+    }
     if (!strongToken(env) || !(await sameSecret(auth, `Bearer ${env.ORDERS_ADMIN_TOKEN}`))) {
+      await bump(`adminfail:${aip}:${hourKey()}`, 3600);
+      await bump(`adminfail:all:${hourKey()}`, 3600);
       await new Promise((r) => setTimeout(r, 800));
       return reply({ error: 'unauthorized' }, 401);
     }

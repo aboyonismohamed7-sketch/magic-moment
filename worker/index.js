@@ -11,6 +11,7 @@ import { lookupProduct } from './supplier.js';
 import { hasCJ, isCJ, cjSearch, cjProduct } from './cj.js';
 import { sellPriceOf } from '../src/shared/pricing.js';
 import { runOrderDesk } from './orders-desk.js';
+import { bump, dayKey } from './guard.js';
 import { modeOf, DS_SEARCH, dsSearchParams, dsProductsFrom, normalizeDsProduct } from '../pipeline/ds-map.js';
 
 const API_URL = 'https://api-sg.aliexpress.com/sync';
@@ -150,12 +151,8 @@ export default {
     if (url.pathname === '/image-search' && request.method === 'POST') {
       const len = Number(request.headers.get('Content-Length') || 0);
       if (len > 700_000) return json({ error: 'too big' }, 413, corsOrigin);
-      if (env.ORDERS) {
-        const key = `img:${ip.slice(0, 64)}:${new Date().toISOString().slice(0, 10)}`;
-        const used = parseInt(await env.ORDERS.get(key) || '0', 10);
-        if (used >= 40) return json({ error: 'limit' }, 429, corsOrigin);
-        await env.ORDERS.put(key, String(used + 1), { expirationTtl: 60 * 60 * 26 });
-      }
+      // حد يومي لكل اتصال (بالكاش، مش بالـ KV)
+      if (await bump(`img:${ip.slice(0, 64)}:${dayKey()}`, 26 * 3600) > 40) return json({ error: 'limit' }, 429, corsOrigin);
       try {
         const buf = new Uint8Array(await request.arrayBuffer());
         // لازم تكون صورة JPEG/PNG/WebP حقيقية

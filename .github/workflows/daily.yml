@@ -130,9 +130,16 @@ jobs:
 
       - name: Direct sales team (orders, pricing, customer care - 200 employees)
         env:
-          API_URL: ${{ vars.API_URL }}
-          ORDERS_ADMIN_TOKEN: ${{ secrets.ORDERS_ADMIN_TOKEN }}
-        run: node pipeline/shopteam.js
+          API_URL: ${{ vars.API_URL || 'https://magic-moment-api.lumi-shop.workers.dev' }}
+          OWN_TOKEN: ${{ secrets.ORDERS_ADMIN_TOKEN }}
+          ADMIN_PIN: ${{ secrets.ADMIN_PIN }}
+        run: |
+          # نفس رمز الطلبيات اللي على السيرفر (مشتق من رمز المكتب)
+          if [ -n "$OWN_TOKEN" ]; then export ORDERS_ADMIN_TOKEN="$OWN_TOKEN"; else
+            export ORDERS_ADMIN_TOKEN=$(node -e "process.stdout.write(require('crypto').pbkdf2Sync(process.env.ADMIN_PIN || '', 'lumi-orders-v2', 300000, 32, 'sha256').toString('hex'))")
+          fi
+          echo "::add-mask::$ORDERS_ADMIN_TOKEN"
+          node pipeline/shopteam.js
         continue-on-error: true
 
       - name: Extended team checks (30 employees)

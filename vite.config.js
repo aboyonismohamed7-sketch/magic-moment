@@ -12,7 +12,7 @@ const csp = (apiUrl) => {
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src https://fonts.gstatic.com",
     "img-src 'self' https: data: blob:",
-    "media-src 'self' blob:",
+    "media-src 'self' blob: https:",
     `connect-src 'self'${api ? ' ' + api : ''}`,
     "object-src 'none'",
     "base-uri 'self'",

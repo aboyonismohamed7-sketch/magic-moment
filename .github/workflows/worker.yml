@@ -84,7 +84,7 @@ jobs:
           OWN: ${{ secrets.ORDERS_ADMIN_TOKEN }}
           ADMIN_PIN: ${{ secrets.ADMIN_PIN }}
         run: |
-          if [ -n "$OWN" ]; then tok="$OWN"; else tok=$(printf '%s' "lumi-orders:$ADMIN_PIN" | sha256sum | cut -d' ' -f1); fi
+          if [ -n "$OWN" ]; then tok="$OWN"; else tok=$(node -e "process.stdout.write(require('crypto').pbkdf2Sync(process.env.ADMIN_PIN, 'lumi-orders-v2', 300000, 32, 'sha256').toString('hex'))"); fi
           echo "::add-mask::$tok"
           echo "ORDERS_ADMIN_TOKEN=$tok" >> "$GITHUB_ENV"
 
