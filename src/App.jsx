@@ -667,7 +667,7 @@ function ProductDetail({ p }) {
 }
 
 function ProductCard({ p }) {
-  const { t, fmtNum, fmtPrice, favorites, toggleFavorite, openProduct, nameOf, inBox, toggleBox } = useApp();
+  const { t, fmtNum, fmtPrice, favorites, toggleFavorite, openProduct, nameOf, inBox, toggleBox, showToast } = useApp();
   const off = discountOf(p);
   const fav = favorites.includes(p.id);
   const boxed = inBox(p);
@@ -711,7 +711,12 @@ function ProductCard({ p }) {
           <button
             type="button"
             aria-label={t(boxed ? 'box.inBox' : 'box.add')}
-            onClick={(e) => { e.stopPropagation(); toggleBox(p); }}
+            onClick={(e) => {
+              e.stopPropagation();
+              // بالبيع: لازم يختار لون/مقاس أول (زي علي إكسبريس)، فبنفتحله صفحة المنتج
+              if (SHOP && !boxed) { openProduct(p); showToast(t('pd.chooseFirst')); return; }
+              toggleBox(p);
+            }}
             className={`shrink-0 w-8 h-8 rounded-full flex items-center justify-center transition ${boxed ? 'bg-gradient-to-r from-orange-600 to-rose-600 text-white' : 'border border-orange-300 text-orange-600 bg-orange-50'}`}
           >
             {boxed ? <Check className="w-4 h-4" /> : <Gift className="w-4 h-4" />}
@@ -1546,6 +1551,9 @@ function CheckoutTab() {
         body: JSON.stringify({ lang, customer: form, items: boxItems.map((p) => ({ id: p.pid || p.id, ...(p.sku ? { sku: p.sku } : {}), qty: qtyOf(p) })), ...(couponOff > 0 ? { coupon: coupon.token } : {}) })
       });
       const data = await res.json();
+      // منتج بالسلة بدّه اختيار لون/مقاس، أو ما بينشحن لبلد الزبون
+      if (data?.error === 'choose option') { setState('needOption'); return; }
+      if (data?.error === 'unavailable') { setState('unavailable'); return; }
       const url = new URL(String(data?.approveUrl || ''));
       // ما منحوّل الزبون إلا لـ PayPal الحقيقي
       if (url.protocol !== 'https:' || !/(^|\.)paypal\.com$/.test(url.hostname)) throw new Error('bad url');
@@ -1608,6 +1616,8 @@ function CheckoutTab() {
 
       {state === 'invalid' && <p className="text-xs font-bold text-rose-600 text-center">{t('shop.invalid')}</p>}
       {state === 'error' && <p className="text-xs font-bold text-rose-600 text-center">{t('shop.error')}</p>}
+      {state === 'needOption' && <p className="text-xs font-bold text-rose-600 text-center">{t('shop.needOption')}</p>}
+      {state === 'unavailable' && <p className="text-xs font-bold text-rose-600 text-center">{t('pd.noShipping')}</p>}
       {state === 'preview' && <p className="text-xs font-bold text-amber-700 text-center">{t('shop.preview')}</p>}
       <button onClick={pay} disabled={state === 'sending'}
         className="w-full py-4 rounded-2xl bg-[#FFC439] text-[#111] font-black text-base shadow flex items-center justify-center gap-2 disabled:opacity-70">
@@ -1692,7 +1702,7 @@ function AccountTab() {
     return (
       <button onClick={onClick} className="relative flex flex-col items-center gap-1.5 py-1">
         <Icon className="w-6 h-6 text-zinc-800" strokeWidth={1.6} />
-        <span className="text-[11px] text-zinc-700 leading-tight text-center">{label}</span>
+        <span className="text-[11px] text-zinc-700 leading-tight text-center break-words hyphens-auto max-w-full">{label}</span>
         {badge > 0 && <span className="absolute -top-1 end-3 min-w-4 h-4 px-1 rounded-full bg-rose-500 text-white text-[10px] font-black flex items-center justify-center">{fmtNum(badge)}</span>}
       </button>
     );
