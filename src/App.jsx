@@ -173,20 +173,25 @@ const FallbackArt = ({ category, className = 'w-24 h-24' }) => {
   );
 };
 
-// صورة المنتج الحقيقية مع بديل آمن
-const ProductImage = ({ product, index = 0, className = 'w-28 h-28', alt }) => {
-  const src = product.images?.[index];
-  const [failed, setFailed] = useState(false);
-  useEffect(() => setFailed(false), [src]);
-  if (src && !failed) {
+// صورة المنتج الحقيقية: إذا صورة ما فتحت، بنجرّب الصورة اللي بعدها من نفس المنتج
+// وإذا ولا صورة فتحت: onBroken (الكرت بيختفي من القائمة بدل ما يبيّن رسمة كاميرا)
+const ProductImage = ({ product, index = 0, className = 'w-28 h-28', alt, onBroken }) => {
+  const list = product.images || [];
+  const [skip, setSkip] = useState(0);
+  useEffect(() => setSkip(0), [product.id, index]);
+  const src = list.length ? list[(index + skip) % list.length] : '';
+  const dead = !src || skip >= list.length;
+  useEffect(() => { if (dead && onBroken) onBroken(); }, [dead]);
+  if (!dead) {
     return (
       <img
+        key={src}
         src={src}
         alt={alt}
         loading="lazy"
         draggable={false}
         referrerPolicy="no-referrer"
-        onError={() => setFailed(true)}
+        onError={() => setSkip((k) => k + 1)}
         className={`${className} object-contain rounded-2xl bg-white`}
       />
     );
@@ -674,13 +679,16 @@ function ProductCard({ p }) {
   const off = discountOf(p);
   const fav = favorites.includes(p.id);
   const boxed = inBox(p);
+  // منتج كل صوره خربانة؟ بنخفيه من القائمة
+  const [broken, setBroken] = useState(false);
+  if (broken) return null;
   return (
     <div
       onClick={() => openProduct(p)}
       className="h-full bg-white rounded-xl overflow-hidden flex flex-col cursor-pointer shadow-[0_1px_3px_rgba(0,0,0,.06)] active:scale-[0.99] transition"
     >
       <div className="relative aspect-square bg-white flex items-center justify-center">
-        <ProductImage product={p} alt={nameOf(p)} className="w-full h-full !rounded-none" />
+        <ProductImage product={p} alt={nameOf(p)} className="w-full h-full !rounded-none" onBroken={() => setBroken(true)} />
         {off > 0 && (
           <span className="absolute top-1.5 start-1.5 text-[10px] font-black bg-rose-600 text-white px-1.5 py-0.5 rounded" ><bdi dir="ltr">-{fmtNum(off)}%</bdi></span>
         )}

@@ -469,6 +469,26 @@ async function main() {
     const before = products.length;
     products = products.filter((p) => p.images.length >= 2);
     console.log(`::notice title=gallery::multi-photo products=${products.length} (dropped ${before - products.length} with one photo)`);
+
+    // فحص الصور: كل صورة ما بتفتح بتنشال، وإذا الصورة الأساسية خربانة المنتج كله بيروح
+    const ok = async (url) => {
+      try {
+        const r = await fetch(url, { method: 'HEAD', signal: AbortSignal.timeout(8000) });
+        return r.ok && /^image\//.test(r.headers.get('content-type') || 'image/');
+      } catch { return false; }
+    };
+    let badImages = 0;
+    for (let i = 0; i < products.length; i += 25) {
+      await Promise.all(products.slice(i, i + 25).map(async (p) => {
+        const checks = await Promise.all(p.images.slice(0, 8).map(ok));
+        const good = p.images.slice(0, 8).filter((_, k) => checks[k]);
+        badImages += p.images.length - good.length;
+        p.images = checks[0] ? good : [];
+      }));
+    }
+    const beforeImg = products.length;
+    products = products.filter((p) => p.images.length >= 2);
+    console.log(`::notice title=images::checked, broken images removed=${badImages}, products dropped=${beforeImg - products.length}`);
   }
 
   // منتجاتك اليدوية دايماً بأول المتجر
