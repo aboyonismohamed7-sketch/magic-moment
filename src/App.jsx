@@ -343,13 +343,13 @@ function ProductDetail({ p }) {
   // البحث بيجيب صورة وحدة، فلما الزبون يفتح المنتج بنجيب كل صوره + ألوانه ومقاساته
   const baseId = String(p.pid || p.id);
   useEffect(() => {
-    if (!API_URL || !/^\d{6,20}$/.test(baseId)) return undefined;
+    if (!API_URL || !(/^\d{6,20}$/.test(baseId) || /^cj-[A-Za-z0-9-]{6,40}$/.test(baseId))) return undefined;
     let alive = true;
     fetch(`${API_URL}/quote?${new URLSearchParams({ id: baseId, to: shipTo || 'IL' })}`)
       .then((r) => (r.ok ? r.json() : {}))
       .then((d) => {
         if (!alive) return;
-        const skus = (Array.isArray(d.skus) ? d.skus : []).filter((k) => /^\d{1,30}$/.test(String(k.id)) && k.price > 0 && Array.isArray(k.props)).slice(0, 300);
+        const skus = (Array.isArray(d.skus) ? d.skus : []).filter((k) => /^[A-Za-z0-9-]{1,60}$/.test(String(k.id)) && k.price > 0 && Array.isArray(k.props)).slice(0, 300);
         const specs = (Array.isArray(d.specs) ? d.specs : []).filter((x) => typeof x?.name === 'string' && typeof x?.value === 'string').slice(0, 16).map((x) => ({ name: x.name.slice(0, 40), value: x.value.slice(0, 80) }));
         setGallery({
           id: p.id, images: (d.images || []).filter((u) => typeof u === 'string' && u.startsWith('https://')), skus, specs,

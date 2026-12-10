@@ -4,6 +4,7 @@
 // ordered → بيتابع: دفعت؟ انشحنت؟ → shipped + رقم التتبع → delivered
 // =====================================================================
 import { placeSupplierOrder, supplierOrderStatus } from './supplier.js';
+import { hasCJ, placeCJOrder, cjOrderStatus } from './cj.js';
 
 const MAX_TRIES = 6;
 
@@ -15,23 +16,45 @@ async function save(env, order) {
 
 // فتح طلبية وحدة عند المورّد (بنستعملها كمان لحظة ما الزبون يدفع)
 export async function placeNow(env, order) {
-  if (order.status !== 'paid' || order.aeOrders?.length || (order.aeTries || 0) >= MAX_TRIES) return order;
-  try {
-    order.aeOrders = await placeSupplierOrder(env, order);
-    order.status = 'ordered';
-    order.aePaid = false;
-    order.aeError = '';
-    order.orderedAt = new Date().toISOString();
-  } catch (err) {
-    order.aeTries = (order.aeTries || 0) + 1;
-    order.aeError = String(err.message || err).slice(0, 160);
+  const aeItems = order.items.filter((i) => i.source !== 'cj');
+  const cjItems = order.items.filter((i) => i.source === 'cj');
+  const aeDone = !aeItems.length || order.aeOrders?.length;
+  const cjDone = !cjItems.length || order.cjOrder?.id;
+  if (order.status !== 'paid' || (aeDone && cjDone) || (order.aeTries || 0) >= MAX_TRIES) return order;
+  const errors = [];
+  // علي إكسبريس: بتنفتح وبتستنى كبسة دفع منك
+  if (!aeDone) {
+    try { order.aeOrders = await placeSupplierOrder(env, { ...order, items: aeItems }); order.aePaid = false; }
+    catch (err) { errors.push(`AliExpress: ${String(err.message || err).slice(0, 120)}`); }
   }
+  // CJ: بتنفتح وبتندفع لحالها من رصيدك عندهم
+  if (!cjDone && hasCJ(env)) {
+    try { order.cjOrder = await placeCJOrder(env, order, cjItems); }
+    catch (err) { errors.push(`CJ: ${String(err.message || err).slice(0, 120)}`); }
+  }
+  const allPlaced = (!aeItems.length || order.aeOrders?.length) && (!cjItems.length || order.cjOrder?.id);
+  if (allPlaced) { order.status = 'ordered'; order.orderedAt = new Date().toISOString(); order.aeError = ''; }
+  else { order.aeTries = (order.aeTries || 0) + 1; order.aeError = errors.join(' | ').slice(0, 240); }
   await save(env, order);
   return order;
 }
 
 async function follow(env, order) {
   let changed = false;
+  // CJ: الدفع أوتوماتيك، بس منتابع الشحن
+  if (order.cjOrder?.id) {
+    try {
+      const { status, tracking } = await cjOrderStatus(env, order.cjOrder.id);
+      if (status && order.cjOrder.status !== status) { order.cjOrder.status = status; changed = true; }
+      if (tracking && order.cjOrder.tracking !== tracking) {
+        order.cjOrder.tracking = tracking;
+        if (!order.tracking) order.tracking = tracking;
+        changed = true;
+      }
+      if (tracking && order.status === 'ordered' && !(order.aeOrders || []).length) { order.status = 'shipped'; order.shippedAt = new Date().toISOString(); changed = true; }
+      if (status === 'DELIVERED' && order.status === 'shipped' && !(order.aeOrders || []).length) { order.status = 'delivered'; changed = true; }
+    } catch { /* المرة الجاية */ }
+  }
   for (const id of order.aeOrders || []) {
     try {
       const { status, tracking } = await supplierOrderStatus(env, id);

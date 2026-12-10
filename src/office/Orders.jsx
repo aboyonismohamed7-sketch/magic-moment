@@ -115,6 +115,7 @@ export default function Orders({ t, fmtDate, locale }) {
             </a>
           )}
           {o.aeOrders?.length > 0 && o.aePaid && <p className="text-[11px] text-sky-300">✅ {t('orders.aePaid')} <span dir="ltr">#{o.aeOrders.join(', #')}</span></p>}
+          {o.cjOrder?.id && <p className="text-[11px] text-sky-300">🤖 CJ #{o.cjOrder.id} · {o.cjOrder.status || '…'}{o.cjOrder.status === 'UNPAID' ? ' — اشحن رصيد CJ (Wallet)' : ''}</p>}
           {o.status === 'paid' && o.aeError && <p className="text-[11px] text-rose-300">⚠️ {t('orders.aeError')}: <span dir="ltr">{o.aeError}</span></p>}
           <p className="text-[11px] text-emerald-300">{t('orders.profit', { amount: money((o.items || []).reduce((s, i) => s + (i.unit - i.cost) * i.qty, 0)) })}</p>
           {['ordered', 'shipped'].includes(o.status) && (

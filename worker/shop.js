@@ -7,6 +7,7 @@
 // =====================================================================
 import { PRICING, sellPriceOf, netProfitOf } from '../src/shared/pricing.js';
 import { lookupProduct } from './supplier.js';
+import { isCJ, cjProduct } from './cj.js';
 import { placeNow } from './orders-desk.js';
 import { PRIZE_RULES, prizeById, discountFor, drawPrize } from '../src/shared/prizes.js';
 
@@ -114,6 +115,23 @@ export async function handleShop(request, env, path, reply) {
     const map = await catalog(env);
     const items = [];
     for (const it of wanted) {
+      // منتج من CJdropshipping
+      if (isCJ(it?.id)) {
+        const qtyCj = Math.min(PRICING.maxQty, Math.max(1, parseInt(it?.qty, 10) || 1));
+        let p = null;
+        try { p = await cjProduct(env, String(it.id), customer.country); } catch { p = null; }
+        const skus = p?.skus || [];
+        const want = String(it?.sku || '').replace(/[^A-Za-z0-9-]/g, '');
+        const sku = skus.find((x) => x.id === want) || (skus.length === 1 ? skus[0] : null);
+        if (!sku) return reply({ error: 'choose option', id: it.id }, 400);
+        const unit = sellPriceOf(sku.price);
+        if (!unit) continue;
+        items.push({
+          id: String(it.id), source: 'cj', sku: sku.id, logistic: p.logistic || '', option: clean(sku.props.map((x) => x.value).join(', '), 120),
+          name: clean(p.name, 120), qty: qtyCj, unit, cost: sku.price, supplierLink: `https://cjdropshipping.com/product/-p-${String(it.id).slice(3)}.html`
+        });
+        continue;
+      }
       const id = String(it?.id || '').replace(/\D/g, '').slice(0, 20);
       const qty = Math.min(PRICING.maxQty, Math.max(1, parseInt(it?.qty, 10) || 1));
       if (!id) continue;

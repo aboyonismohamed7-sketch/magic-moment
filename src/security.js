@@ -5,7 +5,7 @@ import { CATEGORY_IDS } from './shared/categories.js';
 // =====================================================================
 
 // الروابط المسموحة للشراء: AliExpress فقط
-const ALLOWED_LINK_HOSTS = ['aliexpress.com', 'aliexpress.us', 'aliexpress.ru', 'aliexpress-media.com'];
+const ALLOWED_LINK_HOSTS = ['aliexpress.com', 'aliexpress.us', 'aliexpress.ru', 'aliexpress-media.com', 'cjdropshipping.com'];
 
 const parseUrl = (value) => {
   try { return new URL(String(value)); } catch { return null; }
@@ -58,7 +58,7 @@ export function sanitizeProduct(p) {
     season: p.season === true,
     trending: p.trending === true,
     priceDrop: clampNum(p.priceDrop, 0, 100),
-    id: clampText(p.id, 40).replace(/[^A-Za-z0-9_-]/g, ''),
+    id: clampText(p.id, 110).replace(/[^A-Za-z0-9_-]/g, ''),
     category: CATEGORIES.has(p.category) ? p.category : 'accessories',
     names,
     price: clampNum(p.price),
@@ -73,7 +73,7 @@ export function sanitizeProduct(p) {
     commissionRate: clampNum(p.commissionRate, 0, 1),
     cost: clampNum(p.cost),
     // الخيار اللي اختاره الزبون (لون/مقاس)
-    ...(/^\d{6,20}$/.test(String(p.pid || '')) && /^\d{1,30}$/.test(String(p.sku || '')) ? { pid: String(p.pid), sku: String(p.sku), skuLabel: clampText(p.skuLabel, 80) } : {})
+    ...((/^\d{6,20}$/.test(String(p.pid || '')) || /^cj-[A-Za-z0-9-]{6,40}$/.test(String(p.pid || ''))) && /^[A-Za-z0-9-]{1,60}$/.test(String(p.sku || '')) ? { pid: String(p.pid), sku: String(p.sku), skuLabel: clampText(p.skuLabel, 80) } : {})
   };
 }
 

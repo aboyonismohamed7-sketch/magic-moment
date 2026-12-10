@@ -8,6 +8,7 @@ import { toEnglish } from './translate.js';
 import { isFamilySafeProduct, isFamilySafe } from '../src/shared/family.js';
 import { understandQuery, keepRelevant, lastAiError, describeImage, giftIdeas } from './smart.js';
 import { lookupProduct } from './supplier.js';
+import { hasCJ, isCJ, cjSearch, cjProduct } from './cj.js';
 import { sellPriceOf } from '../src/shared/pricing.js';
 import { runOrderDesk } from './orders-desk.js';
 import { modeOf, DS_SEARCH, dsSearchParams, dsProductsFrom, normalizeDsProduct } from '../pipeline/ds-map.js';
@@ -183,10 +184,10 @@ export default {
     if (url.pathname === '/images' || url.pathname === '/quote') {
       const id = url.searchParams.get('id') || '';
       const to = /^[A-Z]{2}$/.test(url.searchParams.get('to') || '') ? url.searchParams.get('to') : SHIP_TO_COUNTRY;
-      if (!/^\d{6,20}$/.test(id)) return json({ error: 'id' }, 400, corsOrigin);
+      if (!/^\d{6,20}$/.test(id) && !isCJ(id)) return json({ error: 'id' }, 400, corsOrigin);
       try {
-        const p = await lookupProduct(env, id, to);
-        const skus = p.skus.filter((s) => s.currency === 'ILS').map((s) => ({ id: s.id, price: sellPriceOf(s.price), cost: s.price, stock: s.stock, props: s.props.map(({ name, value, image }) => ({ name, value, image: /^https:\/\/[\w.-]+\.(alicdn|aliexpress-media)\.com\//.test(image) ? image : '' })), image: s.image }));
+        const p = isCJ(id) ? await cjProduct(env, id, to) : await lookupProduct(env, id, to);
+        const skus = p.skus.filter((s) => s.currency === 'ILS').map((s) => ({ id: s.id, price: sellPriceOf(s.price), cost: s.price, stock: s.stock, props: s.props.map(({ name, value, image }) => ({ name, value, image: /^https:\/\/[\w.-]+\.(alicdn|aliexpress-media|cjdropshipping|cjdropshipping\.cn|cloudfront)\.[a-z.]+\//.test(image) ? image : '' })), image: s.image }));
         return json({ images: p.images, skus, specs: p.specs || [], about: p.about || '', rating: p.rating || 0, reviews: p.reviews || 0, deliveryDays: p.deliveryDays || 0 }, 200, corsOrigin, { 'Cache-Control': 'public, max-age=900' });
       } catch {
         return json({ images: [], skus: [], specs: [] }, 200, corsOrigin, { 'Cache-Control': 'no-store' });
@@ -204,7 +205,7 @@ export default {
     const to = /^[A-Z]{2}$/.test(url.searchParams.get('to') || '') ? url.searchParams.get('to') : SHIP_TO_COUNTRY;
 
     // كاش: نفس الطلب ما بيروح على AliExpress أكثر من مرة بالساعة
-    const cacheKey = new Request(`https://cache.local/v3/products?w=${url.searchParams.get("why") || ""}&q=${encodeURIComponent(q)}&cat=${cat}&page=${page}&lang=${lang}&to=${to}&s=${encodeURIComponent(url.searchParams.get("sort") || "")}`);
+    const cacheKey = new Request(`https://cache.local/v4/products?w=${url.searchParams.get("why") || ""}&q=${encodeURIComponent(q)}&cat=${cat}&page=${page}&lang=${lang}&to=${to}&s=${encodeURIComponent(url.searchParams.get("sort") || "")}`);
     const cache = caches.default;
     const cached = await cache.match(cacheKey);
     if (cached) {
@@ -267,7 +268,19 @@ export default {
           ? await search(kw, inner, sortBy)
           : await callApi(env, 'aliexpress.affiliate.hotproduct.query', { ...common, keywords: kw });
       }
-      const products = items.map((it) => mapProduct(it, category, lang)).filter((p) => p.link && p.images.length && isFamilySafeProduct(p));
+      let products = items.map((it) => mapProduct(it, category, lang)).filter((p) => p.link && p.images.length && isFamilySafeProduct(p));
+      // مصدر ثاني: منتجات CJdropshipping بتنخلط مع نتايج البحث (كل 3 من علي إكسبريس، 1 من CJ)
+      if (q && dropship && hasCJ(env) && page <= 300) {
+        try {
+          let cj = (await cjSearch(env, words, page, lang)).filter(isFamilySafeProduct);
+          cj = await keepRelevant(env, q, cj, (p) => p.names.en);
+          const mixed = [];
+          let k = 0;
+          products.forEach((p, i) => { mixed.push(p); if (i % 3 === 2 && k < cj.length) mixed.push(cj[k++]); });
+          while (k < Math.min(cj.length, 6)) mixed.push(cj[k++]);
+          products = mixed;
+        } catch { /* CJ مش متوفر هلأ — بنكمّل بعلي إكسبريس */ }
+      }
       const body = { products, page: pageOut, hasMore: q ? pageOut < MAX_SEARCH && (rawCount >= 0 ? rawCount : items.length) > 0 : page < MAX_PAGE, ...(q ? { understood: words } : {}), ...(q && url.searchParams.get('why') === '1' ? { ai: lastAiError || 'ok' } : {}) };
       const response = json(body, 200, corsOrigin, { 'Cache-Control': `public, max-age=${CACHE_SECONDS}` });
       ctx.waitUntil(cache.put(cacheKey, response.clone()));

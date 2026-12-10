@@ -125,10 +125,11 @@ jobs:
           S_PAYPAL_CLIENT_ID: ${{ secrets.PAYPAL_CLIENT_ID }}
           S_PAYPAL_CLIENT_SECRET: ${{ secrets.PAYPAL_CLIENT_SECRET }}
           S_ORDERS_ADMIN_TOKEN: ${{ env.ORDERS_ADMIN_TOKEN }}
+          S_CJ_API_KEY: ${{ secrets.CJ_API_KEY }}
         run: |
           api="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/magic-moment-api/secrets"
           failed=0
-          for name in ALIEXPRESS_APP_KEY ALIEXPRESS_APP_SECRET ALIEXPRESS_TRACKING_ID ALIEXPRESS_ACCESS_TOKEN PAYPAL_CLIENT_ID PAYPAL_CLIENT_SECRET ORDERS_ADMIN_TOKEN; do
+          for name in ALIEXPRESS_APP_KEY ALIEXPRESS_APP_SECRET ALIEXPRESS_TRACKING_ID ALIEXPRESS_ACCESS_TOKEN PAYPAL_CLIENT_ID PAYPAL_CLIENT_SECRET ORDERS_ADMIN_TOKEN CJ_API_KEY; do
             var="S_$name"; val="${!var}"
             [ -z "$val" ] && continue
             ok=""
@@ -191,6 +192,13 @@ jobs:
           echo "::notice title=spin-check::$(echo "$sp" | jq -c '{prize, error, signed: (.sig != null)}')"
           gi=$(curl -s -m 60 -H "Origin: https://aboyonismohamed7-sketch.github.io" "https://magic-moment-api.lumi-shop.workers.dev/gift-ideas?lang=ar&why=1&text=%D8%A7%D8%A8%D9%86%D9%8A%20%D8%B9%D9%85%D8%B1%D9%87%207%20%D9%88%D8%A8%D8%AD%D8%A8%20%D8%A7%D9%84%D8%AF%D9%8A%D9%86%D8%A7%D8%B5%D9%88%D8%B1%D8%A7%D8%AA")
           echo "::notice title=gift-check::$(echo "$gi" | jq -c '[.ideas[]? | .query] , .ai' | tr '\n' ' ' | head -c 400)"
+          cjr=$(curl -s -m 60 -H "Origin: https://aboyonismohamed7-sketch.github.io" "https://magic-moment-api.lumi-shop.workers.dev/products?q=phone%20holder&to=IL&lang=en&page=1&why=1")
+          cjid=$(echo "$cjr" | jq -r '[.products[]? | select(.id|startswith("cj-"))][0].id // empty')
+          echo "::notice title=cj-check::search -> total=$(echo "$cjr" | jq '.products|length') cj=$(echo "$cjr" | jq '[.products[]? | select(.id|startswith("cj-"))] | length') first=$cjid"
+          if [ -n "$cjid" ]; then
+            cq=$(curl -s -m 60 -H "Origin: https://aboyonismohamed7-sketch.github.io" "https://magic-moment-api.lumi-shop.workers.dev/quote?id=$cjid&to=IL")
+            echo "::notice title=cj-check::quote -> images=$(echo "$cq" | jq '.images|length') options=$(echo "$cq" | jq '.skus|length') price=$(echo "$cq" | jq '.skus[0].price') cost=$(echo "$cq" | jq '.skus[0].cost') days=$(echo "$cq" | jq '.deliveryDays')"
+          fi
           # تجربة دفع (Sandbox): بنفتح طلبية تجريبية وبنتأكد إن PayPal بيعطي رابط دفع (ما في مصاري)
           pid=$(echo "$q" | jq -r '.skus | length') ; wid=$(curl -s -m 40 -H "Origin: https://aboyonismohamed7-sketch.github.io" "https://magic-moment-api.lumi-shop.workers.dev/products?q=watch&to=IL" | jq -r '.products[0].id')
           sku=$(curl -s -m 40 -H "Origin: https://aboyonismohamed7-sketch.github.io" "https://magic-moment-api.lumi-shop.workers.dev/quote?id=$wid&to=IL" | jq -r '[.skus[] | select(.stock > 0)][0].id')
