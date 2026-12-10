@@ -50,7 +50,8 @@ jobs:
         env:
           ALIEXPRESS_APP_KEY: ${{ secrets.ALIEXPRESS_APP_KEY }}
           ALIEXPRESS_APP_SECRET: ${{ secrets.ALIEXPRESS_APP_SECRET }}
-          ADMIN_PIN: ${{ secrets.ADMIN_PIN }}
+          ADMIN_PIN: ${{ secrets.NEW_ADMIN_PIN || secrets.ADMIN_PIN }}
+          ADMIN_PIN_OLD: ${{ secrets.ADMIN_PIN }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: node pipeline/ae-auth.js current
 
@@ -83,7 +84,8 @@ jobs:
         if: ${{ env.HAS_CF == 'true' && env.HAS_SHOP_KEYS == 'true' }}
         env:
           OWN: ${{ secrets.ORDERS_ADMIN_TOKEN }}
-          ADMIN_PIN: ${{ secrets.ADMIN_PIN }}
+          ADMIN_PIN: ${{ secrets.NEW_ADMIN_PIN || secrets.ADMIN_PIN }}
+          ADMIN_PIN_OLD: ${{ secrets.ADMIN_PIN }}
         run: |
           if [ -n "$OWN" ]; then tok="$OWN"; else tok=$(node -e "process.stdout.write(require('crypto').pbkdf2Sync(process.env.ADMIN_PIN, 'lumi-orders-v2', 300000, 32, 'sha256').toString('hex'))"); fi
           echo "::add-mask::$tok"

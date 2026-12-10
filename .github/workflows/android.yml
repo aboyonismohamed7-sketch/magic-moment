@@ -53,7 +53,8 @@ jobs:
 
       - name: Signing key (created once, kept encrypted)
         env:
-          ADMIN_PIN: ${{ secrets.ADMIN_PIN }}
+          ADMIN_PIN: ${{ secrets.NEW_ADMIN_PIN || secrets.ADMIN_PIN }}
+          ADMIN_PIN_OLD: ${{ secrets.ADMIN_PIN }}
         run: |
           set -euo pipefail
           if [ "${#ADMIN_PIN}" -lt 8 ]; then
@@ -61,7 +62,14 @@ jobs:
           fi
           mkdir -p android-signing "$RUNNER_TEMP/sign"
           if [ -f android-signing/lumi-key.tar.enc ]; then
-            openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -pass env:ADMIN_PIN -in android-signing/lumi-key.tar.enc | tar -x -C "$RUNNER_TEMP/sign"
+            if ! openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -pass env:ADMIN_PIN -in android-signing/lumi-key.tar.enc 2>/dev/null | tar -x -C "$RUNNER_TEMP/sign" 2>/dev/null; then
+              # رمز مكتب جديد: منفتح بالقديم ومنقفل بالجديد (مرة وحدة)
+              openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -pass env:ADMIN_PIN_OLD -in android-signing/lumi-key.tar.enc | tar -x -C "$RUNNER_TEMP/sign"
+              tar -c -C "$RUNNER_TEMP/sign" lumi.jks pass | openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -salt -pass env:ADMIN_PIN -out android-signing/lumi-key.tar.enc
+              git config user.name "lumi-bot"; git config user.email "lumi-bot@users.noreply.github.com"
+              git add android-signing/lumi-key.tar.enc; git commit -m "Android signing key re-locked with the new office code [skip ci]"
+              for i in 1 2 3; do git pull --rebase -X ours && git push && break; sleep 5; done
+            fi
           else
             openssl rand -base64 36 | tr -d '\n/+=' > "$RUNNER_TEMP/sign/pass"
             keytool -genkeypair -v -keystore "$RUNNER_TEMP/sign/lumi.jks" -alias lumi -keyalg RSA -keysize 4096 -validity 10000 \

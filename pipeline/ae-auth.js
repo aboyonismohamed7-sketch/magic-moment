@@ -85,7 +85,19 @@ async function load() {
   const url = await kv().catch(() => null);
   if (url) {
     const r = await fetch(url, { headers: { Authorization: `Bearer ${CF}` } }).catch(() => null);
-    if (r?.ok) { try { return await openData(JSON.parse(await r.text()), PIN); } catch { /* الملف القديم */ } }
+    if (r?.ok) {
+      const box = JSON.parse(await r.text());
+      try { return await openData(box, PIN); } catch { /* يمكن رمز مكتب جديد */ }
+      const OLD = process.env.ADMIN_PIN_OLD;
+      if (OLD && OLD !== PIN) {
+        try {
+          const token = await openData(box, OLD);
+          await save(token); // بينقفل بالرمز الجديد
+          note('notice', 'ae-token', 're-locked with the new office code');
+          return token;
+        } catch { /* الملف القديم */ }
+      }
+    }
   }
   try {
     const token = await openData(JSON.parse(await fs.readFile(TOKEN_FILE, 'utf8')), PIN);

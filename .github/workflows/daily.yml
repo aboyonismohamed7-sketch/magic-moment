@@ -43,7 +43,8 @@ jobs:
 
       - name: Open the office vault (decrypt reports)
         env:
-          ADMIN_PIN: ${{ secrets.ADMIN_PIN }}
+          ADMIN_PIN: ${{ secrets.NEW_ADMIN_PIN || secrets.ADMIN_PIN }}
+          ADMIN_PIN_OLD: ${{ secrets.ADMIN_PIN }}
         run: node pipeline/vault-cli.js open
 
       - name: AliExpress authorization (renew the token)
@@ -51,7 +52,8 @@ jobs:
         env:
           ALIEXPRESS_APP_KEY: ${{ secrets.ALIEXPRESS_APP_KEY }}
           ALIEXPRESS_APP_SECRET: ${{ secrets.ALIEXPRESS_APP_SECRET }}
-          ADMIN_PIN: ${{ secrets.ADMIN_PIN }}
+          ADMIN_PIN: ${{ secrets.NEW_ADMIN_PIN || secrets.ADMIN_PIN }}
+          ADMIN_PIN_OLD: ${{ secrets.ADMIN_PIN }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: node pipeline/ae-auth.js refresh
         continue-on-error: true
@@ -103,7 +105,8 @@ jobs:
 
       - name: Lock the vault (so Nadine can check the office from inside)
         env:
-          ADMIN_PIN: ${{ secrets.ADMIN_PIN }}
+          ADMIN_PIN: ${{ secrets.NEW_ADMIN_PIN || secrets.ADMIN_PIN }}
+          ADMIN_PIN_OLD: ${{ secrets.ADMIN_PIN }}
         run: node pipeline/vault-cli.js seal
 
       - name: Install browser for the design check
@@ -113,7 +116,8 @@ jobs:
       - name: Design check (Nadine)
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          ADMIN_PIN: ${{ secrets.ADMIN_PIN }}
+          ADMIN_PIN: ${{ secrets.NEW_ADMIN_PIN || secrets.ADMIN_PIN }}
+          ADMIN_PIN_OLD: ${{ secrets.ADMIN_PIN }}
         run: node pipeline/designer.js
         continue-on-error: true
 
@@ -133,7 +137,8 @@ jobs:
         env:
           API_URL: ${{ vars.API_URL || 'https://magic-moment-api.lumi-shop.workers.dev' }}
           OWN_TOKEN: ${{ secrets.ORDERS_ADMIN_TOKEN }}
-          ADMIN_PIN: ${{ secrets.ADMIN_PIN }}
+          ADMIN_PIN: ${{ secrets.NEW_ADMIN_PIN || secrets.ADMIN_PIN }}
+          ADMIN_PIN_OLD: ${{ secrets.ADMIN_PIN }}
         run: |
           # نفس رمز الطلبيات اللي على السيرفر (مشتق من رمز المكتب)
           if [ -n "$OWN_TOKEN" ]; then export ORDERS_ADMIN_TOKEN="$OWN_TOKEN"; else
@@ -148,13 +153,15 @@ jobs:
           HAS_ALIEXPRESS_KEYS: ${{ secrets.ALIEXPRESS_APP_KEY != '' && secrets.ALIEXPRESS_APP_SECRET != '' }}
           ALIEXPRESS_APP_SECRET: ${{ secrets.ALIEXPRESS_APP_SECRET }}
           FAL_KEY: ${{ secrets.FAL_KEY }}
-          ADMIN_PIN: ${{ secrets.ADMIN_PIN }}
+          ADMIN_PIN: ${{ secrets.NEW_ADMIN_PIN || secrets.ADMIN_PIN }}
+          ADMIN_PIN_OLD: ${{ secrets.ADMIN_PIN }}
         run: node pipeline/crew.js
         continue-on-error: true
 
       - name: Lock the office vault (encrypt reports)
         env:
-          ADMIN_PIN: ${{ secrets.ADMIN_PIN }}
+          ADMIN_PIN: ${{ secrets.NEW_ADMIN_PIN || secrets.ADMIN_PIN }}
+          ADMIN_PIN_OLD: ${{ secrets.ADMIN_PIN }}
         run: node pipeline/vault-cli.js seal
 
       - name: Save the team's work

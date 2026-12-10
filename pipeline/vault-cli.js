@@ -19,7 +19,10 @@ if (mode === 'open') {
   await fs.mkdir(OFFICE_DIR, { recursive: true });
   if (!box) { console.log('[vault] لا توجد خزنة بعد — بداية جديدة'); process.exit(0); }
   try {
-    const data = await openData(box, PIN);
+    // رمز مكتب جديد؟ منجرّب الجديد وبعدين القديم — وآخر الدوام بينقفل بالجديد
+    const OLD = process.env.ADMIN_PIN_OLD || '';
+    let data;
+    try { data = await openData(box, PIN); } catch (e) { if (!OLD || OLD === PIN) throw e; data = await openData(box, OLD); console.log('[vault] opened with the previous office code — will re-lock with the new one'); }
     if (data.status) await writeJson(STATUS_FILE, data.status);
     if (data.history) await writeJson(HISTORY_FILE, data.history);
     if (data.earnings) await writeJson(EARNINGS_FILE, data.earnings);
