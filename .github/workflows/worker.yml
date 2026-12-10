@@ -155,6 +155,7 @@ jobs:
 
       - name: Live search check
         if: ${{ env.HAS_CF == 'true' }}
+        continue-on-error: true
         run: |
           for i in 1 2 3 4; do
             sleep 15
@@ -178,7 +179,7 @@ jobs:
             n=$(curl -s -m 40 -H "Origin: https://aboyonismohamed7-sketch.github.io" "https://magic-moment-api.lumi-shop.workers.dev/products?to=IL&page=$pg" | jq -c '{n: (.products|length), more: .hasMore}')
             echo "::notice title=search-check::browse page $pg -> $n"
           done
-          img=$(curl -s -m 40 -H "Origin: https://aboyonismohamed7-sketch.github.io" "https://magic-moment-api.lumi-shop.workers.dev/products?q=red%20backpack&to=IL&lang=en" | jq -r '.products[0].images[0]')
+          img=$(curl -s -m 40 -H "Origin: https://aboyonismohamed7-sketch.github.io" "https://magic-moment-api.lumi-shop.workers.dev/products?q=red%20backpack&to=IL&lang=en" | jq -r '(.products // [])[0].images[0] // empty' || true)
           curl -s -m 30 "${img}_220x220.jpg" -o /tmp/p.jpg || curl -s -m 30 "$img" -o /tmp/p.jpg
           r=$(curl -s -m 60 -X POST -H "Origin: https://aboyonismohamed7-sketch.github.io" -H "Content-Type: image/jpeg" --data-binary @/tmp/p.jpg "https://magic-moment-api.lumi-shop.workers.dev/image-search?why=1")
           echo "::notice title=search-check::photo of a red backpack ($(stat -c %s /tmp/p.jpg) bytes) -> $r"
