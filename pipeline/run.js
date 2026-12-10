@@ -6,7 +6,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  CATEGORIES, LANGUAGES, SHIP_TO_COUNTRY, CURRENCY, QUALITY, VIDEO, CATEGORY_HINTS, HISTORY_DAYS
+  CATEGORIES, scoutKeywords, LANGUAGES, SHIP_TO_COUNTRY, CURRENCY, QUALITY, VIDEO, CATEGORY_HINTS, HISTORY_DAYS
 } from './config.js';
 import { isFamilySafeProduct } from '../src/shared/family.js';
 import { hasAliExpressKeys, hotProducts, affiliateLink, productImages, MODE } from './aliexpress.js';
@@ -22,6 +22,7 @@ const DATA_DIR = path.join(ROOT, 'public', 'data');
 const VIDEO_DIR = path.join(ROOT, 'public', 'videos');
 const PRODUCTS_FILE = path.join(DATA_DIR, 'products.json');
 // كل كلمة بحث: كم صفحة نجيب (20 منتج بالصفحة) — أكثر صفحات = واجهة أكبر
+const RUN_AT = Date.now(); // نفس كلمات الكشافة لكل اللغات بهاي الدورة
 const SCOUT_PAGES = MODE === 'dropship' ? [1, 2, 3] : [1];
 const SHOP_CHUNK = 400; // التطبيق بيحمّل الواجهة على دفعات عشان يضل سريع
 // تقارير المكتب (team-status, history) صارت بـ .office وبتتشفّر بآخر الدوام
@@ -174,7 +175,7 @@ async function main() {
   let items = [];
   let queries = 0;
   for (const cat of CATEGORIES) {
-    for (const kw of cat.keywords) for (const page of SCOUT_PAGES) {
+    for (const kw of scoutKeywords(cat, RUN_AT)) for (const page of SCOUT_PAGES) {
       try {
         const found = await hotProducts({ keywords: kw, language: LANGUAGES.en, currency: CURRENCY, shipTo: SHIP_TO_COUNTRY, page });
         queries++;
@@ -285,7 +286,7 @@ async function main() {
     if (lang === 'en') continue;
     for (const cat of CATEGORIES) {
       // العربي والعبري لكل الصفحات، باقي اللغات الصفحة الأولى (والباقي بالإنجليزي)
-      for (const kw of cat.keywords) for (const page of (['ar', 'he'].includes(lang) ? SCOUT_PAGES : [1])) {
+      for (const kw of scoutKeywords(cat, RUN_AT)) for (const page of (['ar', 'he'].includes(lang) ? SCOUT_PAGES : [1])) {
         try {
           const found = await hotProducts({ keywords: kw, language: code, currency: CURRENCY, shipTo: SHIP_TO_COUNTRY, page });
           for (const it of found) {

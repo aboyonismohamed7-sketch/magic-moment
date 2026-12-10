@@ -21,6 +21,7 @@ const MAX_PAGE = 20000; // تصفّح بلا نهاية: كل الأقسام × 
 // أول ترتيب = حسب الصلة بالبحث (زي علي إكسبريس)، بعدين الأكثر مبيعاً، الأحسن تقييم، الأرخص، الأغلى
 const SORTS = ['', 'orders,desc', 'comments,desc', 'min_price,asc', 'min_price,desc'];
 const CAP = 40;
+const BROWSE_SORTS = ['orders,desc', 'comments,desc', ''];
 const MAX_DEPTH = CAP * SORTS.length;
 // كلمات بنزيدها على البحث عشان نوصل لمنتجات أكثر من نفس النوع
 const MODIFIERS = ['set', 'kit', 'professional', 'mini', 'portable', 'new', 'accessories', 'for home', 'for car', 'for kids',
@@ -210,7 +211,7 @@ export default {
     const to = /^[A-Z]{2}$/.test(url.searchParams.get('to') || '') ? url.searchParams.get('to') : SHIP_TO_COUNTRY;
 
     // كاش: نفس الطلب ما بيروح على AliExpress أكثر من مرة بالساعة
-    const cacheKey = new Request(`https://cache.local/v4/products?w=${url.searchParams.get("why") || ""}&q=${encodeURIComponent(q)}&cat=${cat}&page=${page}&lang=${lang}&to=${to}&s=${encodeURIComponent(url.searchParams.get("sort") || "")}`);
+    const cacheKey = new Request(`https://cache.local/v5/products?w=${url.searchParams.get("why") || ""}&q=${encodeURIComponent(q)}&cat=${cat}&page=${page}&lang=${lang}&to=${to}&s=${encodeURIComponent(url.searchParams.get("sort") || "")}`);
     const cache = caches.default;
     const cached = await cache.match(cacheKey);
     if (cached) {
@@ -267,13 +268,21 @@ export default {
         // كل لفّة على كل الكلمات بتنزل صفحة أعمق، فالمنتجات ما بتتكرر وما بتخلص
         const [c, kw] = pool[(page - 1) % pool.length];
         // أول 3 صفحات من كل كلمة موجودة أصلاً بالواجهة، فبنبلّش من الرابعة عشان ما يتكرر إشي
-        const { sortBy, inner } = slot(Math.floor((page - 1) / pool.length) + 4);
+        // التصفح بيبلّش بالأكثر مبيعاً، بعدين الأعلى تقييماً (زي الصفحة الرئيسية بعلي إكسبريس)
+        const depth = Math.floor((page - 1) / pool.length) + 4;
+        const sortBy = BROWSE_SORTS[Math.floor((depth - 1) / CAP) % BROWSE_SORTS.length];
+        const inner = ((depth - 1) % CAP) + 1;
         category = c;
         items = dropship
           ? await search(kw, inner, sortBy)
           : await callApi(env, 'aliexpress.affiliate.hotproduct.query', { ...common, keywords: kw });
       }
       let products = items.map((it) => mapProduct(it, category, lang)).filter((p) => p.link && p.images.length && isFamilySafeProduct(p));
+      // تصفح أو ترتيب "الأكثر مبيعاً": المنتجات الضعيفة (مبيعات قليلة) بتنزل لتحت أو بتنشال
+      if (!q || sortParam === 'orders,desc') {
+        const strong = products.filter((p) => p.sales >= 30);
+        if (strong.length >= 8) products = [...strong].sort((a, b) => b.sales - a.sales);
+      }
       // مصدر ثاني: منتجات CJdropshipping بتنخلط مع نتايج البحث (كل 3 من علي إكسبريس، 1 من CJ)
       if (q && dropship && hasCJ(env) && page <= 300) {
         try {

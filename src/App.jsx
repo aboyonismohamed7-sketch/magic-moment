@@ -358,7 +358,7 @@ function ProductDetail({ p }) {
       .then((d) => {
         if (!alive) return;
         const skus = (Array.isArray(d.skus) ? d.skus : []).filter((k) => /^[A-Za-z0-9-]{1,60}$/.test(String(k.id)) && k.price > 0 && Array.isArray(k.props)).slice(0, 300);
-        const specs = (Array.isArray(d.specs) ? d.specs : []).filter((x) => typeof x?.name === 'string' && typeof x?.value === 'string').slice(0, 16).map((x) => ({ name: x.name.slice(0, 40), value: x.value.slice(0, 80) }));
+        const specs = cleanSpecs(d.specs);
         setGallery({
           id: p.id, images: (d.images || []).filter((u) => typeof u === 'string' && u.startsWith('https://')), skus, specs,
           about: typeof d.about === 'string' ? d.about.slice(0, 600) : '',
@@ -403,12 +403,17 @@ function ProductDetail({ p }) {
   const SECTIONS = ['overview', 'reviews', 'description', 'recommended'];
   const live = gallery.id === p.id ? gallery : {};
 
-  // منتجات مشابهة: نفس القسم أولاً (الأكثر مبيعاً)، وبعدين الباقي
-  const similar = useMemo(() => products.filter((x) => x.id !== p.id && x.category === p.category).sort((a, b) => (b.sales || 0) - (a.sales || 0)).slice(0, 6), [products, p]);
-  const more = useMemo(() => {
-    const seen = new Set([p.id, ...similar.map((x) => x.id)]);
-    return products.filter((x) => !seen.has(x.id)).sort((a, b) => (b.sales || 0) - (a.sales || 0)).slice(0, 10);
-  }, [products, p, similar]);
+  // منتجات زي هاد المنتج بالزبط (زي علي إكسبريس): أول إشي نفس النوع، بعدين نفس القسم — وبلا نهاية
+  const nameWords = useMemo(() => new Set(shortName(p, 8).toLowerCase().split(' ').filter((w) => w.length > 3)), [p]);
+  const related = useMemo(() => {
+    const overlap = (x) => shortName(x, 8).toLowerCase().split(' ').filter((w) => nameWords.has(w)).length;
+    const scored = products.filter((x) => x.id !== p.id).map((x) => [overlap(x), x]);
+    const same = bestFirst(scored.filter(([o]) => o >= 2).map((x) => x[1]), 0.3, 0.1);
+    const cat = bestFirst(scored.filter(([o, x]) => o < 2 && x.category === p.category).map((x) => x[1]), 0.3, 0.3);
+    return [...same, ...cat.slice(0, 40)];
+  }, [products, p, nameWords]);
+  const relatedTerms = useMemo(() => [shortName(p, 6), shortName(p, 6), shortName(p, 3)].filter(Boolean), [p]);
+  const notThis = useMemo(() => [p.id], [p.id]);
 
   // التبويب الفعّال حسب مكان التمرير
   useEffect(() => {
@@ -618,31 +623,9 @@ function ProductDetail({ p }) {
           {live.about && live.about.length > 40 && <p className="text-xs text-zinc-600 leading-relaxed whitespace-pre-line" dir="auto">{live.about}</p>}
         </section>
 
-        {/* مقترحة */}
-        <section id="pd-recommended" className="space-y-2.5">
-          {similar.length > 0 && (
-            <div className={`${card} space-y-2`}>
-              <h2 className="text-lg font-black text-zinc-900">{t('pd.similar')}</h2>
-              <div className="grid grid-cols-3 gap-2">
-                {similar.map((x) => (
-                  <button key={x.id} onClick={() => openProduct(x)} className="text-start">
-                    <span className="block aspect-square rounded-xl overflow-hidden bg-zinc-50"><ProductImage product={x} alt={nameOf(x)} className="w-full h-full !rounded-none" /></span>
-                    <span className="block text-[13px] font-black text-rose-600 mt-1">{fmtPrice(x.price, x.currency)}</span>
-                    <span className="flex items-center gap-1 text-[10px] text-zinc-500">
-                      {x.sales > 0 && <span className="truncate">{t('product.sold', { n: fmtNum(x.sales) })}</span>}
-                      {x.rating > 0 && <span className="flex items-center gap-0.5 shrink-0">★{fmtNum(x.rating, 1)}</span>}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-          {more.length > 0 && (
-            <div className="space-y-2">
-              <h2 className="text-lg font-black text-zinc-900 px-3">{t('pd.moreLike')}</h2>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 px-3">{more.map((x) => <ProductCard key={x.id} p={x} />)}</div>
-            </div>
-          )}
+        {/* منتجات زيه — بلا نهاية */}
+        <section id="pd-recommended" className="pt-1">
+          <EndlessGrid key={p.id} title={t('pd.similar')} local={related} terms={relatedTerms} exclude={notThis} resetKey={p.id} />
         </section>
       </div>
 
@@ -753,6 +736,160 @@ function ProductCard({ p }) {
 function seeded(seed) {
   let a = Math.floor(seed * 2 ** 31) || 1;
   return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+
+// المواصفات زي علي إكسبريس: نفس الاسم بسطر واحد (مثلاً "Use": كاميرا، تلفون…) وبدون قيم فاضية
+const JUNK_SPEC = /^(none|no|n\/a|null|other|others|-|\/|0)$/i;
+const JUNK_NAME = /high-?concerned chemical|certification|cn$|origin|brand name|model number/i;
+function cleanSpecs(raw) {
+  const merged = new Map();
+  for (const x of Array.isArray(raw) ? raw : []) {
+    if (typeof x?.name !== 'string' || typeof x?.value !== 'string') continue;
+    const name = x.name.trim().slice(0, 40); const value = x.value.trim().slice(0, 80);
+    if (!name || !value || JUNK_SPEC.test(value) || JUNK_NAME.test(name)) continue;
+    const key = name.toLowerCase();
+    if (!merged.has(key)) merged.set(key, { name, values: [] });
+    const m = merged.get(key);
+    if (!m.values.some((v) => v.toLowerCase() === value.toLowerCase())) m.values.push(value);
+  }
+  return [...merged.values()].slice(0, 14).map((m) => ({ name: m.name, value: m.values.slice(0, 5).join(' · ') + (m.values.length > 5 ? ' …' : '') }));
+}
+
+// جودة المنتج (زي ترتيب علي إكسبريس): مبيعات + تقييم + صور + خصم
+const qualityOf = (p) => Math.log10((p.sales || 0) + 10) + ((p.rating || (p.positiveRate ? p.positiveRate / 20 : 4.3)) - 4.3) * 1.2 +
+  Math.min((p.images || []).length, 5) * 0.06 + (discountOf(p) > 0 ? 0.15 : 0);
+function bestFirst(list, seed = 0.5, spread = 0.25) {
+  const rnd = seeded(seed || 0.5);
+  return list.map((p) => [qualityOf(p) * (1 - spread / 2 + rnd() * spread), p]).sort((a, b) => b[0] - a[0]).map((x) => x[1]);
+}
+// اهتمامات الزبون (بحثه، اللي فتحه، المفضلة والسلة) — كله على تلفونه بس
+const shortName = (p, n = 3) => String(p?.names?.en || '').replace(/[^\w\s-]/g, ' ').split(/\s+/).filter((w) => w.length > 2 && !/^\d+$/.test(w)).slice(0, n).join(' ');
+function useInterests(recentOverride) {
+  const { history, favItems, boxItems } = useApp();
+  return useMemo(() => {
+    const recent = recentOverride || (store.get('mm.searches', []) || []).filter((x) => typeof x === 'string').slice(0, 5);
+    const seen = new Set();
+    return [...recent, ...[...boxItems, ...favItems, ...history].slice(0, 12).map((p) => shortName(p))]
+      .map((x) => x.trim()).filter((x) => x.length > 2 && !seen.has(x.toLowerCase()) && seen.add(x.toLowerCase())).slice(0, 10);
+  }, [recentOverride, history, favItems, boxItems]);
+}
+const BEST_TERMS = ['best seller', 'hot sale', 'top rated', 'gift ideas'];
+const DEAL_TERMS = ['clearance sale', 'flash deal', 'big sale', 'discount gadgets', 'sale women', 'sale men'];
+const hasDiscount = (p) => discountOf(p) > 0;
+const HOT_TERMS = ['best seller', 'trending gadgets', 'new arrivals', 'home gadgets', 'phone accessories', 'women fashion'];
+
+// قائمة منتجات ما بتخلص: بتبلّش بالمنتجات الموجودة، وبتكمّل بمنتجات مباشرة من علي إكسبريس (حسب كلمات)
+// القائمة بس بتزيد (ما بتتنطط)، وكل دفعة بمكانها
+function useEndless({ local = [], terms = [], sort = 'orders,desc', exclude = [], keep, resetKey = '', step = PAGE_SIZE }) {
+  const { lang, shipTo } = useApp();
+  const [count, setCount] = useState(step);
+  const [extra, setExtra] = useState([]);
+  const [busy, setBusy] = useState(false);
+  const [fails, setFails] = useState(0);
+  const pages = useRef({});
+  const turn = useRef(0);
+  const dead = useRef(new Set());
+  const termKey = terms.join('|');
+  useEffect(() => { setCount(step); setExtra([]); pages.current = {}; turn.current = 0; dead.current = new Set(); setFails(0); }, [resetKey, termKey, lang, shipTo, step]);
+  const more = useCallback(async () => {
+    if (busy) return;
+    const live = terms.filter((x) => !dead.current.has(x));
+    const canApi = Boolean(API_URL) && live.length > 0 && fails < 6;
+    const apiTurn = canApi && (count >= local.length || turn.current % 2 === 1);
+    turn.current += 1;
+    if (!apiTurn) { if (count < local.length) setCount((c) => c + step); return; }
+    setBusy(true);
+    try {
+      const term = live[Math.floor(turn.current / 2) % live.length];
+      const page = (pages.current[term] || 0) + 1;
+      pages.current[term] = page;
+      const params = new URLSearchParams({ q: term, page: String(page), lang, cat: 'all', to: shipTo });
+      if (sort) params.set('sort', sort);
+      const res = await fetch(`${API_URL}/products?${params}`);
+      if (!res.ok) throw new Error('api');
+      const data = await res.json();
+      let clean = shopify(sanitizeList(data.products));
+      if (keep) clean = clean.filter(keep);
+      if (!data.hasMore || page >= 300) dead.current.add(term);
+      const at = Math.min(count, local.length);
+      setExtra((prev) => {
+        const seen = new Set([...exclude, ...local.map((p) => p.id), ...prev.map((p) => p.id)]);
+        return [...prev, ...clean.filter((p) => !seen.has(p.id) && seen.add(p.id)).map((p) => ({ ...p, at }))];
+      });
+      setFails(0);
+    } catch {
+      await new Promise((r) => setTimeout(r, Math.min(15000, 1200 * 2 ** fails)));
+      setFails((f) => f + 1);
+    } finally {
+      setBusy(false);
+    }
+  }, [busy, terms, fails, count, local, step, lang, shipTo, sort, keep, exclude]);
+  const items = useMemo(() => {
+    const ex = new Set(exclude);
+    const a = local.slice(0, count).map((p, i) => [i, p]);
+    const b = extra.map((p, j) => [Math.min(p.at, count) - 0.5 + j / 1e6, p]);
+    return [...a, ...b].sort((x, y) => x[0] - y[0]).map((x) => x[1]).filter((p) => !ex.has(p.id));
+  }, [local, count, extra, exclude]);
+  const done = count >= local.length && (!API_URL || terms.every((x) => dead.current.has(x)));
+  return { items, more, busy, fails, retry: () => setFails(0), done };
+}
+
+// شبكة منتجات بلا نهاية (لكل صفحة فيها منتجات)
+function EndlessGrid({ title, ...opts }) {
+  const { t } = useApp();
+  const { items, more, busy, fails, retry } = useEndless(opts);
+  const end = useRef(null);
+  useEffect(() => {
+    const el = end.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver((e) => { if (e[0].isIntersecting) more(); }, { rootMargin: '700px' });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [more]);
+  if (!items.length && !busy && !API_URL) return null;
+  return (
+    <section className="space-y-2.5" data-endless="grid">
+      {title && (
+        <h2 className="flex items-center justify-center gap-2 text-[15px] font-black text-zinc-900 px-3">
+          <span className="h-px w-8 bg-zinc-300" />{title}<span className="h-px w-8 bg-zinc-300" />
+        </h2>
+      )}
+      <Masonry items={items} />
+      <div ref={end} className="h-8" />
+      {busy && <p className="text-center text-xs text-zinc-500 flex items-center justify-center gap-2"><Loader2 className="w-4 h-4 animate-spin" />{t('home.loadingMore')}</p>}
+      {fails >= 6 && <button onClick={retry} className="mx-auto block px-5 py-2 rounded-full bg-zinc-900 text-white text-xs font-black">{t('home.retry')}</button>}
+    </section>
+  );
+}
+
+// شريط منتجات بالعرض: كل ما تسحب لجنب بتيجي منتجات جديدة
+function EndlessRow({ render, className = '', ...opts }) {
+  const { items, more, busy } = useEndless(opts);
+  const row = useRef(null);
+  const end = useRef(null);
+  useEffect(() => {
+    const el = end.current;
+    if (!el || !row.current || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver((e) => { if (e[0].isIntersecting) more(); }, { root: row.current, rootMargin: '0px 500px' });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [more]);
+  return (
+    <div ref={row} className={`flex gap-2 overflow-x-auto no-scrollbar ${className}`} data-endless="row">
+      {items.map((p, i) => render(p, i))}
+      <div ref={end} className="shrink-0 w-8 flex items-center justify-center">{busy && <Loader2 className="w-5 h-5 animate-spin text-zinc-400" />}</div>
+    </div>
+  );
+}
+
+// "منتجات ممكن تعجبك" تحت كل صفحة (بلا نهاية، حسب اهتمامات الزبون)
+function MoreToLove({ exclude = [] }) {
+  const { t, products } = useApp();
+  const interests = useInterests();
+  const [seed] = useState(() => Math.random());
+  const local = useMemo(() => bestFirst(products, seed, 0.5), [products, seed]);
+  const terms = useMemo(() => [...interests.slice(0, 5), ...HOT_TERMS], [interests]);
+  return <EndlessGrid title={t('home.moreToLove')} local={local} terms={terms} exclude={exclude} />;
 }
 
 // عرض المنتجات بعمودين متدرّجين (زي "More to love" بعلي إكسبريس)
@@ -1257,15 +1394,8 @@ function StoreTab() {
     setRecent((list) => { const next = [v, ...list.filter((x) => x.toLowerCase() !== v.toLowerCase())].slice(0, 5); store.set('mm.searches', next); return next; });
   }, [q]);
 
-  // البحث المحلي: بيدوّر بأسماء المنتج باللغات الثلاث
-  // اهتمامات الزبون (من بحثه، واللي فتحه، والمفضلة والسلة) — كله على تلفونه بس
-  // الصفحة الرئيسية بتمتلي لحالها بمنتجات زي اللي بيفكر فيها، بدون أقسام أو عناوين
-  const shortName = (p) => String(p?.names?.en || '').replace(/[^\w\s-]/g, ' ').split(/\s+/).filter((w) => w.length > 2).slice(0, 3).join(' ');
-  const interests = useMemo(() => {
-    const seen = new Set();
-    return [...recent, ...[...boxItems, ...favItems, ...history].slice(0, 12).map(shortName)]
-      .map((x) => x.trim()).filter((x) => x.length > 2 && !seen.has(x.toLowerCase()) && seen.add(x.toLowerCase())).slice(0, 10);
-  }, [recent, history, favItems, boxItems]);
+  // الصفحة الرئيسية بتمتلي لحالها بمنتجات زي اللي بيفكر فيها الزبون، بدون أقسام أو عناوين
+  const interests = useInterests(recent);
   const likedCats = useMemo(() => {
     const c = {};
     for (const p of [...boxItems, ...favItems, ...history].slice(0, 30)) c[p.category] = (c[p.category] || 0) + 1;
@@ -1280,12 +1410,12 @@ function StoreTab() {
       (category === 'all' || p.category === category) &&
       (!re || re.test(p.names[lang] || '') || re.test(p.names.en || '')));
     if (needle) return list;
-    // خلطة جديدة كل مرة: الأفضل بيضل قريب من فوق بس بترتيب مختلف
+    // خلطة جديدة كل مرة، بس الأحلى (الأكثر مبيعاً والأعلى تقييماً) دايماً فوق — زي علي إكسبريس
     const rnd = seeded(seed);
     const totalLikes = Object.values(likedCats).reduce((a, b) => a + b, 0) || 1;
     // الأقسام اللي بيحبها الزبون بتطلع لفوق أكثر
-    const score = new Map(list.map((p, i) => [p.id, i * (0.35 + rnd() * 1.3) / (1 + 2.5 * ((likedCats[p.category] || 0) / totalLikes))]));
-    list.sort((a, b) => score.get(a.id) - score.get(b.id));
+    const score = new Map(list.map((p) => [p.id, (qualityOf(p) + 0.8 * ((likedCats[p.category] || 0) / totalLikes)) * (0.82 + rnd() * 0.36)]));
+    list.sort((a, b) => score.get(b.id) - score.get(a.id));
     if (category !== 'all') return list;
     // الصفحة الرئيسية زي علي إكسبريس: الأقسام متداخلة (مش كل قسم لحاله)
     const byCat = new Map();
@@ -1320,6 +1450,7 @@ function StoreTab() {
         const k = interestPage.current++;
         params.set('q', interests[(k + Math.floor(seed * 10)) % interests.length]);
         params.set('page', String(Math.floor(k / interests.length) % 40 + 1));
+        params.set('sort', 'orders,desc'); // الأكثر مبيعاً من نفس الاهتمام
       }
       if (q && phase === 'main' && sortBy) params.set('sort', sortBy);
       const res = await fetch(`${API_URL}/products?${params}`);
@@ -1385,6 +1516,12 @@ function StoreTab() {
       .map((p) => [rnd(), p]).sort((a, b) => a[0] - b[0]).slice(0, 20).map((x) => x[1])
       .sort((a, b) => b.sales - a.sales);
   }, [products, daySeed]);
+  // الشريط بيكمّل لحاله: باقي الأكثر مبيعاً، وبعدها مباشرة من علي إكسبريس
+  const bestRail = useMemo(() => {
+    const ids = new Set(bestToday.map((p) => p.id));
+    return [...bestToday, ...products.filter((p) => !ids.has(p.id) && p.sales > 0).sort((a, b) => b.sales - a.sales)];
+  }, [bestToday, products]);
+  const reelRail = useMemo(() => { const ids = new Set(reels.map((p) => p.id)); return [...reels, ...bestFirst(products.filter((p) => !ids.has(p.id)), seed, 0.6)]; }, [reels, products, seed]);
   const top = mix([...products].sort((a, b) => (b.sales || 0) - (a.sales || 0)), 3, 30, 0.73).sort((a, b) => (b.sales || 0) - (a.sales || 0));
 
   // اسحب لتحت من أعلى الصفحة = منتجات جديدة (زي تطبيقات التسوق)
@@ -1426,8 +1563,7 @@ function StoreTab() {
             <h2 className="flex-1 text-base font-black text-zinc-900">{t('home.bestWorld')}</h2>
             <span className="text-[10px] font-bold text-zinc-400">{t('home.bestDaily')}</span>
           </div>
-          <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-1 px-1">
-            {bestToday.map((p, i) => (
+          <EndlessRow className="-mx-1 px-1" local={bestRail} terms={BEST_TERMS} resetKey={dayKey} render={(p, i) => (
               <button key={p.id} onClick={() => openProduct(p)} className="shrink-0 w-28 text-start">
                 <span className="relative block aspect-square rounded-xl overflow-hidden bg-zinc-50">
                   <ProductImage product={p} alt={nameOf(p)} className="w-full h-full !rounded-none" />
@@ -1436,8 +1572,7 @@ function StoreTab() {
                 <span className="block text-[13px] font-black text-rose-600 mt-1">{fmtPrice(p.price, p.currency)}</span>
                 <span className="block text-[10px] font-bold text-zinc-500 truncate">{t('product.sold', { n: `${fmtNum(p.sales)}+` })}</span>
               </button>
-            ))}
-          </div>
+          )} />
         </section>
       )}
 
@@ -1503,9 +1638,7 @@ function StoreTab() {
 
       {!q && reels.length > 0 && (
         <Panel title={t('home.videos')} icon={Film} color="text-orange-700">
-          <div className="flex gap-2.5 overflow-x-auto no-scrollbar">
-            {reels.map((p) => <ReelCard key={p.id} p={p} />)}
-          </div>
+          <EndlessRow className="gap-2.5" local={reelRail} terms={HOT_TERMS} resetKey={String(seed)} render={(p) => <ReelCard key={p.id} p={p} />} />
         </Panel>
       )}
 
@@ -1575,7 +1708,7 @@ const BOX_SPOTS = [
 
 function DealsTab() {
   const { t, products } = useApp();
-  const list = useMemo(() => products.filter((p) => discountOf(p) > 0).sort((a, b) => discountOf(b) - discountOf(a)), [products]);
+  const list = useMemo(() => bestFirst(products.filter((p) => discountOf(p) > 0), 0.4, 0.3).sort((a, b) => Math.round(discountOf(b) / 10) - Math.round(discountOf(a) / 10)), [products]);
   return (
     <div className="py-3 space-y-3 animate-fadeIn">
       <div className="mx-3 rounded-2xl bg-gradient-to-br from-rose-600 via-orange-500 to-amber-400 p-4 text-white">
@@ -1583,9 +1716,8 @@ function DealsTab() {
         <p className="text-xs text-white/90">{t('deals.subtitle')}</p>
       </div>
       {SHOP ? <PrizeCard /> : <LuckyWheel />}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2 px-3">
-        {list.map((p) => <ProductCard key={p.id} p={p} />)}
-      </div>
+      {/* العروض ما بتخلص: بعد الموجودة بتيجي عروض مباشرة (بس اللي عليها خصم) */}
+      <EndlessGrid local={list} terms={DEAL_TERMS} keep={hasDiscount} />
     </div>
   );
 }
@@ -1710,6 +1842,7 @@ function OrderDoneTab() {
       )}
       {orderDone?.error && <p className="text-sm font-bold text-rose-600">{t('shop.error')}</p>}
       <button onClick={() => go('store')} className="px-6 py-3 rounded-full bg-gradient-to-r from-orange-600 to-rose-600 text-white font-black text-sm">{t('shop.continue')}</button>
+      <div className="-mx-6 text-start"><MoreToLove /></div>
     </div>
   );
 }
@@ -1774,7 +1907,6 @@ function AccountTab() {
       </button>
     );
   };
-  const suggestions = useMemo(() => [...products].sort((a, b) => (b.sales || 0) - (a.sales || 0)).slice(0, 6), [products]);
 
   return (
     <div className="pb-3 space-y-2.5 animate-fadeIn">
@@ -1851,14 +1983,7 @@ function AccountTab() {
         </section>
       )}
 
-      {suggestions.length > 0 && (
-        <section className="space-y-2.5">
-          <h2 className="flex items-center justify-center gap-2 text-[15px] font-black text-zinc-900 px-3">
-            <span className="h-px w-8 bg-zinc-300" />{t('home.moreToLove')}<span className="h-px w-8 bg-zinc-300" />
-          </h2>
-          <div className="grid grid-cols-2 gap-2 px-3">{suggestions.map((p) => <ProductCard key={p.id} p={p} />)}</div>
-        </section>
-      )}
+      <MoreToLove />
     </div>
   );
 }
@@ -1880,6 +2005,7 @@ function HistoryTab() {
       ) : (
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 px-3">{history.map((p) => <ProductCard key={p.id} p={p} />)}</div>
       )}
+      <MoreToLove />
     </div>
   );
 }
@@ -1905,6 +2031,7 @@ function MyOrdersTab() {
           </div>
         );
       })}
+      <div className="-mx-3"><MoreToLove /></div>
     </div>
   );
 }
@@ -2006,6 +2133,7 @@ function GiftBoxTab() {
           <button onClick={clearBox} className="w-full py-2 text-xs font-bold text-zinc-500">{t('box.clear')}</button>
         </>
       )}
+      <div className="-mx-3"><MoreToLove /></div>
     </div>
   );
 }
@@ -2243,6 +2371,7 @@ function FavoritesTab() {
             ))}
           </div>
         )}
+        <div className="-mx-4 md:-mx-6"><MoreToLove /></div>
       </div>
     );
 }

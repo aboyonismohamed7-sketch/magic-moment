@@ -39,6 +39,32 @@ export const CATEGORIES = [
   }
 ];
 
+// "كشّافة الترند": كل دورة للفريق (كل 3 ساعات) بتدوّر بكلمات جديدة من هاي القوائم
+// فالمنتجات بالتطبيق بتضل تتغيّر طول الوقت، والأكثر مبيعاً بكل قسم بيضل موجود
+export const TRENDS = {
+  auto: ['car organizer', 'tire inflator portable', 'car air freshener', 'car charger fast', 'car wash tools', 'steering wheel cover', 'car trunk organizer', 'car sun shade', 'car seat gap filler', 'car cleaning gel', 'wireless car charger', 'car neck pillow'],
+  pets: ['cat scratcher', 'dog bed', 'pet water fountain', 'cat litter mat', 'dog leash', 'pet hair remover', 'dog clothes', 'cat tunnel', 'automatic pet feeder', 'dog chew toy', 'pet carrier bag', 'cat window perch'],
+  women: ['women pajamas set', 'women skirt', 'women sandals', 'women sports set', 'women trench coat', 'women knit sweater', 'women wide leg pants', 'women summer dress', 'women boots', 'women hoodie', 'women shirt', 'women slippers'],
+  men: ['men polo shirt', 'men cargo pants', 'men sweatpants', 'men belt leather', 'men casual shoes', 'men winter jacket', 'men sunglasses', 'men slippers', 'men tracksuit', 'men socks', 'men jeans', 'men sweater'],
+  phones: ['magsafe case', 'phone lanyard', 'charging cable 3 in 1', 'phone camera lens', 'selfie stick tripod', 'phone ring holder', 'wireless charger stand', 'earphone case', 'phone cooler', 'gaming phone trigger', 'tablet stand', 'phone wallet case'],
+  electronics: ['mechanical keyboard', 'gaming mouse', 'webcam hd', 'usb hub', 'led desk lamp', 'mini fan portable', 'smart plug', 'action camera', 'gaming headset', 'ring light', 'digital alarm clock', 'electric toothbrush'],
+  home: ['kitchen organizer', 'shower head', 'vacuum storage bags', 'night light', 'curtains', 'cushion cover', 'kitchen knife set', 'silicone kitchen utensils', 'humidifier', 'wall clock', 'blackout curtains', 'spice rack'],
+  beauty: ['hair curler', 'lip gloss set', 'face mask skin care', 'eyelash curler', 'hair dryer brush', 'nail polish gel', 'makeup sponge', 'eyebrow pencil', 'facial cleansing brush', 'hair clips women', 'body lotion', 'makeup bag'],
+  jewelry: ['pearl necklace', 'charm bracelet', 'hoop earrings', 'couple rings', 'anklet women', 'name necklace', 'men ring', 'jewelry set women', 'hair accessories pearl', 'stud earrings', 'layered necklace', 'cuff bracelet'],
+  bags: ['tote bag', 'mini backpack women', 'belt bag', 'card holder', 'duffle bag', 'cosmetic bag', 'shoulder bag women', 'men messenger bag', 'clutch bag', 'phone bag crossbody', 'canvas bag', 'travel organizer'],
+  kids: ['kids backpack', 'kids watch', 'puzzle toys', 'kids drawing board', 'plush toys', 'baby shoes', 'kids pajamas', 'stem toys', 'toy cars', 'baby bath toys', 'kids water bottle', 'doll toys'],
+  sports: ['jump rope', 'gym gloves', 'running belt', 'knee support', 'massage gun', 'dumbbells', 'swimming goggles', 'hiking backpack', 'cycling gloves', 'ab roller', 'sports headband', 'fishing tackle']
+};
+// كلمات كل قسم بهاي الدورة: 3 ثابتين (الأقوى) + 3 بيتبدّلوا كل 3 ساعات
+export function scoutKeywords(cat, now = Date.now()) {
+  const extra = [...cat.keywords.slice(3), ...(TRENDS[cat.id] || [])];
+  if (!extra.length || cat.keywords.length <= 3) return cat.keywords;
+  const turn = Math.floor(now / (3 * 3600 * 1000));
+  const pick = [];
+  for (let i = 0; i < 3 && i < extra.length; i++) pick.push(extra[(turn * 3 + i) % extra.length]);
+  return [...cat.keywords.slice(0, 3), ...pick];
+}
+
 // اللغات اللي بنجيب فيها أسماء المنتجات (أكواد AliExpress)
 export const LANGUAGES = { ar: 'AR', he: 'HE', en: 'EN', es: 'ES', pt: 'PT', fr: 'FR', ru: 'RU', tr: 'TR', de: 'DE' };
 
