@@ -1304,13 +1304,18 @@ function StoreTab() {
   const pMax = parseFloat(priceRange.max) || Infinity;
   const filtered = (p) => (!minStars || starsOf(p) >= minStars) && p.price >= pMin && p.price <= pMax;
   const grid = [...localMatches.slice(0, localCount), ...extra].filter(filtered);
-  const reels = [...products.filter((p) => p.videos?.length), ...products.filter((p) => !p.videos?.length)].slice(0, 12);
+  // العروض والأكثر مبيعاً والريلز بيتغيروا كمان مع كل سحب (من بين أحسن المنتجات)
+  const mix = (list, n, poolSize, salt) => {
+    const rnd = seeded((seed + salt) % 1);
+    return list.slice(0, poolSize).map((p) => [rnd(), p]).sort((a, b) => a[0] - b[0]).slice(0, n).map((x) => x[1]);
+  };
+  const reels = mix([...products.filter((p) => p.videos?.length), ...products.filter((p) => !p.videos?.length)], 12, 80, 0.11);
   const flagged = products.filter((p) => p.deal);
-  const deals = (flagged.length ? flagged : products.filter((p) => discountOf(p) > 0))
-    .sort((a, b) => discountOf(b) - discountOf(a)).slice(0, 12);
+  const dealPool = (flagged.length ? flagged : products.filter((p) => discountOf(p) > 0)).sort((a, b) => discountOf(b) - discountOf(a));
+  const deals = mix(dealPool, 12, 120, 0.37);
   const finished = !loading && !moreParts && (!API_URL || !hasMore) && localCount >= localMatches.length;
-  const maxOff = deals.length ? discountOf(deals[0]) : 0;
-  const top = [...products].sort((a, b) => (b.sales || 0) - (a.sales || 0)).slice(0, 3);
+  const maxOff = dealPool.length ? discountOf(dealPool[0]) : 0;
+  const top = mix([...products].sort((a, b) => (b.sales || 0) - (a.sales || 0)), 3, 30, 0.73);
 
   // اسحب لتحت من أعلى الصفحة = منتجات جديدة (زي تطبيقات التسوق)
   const [pull, setPull] = useState(0);
@@ -1397,7 +1402,7 @@ function StoreTab() {
         <Panel title={t('home.flash')} icon={Zap} color="text-rose-600"
           extra={<button onClick={() => go('deals')} className="text-[11px] font-bold text-rose-600">{t('promo.upTo', { n: fmtNum(maxOff) })} ›</button>}>
           <div className="grid grid-cols-3 gap-2">
-            {deals.slice(0, 3).map((p) => <DealCard key={p.id} p={p} wide />)}
+            {deals.slice(4, 7).map((p) => <DealCard key={p.id} p={p} wide />)}
           </div>
         </Panel>
       )}
