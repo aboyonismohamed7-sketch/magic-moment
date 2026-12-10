@@ -1233,6 +1233,9 @@ function OccasionReminder() {
 function StoreTab() {
   const { t, fmtNum, fmtPrice, catalog, products, category, query, lang, canInstall, install, go, openProduct, nameOf, setPrizeOpen, shipTo, loadNextPart, moreParts } = useApp();
   const [extra, setExtra] = useState([]);      // منتجات إضافية من البحث المباشر
+  // آخر عمليات بحث للزبون (على التلفون بس) — عشان الصفحة الرئيسية تجيبله منتجات زي اللي بدوّر عليها
+  const [recent, setRecent] = useState(() => (store.get('mm.searches', []) || []).filter((x) => typeof x === 'string').slice(0, 5));
+  const [forYou, setForYou] = useState({ q: '', items: [] });
   // كل ما يسحب الشاشة لتحت (أو يفتح التطبيق) بتنخلط المنتجات من جديد
   const [seed, setSeed] = useState(() => Math.random());
   const browseStart = (sd) => Math.floor(sd * 400); // بداية مختلفة بالمنتجات المباشرة كل مرة
@@ -1249,6 +1252,11 @@ function StoreTab() {
   const [localCount, setLocalCount] = useState(PAGE_SIZE);
   const sentinel = useRef(null);
   const q = query.trim();
+  useEffect(() => {
+    const v = (q || '').trim().slice(0, 60);
+    if (v.length < 2) return;
+    setRecent((list) => { const next = [v, ...list.filter((x) => x.toLowerCase() !== v.toLowerCase())].slice(0, 5); store.set('mm.searches', next); return next; });
+  }, [q]);
 
   // البحث المحلي: بيدوّر بأسماء المنتج باللغات الثلاث
   const localMatches = useMemo(() => {
@@ -1275,6 +1283,17 @@ function StoreTab() {
   }, [products, category, q, lang, seed]);
 
   // كل ما تغيّر البحث أو القسم أو اللغة، بنبلّش من الأول
+  // "عشانك": منتجات زي آخر إشي بحث عنه (بتتغيّر مع كل سحب)
+  useEffect(() => {
+    if (!API_URL || q || !recent.length) return undefined;
+    let alive = true;
+    const term = recent[Math.floor(seed * recent.length) % recent.length];
+    fetch(`${API_URL}/products?${new URLSearchParams({ q: term, page: String(1 + Math.floor(seed * 3)), lang, to: shipTo, cat: 'all' })}`)
+      .then((r) => (r.ok ? r.json() : {}))
+      .then((d) => { if (alive) setForYou({ q: term, items: shopify(sanitizeList(d.products || [])).slice(0, 14) }); })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, [seed, q, lang, shipTo, recent.length]);
   useEffect(() => { setExtra([]); setPage(q ? 0 : browseStart(seed)); setHasMore(Boolean(API_URL)); setLocalCount(PAGE_SIZE); setPhase('main'); setFails(0); }, [q, category, lang, shipTo, sortBy, seed]);
 
   const loadMore = useCallback(async () => {
@@ -1287,6 +1306,11 @@ function StoreTab() {
       const next = page + 1;
       const params = new URLSearchParams({ page: String(next), lang, cat: phase === 'more' ? 'all' : category, to: shipTo });
       if (q && phase === 'main') params.set('q', q);
+      // الصفحة الرئيسية: كل ثالث دفعة منتجات زي اللي بدوّر عليه الزبون
+      if (!q && category === 'all' && recent.length && next % 3 === 0) {
+        params.set('q', recent[(next / 3) % recent.length]);
+        params.set('page', String(Math.floor(next / (3 * recent.length)) % 40 + 2));
+      }
       if (q && phase === 'main' && sortBy) params.set('sort', sortBy);
       const res = await fetch(`${API_URL}/products?${params}`);
       if (!res.ok) throw new Error('api');
@@ -1297,7 +1321,8 @@ function StoreTab() {
         return [...prev, ...clean.filter((p) => !seen.has(p.id))];
       });
       setFails(0);
-      if (data.hasMore) setPage(Math.max(next, parseInt(data.page, 10) || next));
+      if (!q && params.has('q')) setPage(next); // دفعة "زي بحثك" جوّا الصفحة الرئيسية
+      else if (data.hasMore) setPage(Math.max(next, parseInt(data.page, 10) || next));
       else if (phase === 'main') { setPhase('more'); setPage(0); } // البحث خلص؟ بنكمّل بمنتجات مقترحة
       else setHasMore(false);
     } catch {
@@ -1307,7 +1332,7 @@ function StoreTab() {
     } finally {
       setLoading(false);
     }
-  }, [localCount, localMatches.length, loading, hasMore, page, lang, category, q, products, shipTo, moreParts, loadNextPart, phase, fails, sortBy]);
+  }, [localCount, localMatches.length, loading, hasMore, page, lang, category, q, products, shipTo, moreParts, loadNextPart, phase, fails, sortBy, recent]);
 
   // تحميل تلقائي لما توصل لآخر الصفحة (تمرير بلا نهاية)
   useEffect(() => {
@@ -1334,6 +1359,15 @@ function StoreTab() {
   const deals = mix(dealPool, 12, 120, 0.37);
   const finished = !loading && !moreParts && (!API_URL || !hasMore) && localCount >= localMatches.length;
   const maxOff = dealPool.length ? discountOf(dealPool[0]) : 0;
+  // الأكثر مبيعاً بالعالم اليوم: 20 من أكثر 150 مبيعاً، بتتغيّر كل يوم (والفريق بيحدّث المنتجات كل 3 ساعات)
+  const dayKey = new Date().toISOString().slice(0, 10);
+  const daySeed = [...dayKey].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 100000, 7) / 100000;
+  const bestToday = useMemo(() => {
+    const rnd = seeded(daySeed);
+    return [...products].filter((p) => p.sales > 0).sort((a, b) => b.sales - a.sales).slice(0, 150)
+      .map((p) => [rnd(), p]).sort((a, b) => a[0] - b[0]).slice(0, 20).map((x) => x[1])
+      .sort((a, b) => b.sales - a.sales);
+  }, [products, daySeed]);
   const top = mix([...products].sort((a, b) => (b.sales || 0) - (a.sales || 0)), 3, 30, 0.73).sort((a, b) => (b.sales || 0) - (a.sales || 0));
 
   // اسحب لتحت من أعلى الصفحة = منتجات جديدة (زي تطبيقات التسوق)
@@ -1368,6 +1402,45 @@ function StoreTab() {
           </span>
         </div>
       )}
+      {!q && category === 'all' && bestToday.length > 0 && (
+        <section className="mx-3 rounded-2xl bg-white p-3 shadow-[0_1px_3px_rgba(0,0,0,.05)] space-y-2">
+          <div className="flex items-center gap-2">
+            <Flame className="w-5 h-5 text-rose-600" />
+            <h2 className="flex-1 text-base font-black text-zinc-900">{t('home.bestWorld')}</h2>
+            <span className="text-[10px] font-bold text-zinc-400">{t('home.bestDaily')}</span>
+          </div>
+          <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-1 px-1">
+            {bestToday.map((p, i) => (
+              <button key={p.id} onClick={() => openProduct(p)} className="shrink-0 w-28 text-start">
+                <span className="relative block aspect-square rounded-xl overflow-hidden bg-zinc-50">
+                  <ProductImage product={p} alt={nameOf(p)} className="w-full h-full !rounded-none" />
+                  <span className={`absolute top-1 start-1 min-w-6 h-6 px-1.5 rounded-full text-[11px] font-black flex items-center justify-center ${i < 3 ? 'bg-amber-400 text-zinc-900' : 'bg-zinc-900/80 text-white'}`}>{i + 1}</span>
+                </span>
+                <span className="block text-[13px] font-black text-rose-600 mt-1">{fmtPrice(p.price, p.currency)}</span>
+                <span className="block text-[10px] font-bold text-zinc-500 truncate">{t('product.sold', { n: `${fmtNum(p.sales)}+` })}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {!q && category === 'all' && forYou.items.length > 0 && (
+        <section className="mx-3 rounded-2xl bg-white p-3 shadow-[0_1px_3px_rgba(0,0,0,.05)] space-y-2">
+          <div className="flex items-center gap-2">
+            <Sparkles className="w-5 h-5 text-orange-600" />
+            <h2 className="flex-1 text-base font-black text-zinc-900 truncate">{t('home.forYou', { q: forYou.q })}</h2>
+          </div>
+          <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-1 px-1">
+            {forYou.items.map((p) => (
+              <button key={p.id} onClick={() => openProduct(p)} className="shrink-0 w-28 text-start">
+                <span className="block aspect-square rounded-xl overflow-hidden bg-zinc-50"><ProductImage product={p} alt={nameOf(p)} className="w-full h-full !rounded-none" /></span>
+                <span className="block text-[13px] font-black text-rose-600 mt-1">{fmtPrice(p.price, p.currency)}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
       {canInstall && !q && (
         <div className="mx-3 rounded-2xl bg-white p-3 flex items-center gap-3 shadow-[0_1px_3px_rgba(0,0,0,.05)]">
           <Smartphone className="w-6 h-6 text-orange-700 shrink-0" />
