@@ -2,7 +2,8 @@
 // تصريح علي إكسبريس (OAuth) لواجهة الدروبشيبينغ
 //   node pipeline/ae-auth.js create <code>  → بيحوّل كود التصريح لـ access token
 //   node pipeline/ae-auth.js refresh        → بيجدّد التوكن قبل ما يخلص، وبيحطه للفريق
-// التوكن بينحفظ مشفّر بـ ADMIN_PIN بملف pipeline/ae-token.enc (ما في ولا سر مكشوف)
+// التوكن بينحفظ مشفّر بـ ADMIN_PIN بخزنة Cloudflare (KV) — مش بالمستودع العام
+// (الملف القديم pipeline/ae-token.enc بينقرأ مرة وحدة للنقل وبعدين بينمسح)
 // =====================================================================
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
@@ -13,7 +14,20 @@ import { sealData, openData } from '../src/shared/vault.js';
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const TOKEN_FILE = path.join(ROOT, 'ae-token.enc');
 const REST = 'https://api-sg.aliexpress.com/rest';
-const { ALIEXPRESS_APP_KEY: KEY, ALIEXPRESS_APP_SECRET: SECRET, ADMIN_PIN: PIN, GITHUB_ENV } = process.env;
+const { ALIEXPRESS_APP_KEY: KEY, ALIEXPRESS_APP_SECRET: SECRET, ADMIN_PIN: PIN, GITHUB_ENV, CLOUDFLARE_API_TOKEN: CF } = process.env;
+const CF_ACCOUNT = process.env.CLOUDFLARE_ACCOUNT_ID || '43875978fcd2224bfaf1b878ee12a4af';
+
+// خزنة Cloudflare KV (نفس مخزن الطلبيات، مفتاح ae:token)
+let kvBase = null;
+async function kv() {
+  if (!CF) return null;
+  if (kvBase) return kvBase;
+  const api = `https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT}/storage/kv/namespaces`;
+  const list = await (await fetch(`${api}?per_page=100`, { headers: { Authorization: `Bearer ${CF}` } })).json().catch(() => ({}));
+  const ns = (list.result || []).find((n) => n.title === 'lumi-orders');
+  kvBase = ns ? `${api}/${ns.id}/values/ae%3Atoken` : null;
+  return kvBase;
+}
 
 const note = (level, title, msg) => console.log(`::${level} title=${title}::${String(msg).replace(/%/g, '%25').replace(/\r?\n/g, ' ')}`);
 
@@ -57,11 +71,28 @@ function pack(data) {
 }
 
 async function save(token) {
-  await fs.writeFile(TOKEN_FILE, `${JSON.stringify(await sealData(token, PIN), null, 1)}\n`);
+  const sealed = JSON.stringify(await sealData(token, PIN));
+  const url = await kv();
+  if (url) {
+    const r = await fetch(url, { method: 'PUT', headers: { Authorization: `Bearer ${CF}`, 'Content-Type': 'text/plain' }, body: sealed });
+    if (r.ok) { await fs.rm(TOKEN_FILE, { force: true }); return; }
+    note('warning', 'ae-token', `vault save failed (${r.status}) — keeping the file`);
+  }
+  await fs.writeFile(TOKEN_FILE, `${sealed}\n`);
 }
 
 async function load() {
-  try { return await openData(JSON.parse(await fs.readFile(TOKEN_FILE, 'utf8')), PIN); } catch { return null; }
+  const url = await kv().catch(() => null);
+  if (url) {
+    const r = await fetch(url, { headers: { Authorization: `Bearer ${CF}` } }).catch(() => null);
+    if (r?.ok) { try { return await openData(JSON.parse(await r.text()), PIN); } catch { /* الملف القديم */ } }
+  }
+  try {
+    const token = await openData(JSON.parse(await fs.readFile(TOKEN_FILE, 'utf8')), PIN);
+    // نقل لمرة وحدة: من الملف العام للخزنة
+    if (token && url) { await save(token); note('notice', 'ae-token', 'moved to the private vault'); }
+    return token;
+  } catch { return null; }
 }
 
 async function exportForTeam(token) {
