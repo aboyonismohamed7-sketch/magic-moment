@@ -1315,7 +1315,7 @@ function StoreTab() {
   const deals = mix(dealPool, 12, 120, 0.37);
   const finished = !loading && !moreParts && (!API_URL || !hasMore) && localCount >= localMatches.length;
   const maxOff = dealPool.length ? discountOf(dealPool[0]) : 0;
-  const top = mix([...products].sort((a, b) => (b.sales || 0) - (a.sales || 0)), 3, 30, 0.73);
+  const top = mix([...products].sort((a, b) => (b.sales || 0) - (a.sales || 0)), 3, 30, 0.73).sort((a, b) => (b.sales || 0) - (a.sales || 0));
 
   // اسحب لتحت من أعلى الصفحة = منتجات جديدة (زي تطبيقات التسوق)
   const [pull, setPull] = useState(0);
