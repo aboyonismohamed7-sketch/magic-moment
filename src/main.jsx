@@ -38,6 +38,6 @@ createRoot(document.getElementById('root')).render(/^[\w.-]{6,200}$/.test(aeCode
 // تسجيل خدمة العمل (تثبيت التطبيق + عمل بدون نت) بالنسخة المنشورة فقط
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
+    navigator.serviceWorker.register('./sw.js').then((r) => { setTimeout(() => r.active?.postMessage('trim'), 15000); }).catch(() => {});
   });
 }

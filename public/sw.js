@@ -1,5 +1,5 @@
 // خدمة العمل بدون إنترنت: التطبيق بيفتح بسرعة وبيشتغل حتى لو النت ضعيف
-const VERSION = 'mm-v3';
+const VERSION = 'mm-v4';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png'];
 
 self.addEventListener('install', (event) => {
@@ -37,4 +37,25 @@ self.addEventListener('fetch', (event) => {
       return res;
     }))
   );
+});
+
+// كبسة على إشعار: بتفتح التطبيق (أو بترجع للنافذة المفتوحة)
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+      const open = list.find((c) => 'focus' in c);
+      return open ? open.focus() : self.clients.openWindow('./');
+    })
+  );
+});
+
+// تنظيف: ملفات نسخ التطبيق القديمة ما بتضل تتجمّع على التلفون
+self.addEventListener('message', (event) => {
+  if (event.data !== 'trim') return;
+  caches.open(VERSION).then(async (c) => {
+    const keys = await c.keys();
+    const assets = keys.filter((r) => /\/assets\//.test(r.url));
+    if (assets.length > 40) await Promise.all(assets.slice(0, assets.length - 40).map((r) => c.delete(r)));
+  });
 });
