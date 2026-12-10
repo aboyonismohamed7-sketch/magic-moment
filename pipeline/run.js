@@ -473,11 +473,14 @@ async function main() {
     // فحص الصور: كل صورة ما بتفتح بتنشال، وإذا الصورة الأساسية خربانة المنتج كله بيروح
     const ok = async (url) => {
       try {
-        const r = await fetch(url, { method: 'HEAD', signal: AbortSignal.timeout(8000) });
-        return r.ok && /^image\//.test(r.headers.get('content-type') || 'image/');
+        let r = await fetch(url, { method: 'HEAD', signal: AbortSignal.timeout(8000) });
+        // سيرفرات ما بتقبل HEAD: بنجرّب أول بايت بس
+        if (!r.ok && [403, 405, 501].includes(r.status)) r = await fetch(url, { headers: { Range: 'bytes=0-0' }, signal: AbortSignal.timeout(8000) });
+        return (r.ok || r.status === 206) && /^image\//.test(r.headers.get('content-type') || 'image/');
       } catch { return false; }
     };
     let badImages = 0;
+    const backup = products.map((p) => ({ ...p, images: [...p.images] }));
     for (let i = 0; i < products.length; i += 25) {
       await Promise.all(products.slice(i, i + 25).map(async (p) => {
         const checks = await Promise.all(p.images.slice(0, 8).map(ok));
@@ -488,6 +491,11 @@ async function main() {
     }
     const beforeImg = products.length;
     products = products.filter((p) => p.images.length >= 2);
+    // أمان: إذا الفحص شال أكثر من ربع المنتجات، يعني المشكلة بالفحص نفسه (مش بالصور) — بنرجع زي ما كان
+    if (products.length < beforeImg * 0.75) {
+      console.log(`::warning title=images::check looked wrong (${products.length}/${beforeImg} left) — keeping all photos`);
+      products = backup;
+    }
     console.log(`::notice title=images::checked, broken images removed=${badImages}, products dropped=${beforeImg - products.length}`);
   }
 
