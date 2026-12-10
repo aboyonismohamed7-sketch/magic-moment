@@ -5,7 +5,9 @@
 // 2) بيفحص كل منتج رجع: إذا مش قريب من طلب الزبون، بيشيله
 // إذا الذكاء مش متوفر (أو خلص الحد اليومي) البحث بيكمّل عادي بدونه
 // =====================================================================
-const LLMS = ['@cf/meta/llama-3.1-8b-instruct-fast', '@cf/meta/llama-3.2-3b-instruct', '@cf/meta/llama-3.1-8b-instruct'];
+// موديلات حالية (القديمة بتنشال من Cloudflare مع الوقت، فبنجرّب بالترتيب)
+const LLMS = ['@cf/meta/llama-4-scout-17b-16e-instruct', '@cf/meta/llama-3.3-70b-instruct-fp8-fast', '@cf/google/gemma-3-12b-it', '@cf/meta/llama-3.1-8b-instruct-fast'];
+const textOf = (r) => (typeof r?.response === 'string' ? r.response : r?.response ? JSON.stringify(r.response) : r?.choices?.[0]?.message?.content || '');
 export let lastAiError = '';
 const EMBED = '@cf/baai/bge-m3'; // بيفهم كل اللغات (عربي، عبري، إنجليزي...)
 
@@ -27,7 +29,7 @@ export async function understandQuery(env, q) {
   if (!env.AI) return null;
   // كلمات إنجليزية قصيرة وواضحة؟ بنستعملها زي ما هي
   if (/^[\x20-\x7E]+$/.test(q) && q.trim().split(/\s+/).length <= 4) return null;
-  return cached(`q3:${q.toLowerCase()}`, 7 * 86400, async () => {
+  return cached(`q4:${q.toLowerCase()}`, 7 * 86400, async () => {
     for (const model of LLMS) {
       try {
         const r = await env.AI.run(model, {
@@ -44,7 +46,7 @@ export async function understandQuery(env, q) {
             { role: 'user', content: q.slice(0, 120) }
           ]
         });
-        const words = clean(r?.response).split('\n')[0].replace(/^keywords?:\s*/i, '').slice(0, 60);
+        const words = clean(textOf(r)).split('\n')[0].replace(/^keywords?:\s*/i, '').slice(0, 60);
         if (/[a-z]/i.test(words)) return words;
       } catch (err) { lastAiError = `${model}: ${String(err?.message || err).slice(0, 120)}`; }
     }
@@ -119,7 +121,7 @@ const LANG_NAMES = { ar: 'Arabic', he: 'Hebrew', en: 'English', es: 'Spanish', p
 export async function giftIdeas(env, text, lang) {
   if (!env.AI) return null;
   const language = LANG_NAMES[lang] || 'English';
-  return cached(`gift4:${lang}:${text.toLowerCase()}`, 3 * 86400, async () => {
+  return cached(`gift5:${lang}:${text.toLowerCase()}`, 3 * 86400, async () => {
     for (const model of LLMS) {
       try {
         const r = await env.AI.run(model, {
@@ -130,7 +132,7 @@ export async function giftIdeas(env, text, lang) {
             { role: 'user', content: text.slice(0, 300) }
           ]
         });
-        const raw = String(r?.response || '');
+        const raw = String(textOf(r));
         const json = JSON.parse(raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1));
         const ideas = (Array.isArray(json?.ideas) ? json.ideas : [])
           .map((i) => ({ label: clean(i?.label).slice(0, 40), query: clean(i?.query).replace(/\baliexpress\b/gi, '').replace(/\s+/g, ' ').trim().split(' ').slice(0, 7).join(' ').slice(0, 60) }))

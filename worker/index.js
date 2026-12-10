@@ -174,7 +174,15 @@ export default {
       const text = (url.searchParams.get('text') || '').replace(/[<>`{}]/g, ' ').trim().slice(0, 300);
       const glang = Object.prototype.hasOwnProperty.call(LANGUAGES, url.searchParams.get('lang')) ? url.searchParams.get('lang') : 'ar';
       if (text.length < 3) return json({ error: 'text' }, 400, corsOrigin);
-      const ideas = await giftIdeas(env, text, glang);
+      // إذا الذكاء مش متوفر: أفكار هدايا عامة ومحبوبة، عشان الزبون ما يطلع بإيد فاضية
+      const FALLBACK = [
+        ['gift box set', 'طقم هدية', 'מארז מתנה', 'Gift set'], ['smart watch', 'ساعة ذكية', 'שעון חכם', 'Smart watch'],
+        ['wireless earbuds', 'سماعات لاسلكية', 'אוזניות אלחוטיות', 'Wireless earbuds'], ['LED night light', 'ضوء ليلي', 'מנורת לילה', 'Night light'],
+        ['leather wallet', 'محفظة', 'ארנק', 'Wallet'], ['perfume set', 'عطور', 'בשמים', 'Perfume'],
+        ['phone accessories', 'إكسسوارات تلفون', 'אביזרים לטלפון', 'Phone accessories'], ['home decor', 'ديكور للبيت', 'עיצוב לבית', 'Home decor']
+      ];
+      const col = glang === 'ar' ? 1 : glang === 'he' ? 2 : 3;
+      const ideas = (await giftIdeas(env, text, glang)) || FALLBACK.map((f) => ({ label: f[col], query: f[0], generic: true }));
       return ideas
         ? json({ ideas: ideas.filter((i) => isFamilySafe(i.query) && isFamilySafe(i.label)) }, 200, corsOrigin, { 'Cache-Control': 'public, max-age=3600' })
         : json({ error: 'unavailable', ...(url.searchParams.get('why') === '1' ? { ai: lastAiError } : {}) }, 503, corsOrigin, { 'Cache-Control': 'no-store' });
