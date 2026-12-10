@@ -11,6 +11,9 @@ import { sanitizeList, sanitizeProduct, sanitizeSeason } from './security.js';
 import { toShopProduct, PRICING } from './shared/pricing.js';
 import { CATEGORY_IDS } from './shared/categories.js';
 import { isFamilySafeProduct } from './shared/family.js';
+import { seasonIcon } from './shared/season.js';
+// لوغو الموسم (أعياد، رمضان، صيف...) — بيتغيّر لحاله
+const SEASON_ICON = seasonIcon();
 import { PRIZES, PRIZE_RULES, MAX_PRIZE, prizeById, discountFor, drawPrize } from './shared/prizes.js';
 
 // =====================================================================
@@ -2630,6 +2633,10 @@ export default function App() {
   const [notes, setNotes] = useState(() => (store.get('mm.notes', []) || []).filter((n) => n && typeof n.id === 'string').slice(0, 40));
   useEffect(() => store.set('mm.notes', notes.slice(0, 40)), [notes]);
   const unread = notes.filter((n) => !n.read).length;
+  // رقم على أيقونة التطبيق (زي تيمو) — بيشتغل على التلفونات اللي بتدعمه
+  useEffect(() => {
+    try { if (unread > 0) navigator.setAppBadge?.(unread); else navigator.clearAppBadge?.(); } catch { /* مش مدعوم */ }
+  }, [unread]);
   const notify = useCallback((note) => {
     setNotes((list) => (list.some((n) => n.id === note.id) ? list : [{ ...note, at: new Date().toISOString(), read: false }, ...list].slice(0, 40)));
     // إشعار على التلفون (إذا الزبون سمح)
@@ -2730,7 +2737,7 @@ export default function App() {
         {!selected && tab !== 'settings' && <header className="sticky top-0 z-40 bg-gradient-to-r from-orange-700 via-red-600 to-rose-700 px-3 pt-3 pb-3 space-y-2.5 shadow-md">
           <div className="flex items-center justify-between gap-2">
             <button className="flex items-center gap-2" onClick={() => { setQueryInput(''); go('store'); }}>
-              <img src="./icons/logo.svg" alt="" className="w-9 h-9 rounded-xl shadow" />
+              <img src={SEASON_ICON} alt="" className="w-9 h-9 rounded-xl shadow" />
               <div className="text-start">
                 <h1 className="text-base font-black text-white leading-tight">{t('app.name')}</h1>
                 <p className="text-[10px] text-white/80">{t('app.tagline')}</p>
@@ -2792,7 +2799,7 @@ export default function App() {
 
         {welcome && (
           <div className="fixed inset-0 z-[70] bg-gradient-to-b from-orange-400 via-rose-500 to-fuchsia-700 flex flex-col items-center justify-center p-6 text-white text-center animate-fadeIn">
-            <img src="./icons/logo.svg" alt="" className="w-28 h-28 rounded-[2rem] shadow-2xl animate-popIn" />
+            <img src={SEASON_ICON} alt="" className="w-28 h-28 rounded-[2rem] shadow-2xl animate-popIn" />
             <h2 className="mt-5 text-2xl font-black">{t('welcome.title')}</h2>
             <p className="mt-1 text-sm text-white/90 max-w-xs">{t('welcome.subtitle')}</p>
             <p className="mt-7 text-base font-black">{t('welcome.ask')}</p>

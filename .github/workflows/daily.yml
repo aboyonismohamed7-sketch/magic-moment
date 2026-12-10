@@ -96,7 +96,9 @@ jobs:
           VITE_CHECKOUT: ${{ vars.ENABLE_CHECKOUT || (secrets.PAYPAL_CLIENT_ID != '' && 'on' || '') }}
           VITE_REPO: ${{ github.repository }}
         # الرمز السري ما بيدخل التطبيق أبداً، ولا حتى بصمته: هو بس مفتاح فك التشفير
-        run: npm run build
+        run: |
+          npm run build
+          node scripts/season-icon.mjs dist
 
       - name: Lock the vault (so Nadine can check the office from inside)
         env:
