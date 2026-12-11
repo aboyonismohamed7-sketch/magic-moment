@@ -156,6 +156,7 @@ const LOGS = {
   ar: {
     'log.social.lineup': "اخترت تشكيلة اليوم من {count} منتج، وقسم الكاروسيل: {cat}",
     'log.social.reels': "جهّزت {count} ريلز بالإنجليزي ✅",
+    'log.social.images': 'صور المنتجات اللي نزلت: {ok} من {total}',
     'log.social.noFfmpeg': "برنامج الفيديو مش موجود اليوم",
     'log.social.slides': "صممت {count} صور كاروسيل ✅",
     'log.social.captions': "كتبت {count} كابشن بالإنجليزي ✅",
@@ -213,6 +214,7 @@ const LOGS = {
   he: {
     'log.social.lineup': "בחרתי את המבחר של היום מתוך {count} מוצרים, קטגוריית הקרוסלה: {cat}",
     'log.social.reels': "הכנתי {count} רילס באנגלית ✅",
+    'log.social.images': 'תמונות מוצרים שנטענו: {ok} מתוך {total}',
     'log.social.noFfmpeg': "תוכנת הווידאו לא זמינה היום",
     'log.social.slides': "עיצבתי {count} תמונות קרוסלה ✅",
     'log.social.captions': "כתבתי {count} כיתובים באנגלית ✅",
@@ -270,6 +272,7 @@ const LOGS = {
   en: {
     'log.social.lineup': "Picked today's line-up from {count} products; carousel category: {cat}",
     'log.social.reels': "Made {count} English reels ✅",
+    'log.social.images': 'Product photos loaded: {ok} of {total}',
     'log.social.noFfmpeg': "The video tool is missing today",
     'log.social.slides': "Designed {count} carousel images ✅",
     'log.social.captions': "Wrote {count} English captions ✅",

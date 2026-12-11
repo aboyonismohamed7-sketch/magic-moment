@@ -64,6 +64,7 @@ async function loadCatalog() {
 
 // ---------- الرسم: صفحة الاستوديو + لقطات + ffmpeg ----------
 let browser = null;
+const IMG = { ok: 0, total: 0 }; // كم صورة منتج نزلت فعلاً بالفيديوهات والصور
 async function page() {
   if (!browser) {
     const { chromium } = await import('playwright');
@@ -83,10 +84,13 @@ async function prepare(p, data) {
   const size = data.kind === 'grid' || data.kind === 'spot' ? { width: 1080, height: 1920 } : { width: 1080, height: 1350 };
   await p.setViewportSize(size);
   // نستنى كل الصور تنزل (أقصى إشي 25 ثانية)
-  await p.evaluate(async () => {
+  const got = await p.evaluate(async () => {
     const urls = [...document.querySelectorAll('[style*="url("]')].map((e) => (e.style.backgroundImage.match(/url\("?(.*?)"?\)/) || [])[1]).filter(Boolean);
-    await Promise.race([Promise.all(urls.map((u) => new Promise((r) => { const i = new Image(); i.onload = i.onerror = r; i.src = u; }))), new Promise((r) => setTimeout(r, 25000))]);
+    let ok = 0;
+    await Promise.race([Promise.all(urls.map((u) => new Promise((r) => { const i = new Image(); i.onload = () => { ok += 1; r(); }; i.onerror = r; i.src = u; }))), new Promise((r) => setTimeout(r, 25000))]);
+    return { ok, total: urls.length };
   });
+  IMG.ok += got.ok; IMG.total += got.total;
   return size;
 }
 const hasFfmpeg = () => spawnSync('ffmpeg', ['-version']).status === 0;
@@ -175,8 +179,9 @@ async function main() {
       } catch (err) { reels.log('error', { message: String(err.message).slice(0, 160) }); }
     }
     reels.log('social.reels', { count: made });
+    if (IMG.total) reels.log('social.images', { ok: IMG.ok, total: IMG.total });
   } else reels.log('social.noFfmpeg');
-  await reels.done(made, made ? 'done' : 'warning');
+  await reels.done(made, made && IMG.ok >= IMG.total * 0.8 ? 'done' : 'warning');
 
   // ٣) مصممة الكاروسيل
   const carousel = makeEmployee('carouselDesigner');
