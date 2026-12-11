@@ -60,8 +60,11 @@ const toMs = (v, fallbackSec) => {
   return Date.now() + fallbackSec * 1000;
 };
 
-function pack(data) {
+function pack(data, prev = null) {
   return {
+    // الحساب اللي وافق (للمكتب بس، جوّا الخزنة المشفّرة)
+    account: String(data.account || prev?.account || '').slice(0, 120),
+    nick: String(data.user_nick || prev?.nick || '').slice(0, 80),
     access: String(data.access_token),
     refresh: String(data.refresh_token || ''),
     accessUntil: toMs(data.expire_time, Number(data.expires_in) || 86_400),
@@ -114,6 +117,16 @@ async function exportForTeam(token) {
   note('notice', 'ae-token', `ready, valid ~${hours}h`);
 }
 
+// بطاقة "علي إكسبريس" بالمكتب: أي حساب مربوط وللمتى التصريح (بتنقفل مع تقارير المكتب المشفّرة)
+async function officeCard(token) {
+  try {
+    const { makeEmployee } = await import('./office-store.js');
+    const me = makeEmployee('aeLink');
+    me.log('ae.link', { account: token.account || '', nick: token.nick || '', accessUntil: token.accessUntil, refreshUntil: token.refreshUntil, savedAt: token.savedAt || 0 });
+    await me.done(1, token.refreshUntil > Date.now() + 3 * 86_400_000 ? 'done' : 'warning');
+  } catch (err) { note('warning', 'ae-token', `office card: ${err.message}`); }
+}
+
 async function main() {
   const [cmd, rawCode] = process.argv.slice(2);
   if (!KEY || !SECRET) { note('warning', 'ae-token', 'AliExpress keys are missing'); return; }
@@ -143,7 +156,7 @@ async function main() {
     const soon = Date.now() + 12 * 3_600_000; // بنجدد قبل بنص يوم عشان البحث المباشر ما يوقف
     if (token.accessUntil < soon && token.refresh && token.refreshUntil > Date.now()) {
       try {
-        token = pack(await rest('/auth/token/refresh', { refresh_token: token.refresh }));
+        token = pack(await rest('/auth/token/refresh', { refresh_token: token.refresh }), token);
         await save(token);
       } catch (err) { note('warning', 'ae-token', `refresh failed: ${err.message}`); }
     }
@@ -152,6 +165,7 @@ async function main() {
       return;
     }
     await exportForTeam(token);
+    await officeCard(token);
     return;
   }
 

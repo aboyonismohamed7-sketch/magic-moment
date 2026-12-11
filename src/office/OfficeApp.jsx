@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   Building2, FileText, BarChart3, Settings, Play, Pause, Lock, LogOut, Globe, Check, Clock,
-  AlertTriangle, Smartphone, Download, ExternalLink, Sparkles, Crown, MessageCircle, Send, Package, Clapperboard, Copy
+  AlertTriangle, Smartphone, Download, ExternalLink, Sparkles, Crown, MessageCircle, Send, Package, Clapperboard, Copy, ShoppingBag
 } from 'lucide-react';
 import { LANGS } from '../i18n.js';
 import Orders from './Orders.jsx';
@@ -398,6 +398,45 @@ function Stats({ t, history, locale }) {
 
 // --- الإعدادات ---
 // =====================================================================
+// صفحة علي إكسبريس: أي حساب مربوط، للمتى، وكيف تدفع للطلبيات
+// =====================================================================
+export function AePanel({ t, status, fmtDate }) {
+  const me = (status?.employees || []).find((e) => e.id === 'aeLink');
+  const info = [...(me?.log || [])].reverse().find((l) => l.key === 'ae.link')?.params || null;
+  const now = Date.now();
+  const state = !info || !(info.refreshUntil > now) ? 'notLinked' : info.refreshUntil < now + 3 * 86_400_000 ? 'expiring' : 'connected';
+  const tone = { connected: 'text-emerald-300 bg-emerald-500/10 border-emerald-500/30', expiring: 'text-amber-300 bg-amber-500/10 border-amber-500/30', notLinked: 'text-rose-300 bg-rose-500/10 border-rose-500/30' }[state];
+  const when = (ms) => (ms ? fmtDate(new Date(ms).toISOString()) : '—');
+  return (
+    <div className="space-y-4">
+      <div className="rounded-3xl bg-gradient-to-br from-orange-600/25 to-red-600/10 border border-orange-500/30 p-4">
+        <h2 className="text-lg font-black text-white flex items-center gap-2"><Package className="w-5 h-5 text-orange-400" />{t('ae.title')}</h2>
+        <p className="text-xs text-zinc-300 mt-1">{t('ae.sub')}</p>
+        <span className={`inline-flex items-center gap-1.5 mt-3 px-3 py-1 rounded-full border text-xs font-black ${tone}`}>
+          {state === 'connected' ? <Check className="w-3.5 h-3.5" /> : <AlertTriangle className="w-3.5 h-3.5" />}{t(`ae.${state}`)}
+        </span>
+      </div>
+      <div className="rounded-2xl bg-zinc-900 border border-zinc-800 p-4 space-y-3 text-sm">
+        <div><p className="text-[11px] text-zinc-400">{t('ae.account')}</p><p className="font-black text-white break-all" dir="ltr">{info?.account || <span className="text-zinc-400 font-bold" dir="auto">{t('ae.accountSoon')}</span>}</p></div>
+        {info?.nick && <div><p className="text-[11px] text-zinc-400">{t('ae.nick')}</p><p className="font-bold text-zinc-200" dir="ltr">{info.nick}</p></div>}
+        <div><p className="text-[11px] text-zinc-400">{t('ae.validUntil')}</p><p className="font-bold text-zinc-200">{when(info?.refreshUntil)}</p><p className="text-[11px] text-emerald-300 mt-0.5">{t('ae.autoRenew')}</p></div>
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <a href="https://www.aliexpress.com/p/order/index.html" target="_blank" rel="noopener noreferrer" className="rounded-2xl bg-orange-500 text-black p-3 text-xs font-black flex items-center gap-2"><ExternalLink className="w-4 h-4 shrink-0" />{t('ae.orders')}</a>
+        <a href="https://www.aliexpress.com/" target="_blank" rel="noopener noreferrer" className="rounded-2xl bg-zinc-800 text-zinc-100 p-3 text-xs font-black flex items-center gap-2"><ExternalLink className="w-4 h-4 shrink-0" />{t('ae.open')}</a>
+      </div>
+      <div className="rounded-2xl bg-zinc-900 border border-zinc-800 p-4 space-y-2">
+        <p className="text-sm font-black text-white">{t('ae.cardTitle')}</p>
+        {['ae.card1', 'ae.card2', 'ae.card3'].map((k, i) => (
+          <p key={k} className="text-xs text-zinc-300 flex gap-2"><span className="w-5 h-5 shrink-0 rounded-full bg-orange-500/20 text-orange-300 text-[11px] font-black flex items-center justify-center">{i + 1}</span><span dir="auto">{t(k)}</span></p>
+        ))}
+      </div>
+      {state !== 'connected' && <p className="text-xs text-amber-300 bg-amber-500/10 border border-amber-500/20 rounded-2xl p-3">{t('ae.reauth')}</p>}
+    </div>
+  );
+}
+
+// =====================================================================
 // استوديو السوشيال: منشورات اليوم (ريلز + كاروسيل + كابشن) ورابط الكتالوج
 // =====================================================================
 const SOCIAL_BASE = '../social/';
@@ -778,7 +817,7 @@ export default function OfficeApp() {
     return <div dir={dir} lang={lang} className={`bg-[#0B1012] text-zinc-100 ${font}`}><Gate t={t} onEnter={enter} lang={lang} setLang={setLang} /></div>;
   }
 
-  const tabs = [['office', Building2], ['orders', Package], ['social', Clapperboard], ['chat', MessageCircle], ['reports', FileText], ['stats', BarChart3], ['settings', Settings]];
+  const tabs = [['office', Building2], ['orders', Package], ['ae', ShoppingBag], ['social', Clapperboard], ['chat', MessageCircle], ['reports', FileText], ['stats', BarChart3], ['settings', Settings]];
   return (
     <div dir={dir} lang={lang} className={`min-h-screen bg-[#0B1012] text-zinc-100 flex justify-center ${font}`}>
       <div className="w-full max-w-md md:max-w-3xl lg:max-w-6xl min-h-screen border-x border-zinc-800/80 pb-24">
@@ -793,16 +832,17 @@ export default function OfficeApp() {
           {tab === 'office' && <OfficeFloor t={t} status={status} fmtDate={fmtDate} earnings={earnings} />}
           {tab === 'orders' && <Orders t={t} fmtDate={fmtDate} locale={locale} pin={pinRef.current} />}
           {tab === 'social' && <SocialKit t={t} locale={locale} />}
+          {tab === 'ae' && <AePanel t={t} status={status} fmtDate={fmtDate} />}
           {tab === 'chat' && <Chat t={t} status={status} products={products} fmtDate={fmtDate} fmtMoney={fmtMoney} lang={lang} earnings={earnings} />}
           {tab === 'reports' && <Reports t={t} status={status} />}
           {tab === 'stats' && <Stats t={t} history={history} locale={locale} />}
           {tab === 'settings' && <OfficeSettings t={t} lang={lang} setLang={setLang} logout={logout} canInstall={Boolean(installEvent)} install={install} />}
         </main>
         <nav className="fixed bottom-0 inset-x-0 mx-auto w-full max-w-md md:max-w-3xl lg:max-w-6xl bg-[#0B1012]/95 backdrop-blur-xl border-t border-zinc-800 px-2 py-2 z-30">
-          <div className="grid grid-cols-7 gap-1">
+          <div className="flex gap-1 overflow-x-auto no-scrollbar">
             {tabs.map(([id, Icon]) => (
               <button key={id} onClick={() => { setTab(id); window.scrollTo({ top: 0 }); }}
-                className={`flex flex-col items-center py-1.5 rounded-2xl ${tab === id ? 'text-emerald-400 bg-emerald-500/10' : 'text-zinc-400'}`}>
+                className={`shrink-0 min-w-[64px] flex-1 flex flex-col items-center py-1.5 px-1 rounded-2xl ${tab === id ? 'text-emerald-400 bg-emerald-500/10' : 'text-zinc-400'}`}>
                 <Icon className="w-5 h-5" />
                 <span className="text-[10px] font-bold mt-1">{t(`tab.${id}`)}</span>
               </button>

@@ -126,6 +126,10 @@ const C = [
     ['سامر', 'كاتب التقرير اليومي', 'يجمع شغل كل الفريق في ملخص واحد لك آخر الدوام.', 'أكتب ملخص اليوم...'],
     ['סאמר', 'כותב הדוח היומי', 'מרכז את העבודה של כל הצוות לסיכום אחד בשבילך בסוף היום.', 'כותב את סיכום היום...'],
     ['Samer', 'Daily reporter', "Gathers the whole team's work into one summary for you at the end of the day.", "Writing today's summary..."]],
+  ['aeLink', 'ops', false, ['#E62E04', '#151515', '#D9A074'],
+    ['أيمن', 'مسؤول ربط علي إكسبريس', 'يجدّد موافقة علي إكسبريس كل يوم حتى الطلبات تضل تنطلب لحالها، ويخبرك أي حساب مربوط.', 'أجدّد ربط علي إكسبريس...'],
+    ['איימן', 'אחראי חיבור AliExpress', 'מחדש כל יום את האישור של AliExpress כדי שההזמנות ימשיכו לצאת לבד, ומראה איזה חשבון מחובר.', 'מחדש את החיבור ל-AliExpress...'],
+    ['Ayman', 'AliExpress link keeper', 'Renews the AliExpress authorization daily so orders keep going out on their own, and shows which account is linked.', 'Renewing the AliExpress link...']],
   // ---------- استوديو السوشيال (بالإنجليزي للعالم): pipeline/social.mjs ----------
   ['creativeDirector', 'marketing', true, ['#F43F5E', '#1A1A1A', '#E8B48A'],
     ['ريم', 'المديرة الإبداعية', 'تختار كل يوم تشكيلة المنتجات للمنشورات: الأكثر مبيعاً، تحت 10$، وعرض اليوم.', 'أختار منتجات منشورات اليوم...'],
@@ -154,6 +158,7 @@ export const CREW_DEPARTMENTS = ['marketing', 'customers', 'ops'];
 
 const LOGS = {
   ar: {
+    'log.ae.link': "علي إكسبريس مربوط ✅ {account}",
     'log.social.lineup': "اخترت تشكيلة اليوم من {count} منتج، وقسم الكاروسيل: {cat}",
     'log.social.reels': "جهّزت {count} ريلز بالإنجليزي ✅",
     'log.social.images': 'صور المنتجات اللي نزلت: {ok} من {total}',
@@ -212,6 +217,7 @@ const LOGS = {
     'log.crew.report': 'ملخص اليوم: {done} من {total} موظفين أنهوا شغلهم'
   },
   he: {
+    'log.ae.link': "AliExpress מחובר ✅ {account}",
     'log.social.lineup': "בחרתי את המבחר של היום מתוך {count} מוצרים, קטגוריית הקרוסלה: {cat}",
     'log.social.reels': "הכנתי {count} רילס באנגלית ✅",
     'log.social.images': 'תמונות מוצרים שנטענו: {ok} מתוך {total}',
@@ -270,6 +276,7 @@ const LOGS = {
     'log.crew.report': 'סיכום היום: {done} מתוך {total} עובדים סיימו את העבודה'
   },
   en: {
+    'log.ae.link': "AliExpress is linked ✅ {account}",
     'log.social.lineup': "Picked today's line-up from {count} products; carousel category: {cat}",
     'log.social.reels': "Made {count} English reels ✅",
     'log.social.images': 'Product photos loaded: {ok} of {total}',
