@@ -3,7 +3,7 @@
 // الطلبيات محفوظة على سيرفر Cloudflare، وبتنفتح برمز الطلبيات (ORDERS_ADMIN_TOKEN)
 // الرمز بيضل بالذاكرة بس، وبينطلب من جديد كل ما تفتح المكتب
 // =====================================================================
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Package, Lock, ExternalLink, RefreshCw, Truck, Check, X } from 'lucide-react';
 
 const API_URL = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
@@ -14,7 +14,14 @@ const STATUS_COLORS = {
 const NEXT = { paid: 'ordered', ordered: 'shipped', shipped: 'delivered' };
 const safeLink = (u) => { try { const x = new URL(u); return x.protocol === 'https:' && /(^|\.)aliexpress\.(com|us|ru)$/.test(x.hostname) ? x.href : ''; } catch { return ''; } };
 
-export default function Orders({ t, fmtDate, locale }) {
+// رمز المكتب → رمز الطلبيات (نفس الاشتقاق اللي على السيرفر، PBKDF2 بطيء عن قصد ضد التخمين)
+async function tokenFromPin(v) {
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(v), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: new TextEncoder().encode('lumi-orders-v2'), iterations: 300000, hash: 'SHA-256' }, key, 256);
+  return [...new Uint8Array(bits)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+export default function Orders({ t, fmtDate, locale, pin = '' }) {
   const [token, setToken] = useState('');
   const [input, setInput] = useState('');
   const [orders, setOrders] = useState(null);
@@ -27,6 +34,7 @@ export default function Orders({ t, fmtDate, locale }) {
     try {
       const res = await fetch(`${API_URL}/admin/orders`, { headers: { Authorization: `Bearer ${tok}` } });
       if (res.status === 401) { setToken(''); setState('denied'); return; }
+      if (res.status === 429) { setToken(''); setState('locked'); return; }
       if (!res.ok) throw new Error('x');
       setOrders((await res.json()).orders || []);
       setToken(tok);
@@ -44,6 +52,15 @@ export default function Orders({ t, fmtDate, locale }) {
     } catch { setState('error'); }
   };
 
+  // دخلت المكتب برمزك؟ الطلبيات بتنفتح لحالها بنفس الرمز (بدون ما تكتبه مرة ثانية)
+  const [auto, setAuto] = useState(Boolean(pin && API_URL));
+  useEffect(() => {
+    if (!pin || !API_URL || token) { setAuto(false); return; }
+    let live = true;
+    tokenFromPin(pin).then((tok) => live && load(tok)).finally(() => live && setAuto(false));
+    return () => { live = false; };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   if (!API_URL) {
     return (
       <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-5 text-center space-y-2">
@@ -54,24 +71,26 @@ export default function Orders({ t, fmtDate, locale }) {
     );
   }
 
+  if (!token && (auto || (state === 'loading' && !input))) {
+    return <p className="text-sm text-zinc-400 text-center py-10">…</p>;
+  }
+
   if (!token) {
     return (
       <form onSubmit={async (e) => {
         e.preventDefault();
         const v = input.trim();
         // رمز المكتب العادي (ADMIN_PIN) بيتحوّل لرمز الطلبيات، أو رمز طلبيات خاص إذا انحط
-        if (v.length >= 24) load(v);
-        else if (v.length >= 8) {
-          // نفس الاشتقاق اللي على السيرفر (PBKDF2، بطيء عن قصد ضد التخمين)
-          const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(v), 'PBKDF2', false, ['deriveBits']);
-          const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: new TextEncoder().encode('lumi-orders-v2'), iterations: 300000, hash: 'SHA-256' }, key, 256);
-          load([...new Uint8Array(bits)].map((b) => b.toString(16).padStart(2, '0')).join(''));
-        }
+        if (!v) return;
+        setState('loading');
+        if (v.length >= 40 && /^[\w-]+$/.test(v)) load(v);
+        else load(await tokenFromPin(v));
       }} className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-5 space-y-3">
         <p className="text-sm font-black text-white flex items-center gap-2"><Lock className="w-4 h-4 text-emerald-400" />{t('orders.locked')}</p>
         <input type="password" value={input} onChange={(e) => setInput(e.target.value)} autoComplete="off" placeholder={t('orders.token')}
           className="w-full bg-black/40 border border-zinc-700 rounded-xl px-3 py-2.5 text-sm text-white outline-none focus:border-emerald-400" dir="ltr" />
         {state === 'denied' && <p className="text-xs text-rose-400">{t('orders.denied')}</p>}
+        {state === 'locked' && <p className="text-xs text-rose-400">{t('orders.lockedOut')}</p>}
         {state === 'error' && <p className="text-xs text-rose-400">{t('orders.error')}</p>}
         <button type="submit" className="w-full py-2.5 rounded-xl bg-emerald-500 text-black font-black text-sm">{state === 'loading' ? '...' : t('orders.open')}</button>
       </form>

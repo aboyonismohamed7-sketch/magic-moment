@@ -791,7 +791,7 @@ export default function OfficeApp() {
         </header>
         <main className="p-4">
           {tab === 'office' && <OfficeFloor t={t} status={status} fmtDate={fmtDate} earnings={earnings} />}
-          {tab === 'orders' && <Orders t={t} fmtDate={fmtDate} locale={locale} />}
+          {tab === 'orders' && <Orders t={t} fmtDate={fmtDate} locale={locale} pin={pinRef.current} />}
           {tab === 'social' && <SocialKit t={t} locale={locale} />}
           {tab === 'chat' && <Chat t={t} status={status} products={products} fmtDate={fmtDate} fmtMoney={fmtMoney} lang={lang} earnings={earnings} />}
           {tab === 'reports' && <Reports t={t} status={status} />}
