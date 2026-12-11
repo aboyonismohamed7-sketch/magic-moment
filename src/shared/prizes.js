@@ -4,18 +4,18 @@
 // weight = الحظ (من 100) — بينعرض للزبون بصفحة "الشروط والحظوظ"
 // =====================================================================
 export const PRIZES = [
-  { id: 'p5', type: 'pct', value: 5, min: 0, weight: 40, color: '#F97316' },
-  { id: 'a15', type: 'amt', value: 15, min: 120, weight: 25, color: '#E11D48' },
-  { id: 'p10', type: 'pct', value: 10, min: 150, weight: 20, color: '#0D9488' },
-  { id: 'a30', type: 'amt', value: 30, min: 250, weight: 10, color: '#DB2777' },
-  { id: 'p15', type: 'pct', value: 15, min: 300, weight: 4, color: '#7C3AED' },
-  { id: 'a60', type: 'amt', value: 60, min: 450, weight: 1, color: '#B45309' }
+  { id: 'p5', type: 'pct', value: 8, min: 0, weight: 40, color: '#F97316' },
+  { id: 'a15', type: 'amt', value: 20, min: 100, weight: 25, color: '#E11D48' },
+  { id: 'p10', type: 'pct', value: 12, min: 130, weight: 20, color: '#0D9488' },
+  { id: 'a30', type: 'amt', value: 40, min: 220, weight: 10, color: '#DB2777' },
+  { id: 'p15', type: 'pct', value: 20, min: 280, weight: 4, color: '#7C3AED' },
+  { id: 'a60', type: 'amt', value: 80, min: 400, weight: 1, color: '#B45309' }
 ];
 
 export const PRIZE_RULES = {
   validHours: 48,   // الكوبون صالح يومين من وقت اللفّة
-  pctCap: 60,       // أقصى خصم بالشيكل لجوايز النسبة
-  keepProfitPct: 60, // الخصم ما بياكل أكثر من 40% من ربح الطلبية — دايماً بيضلّك 60% من الربح على الأقل
+  pctCap: 80,       // أقصى خصم بالشيكل لجوايز النسبة
+  keepProfitPct: 50, // الخصم ما بياكل أكثر من نص ربح الطلبية — دايماً بيضلّك 50% من الربح على الأقل
   currency: 'ILS'
 };
 
@@ -24,8 +24,8 @@ export const PRIZE_RULES = {
 // نفس حماية الربح: الخصم ما بياكل أكثر من 40% من ربح الطلبية
 // =====================================================================
 export const REWARDS = [
-  { id: 'w7', type: 'amt', value: 20, min: 100, weight: 0, color: '#059669' },  // 7 أيام ورا بعض
-  { id: 'ref', type: 'amt', value: 15, min: 80, weight: 0, color: '#2563EB' }   // دعوة صاحب (للثنين)
+  { id: 'w7', type: 'amt', value: 30, min: 90, weight: 0, color: '#059669' },  // 7 أيام ورا بعض
+  { id: 'ref', type: 'amt', value: 20, min: 70, weight: 0, color: '#2563EB' }   // دعوة صاحب (للثنين)
 ];
 export const REWARD_RULES = {
   streakDays: 7,
@@ -33,7 +33,7 @@ export const REWARD_RULES = {
   giftPrice: 0.9,      // هدية أول طلبية بـ 0.90
   giftMaxCost: 12,     // بس منتجات تكلفتها 12₪ أو أقل
   giftMinOrder: 60,    // لازم السلة (بدون الهدية) 60₪ أو أكثر
-  minNet: 10,          // وبعد كل إشي بيضلّك 10₪ ربح صافي على الأقل
+  minNet: 8,           // وبعد كل إشي بيضلّك 8₪ ربح صافي على الأقل
   under: 19.9          // صفحة "كل إشي تحت 20₪"
 };
 
