@@ -7,7 +7,7 @@
 // =====================================================================
 import { PRICING, sellPriceOf, netProfitOf } from '../src/shared/pricing.js';
 import { lookupProduct } from './supplier.js';
-import { isCJ, cjProduct } from './cj.js';
+import { isCJ, cjProduct, cjReady, cjBalance } from './cj.js';
 import { placeNow } from './orders-desk.js';
 import { bump, peek, remember, recall, hourKey, dayKey } from './guard.js';
 import { PRIZE_RULES, REWARD_RULES, prizeById, discountFor, drawPrize } from '../src/shared/prizes.js';
@@ -212,6 +212,8 @@ export async function handleShop(request, env, path, reply) {
     // منتج واحد: السعر دايماً من المورد هلأ (مش من التلفون)
     const priceOne = async (it) => {
       // منتج من CJdropshipping
+      // منتج CJ بس إذا في رصيد بمحفظة CJ (وإلا الطلبية ما بتندفع)
+      if (isCJ(it?.id) && !(await cjReady(env))) return { err: reply({ error: 'unavailable', id: it.id }, 400) };
       if (isCJ(it?.id)) {
         const qtyCj = Math.min(PRICING.maxQty, Math.max(1, parseInt(it?.qty, 10) || 1));
         let p = null;
@@ -457,6 +459,7 @@ export async function handleShop(request, env, path, reply) {
       }
       return reply({ removed });
     }
+    if (path === '/admin/cj-balance' && request.method === 'GET') return reply(await cjBalance(env));
     if (path === '/admin/order' && request.method === 'POST') {
       const body = await request.json().catch(() => null);
       const number = clean(body?.number, 40);

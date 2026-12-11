@@ -42,6 +42,22 @@ async function call(env, path, { method = 'GET', body } = {}) {
   return d?.data;
 }
 
+// رصيد محفظة CJ: منتجات CJ بتنعرض وبتنباع بس لما يكون في رصيد يكفي (عشان ولا طلبية تعلق بدون دفع)
+export const CJ_MIN_BALANCE = 5; // دولار
+export async function cjBalance(env) {
+  const key = new Request('https://cache.local/cj/balance');
+  const hit = await caches.default.match(key);
+  if (hit) return JSON.parse(await hit.text());
+  let out;
+  try {
+    const d = await call(env, '/shopping/pay/getBalance');
+    out = { ok: true, amount: Number(d?.amount ?? d?.balance ?? 0) || 0 };
+  } catch (e) { out = { ok: false, amount: 0, error: txt(e.message, 120) }; }
+  await caches.default.put(key, new Response(JSON.stringify(out), { headers: { 'Cache-Control': 'public, max-age=900' } }));
+  return out;
+}
+export const cjReady = async (env) => hasCJ(env) && (await cjBalance(env)).amount >= CJ_MIN_BALANCE;
+
 // سعر الدولار بالشيكل (بيتحدّث مرتين باليوم، واحتياط 3.75)
 export async function usdToIls() {
   const key = new Request('https://cache.local/fx/usd-ils');
