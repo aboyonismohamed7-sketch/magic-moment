@@ -22,6 +22,7 @@ export const LANGS = {
 
 export const STRINGS = {
   ar: {
+    'pay.cardHint': "بصفحة البطاقة: تاريخ الانتهاء أرقام بس (شهر وسنة)، مثلاً 0828 = 08/28",
     'pay.methods': "طريقة الدفع",
     'pay.card': "بطاقة ائتمان",
     'pay.cardNote': "دفع آمن عبر PayPal — بدون ما تفتح حساب",
@@ -444,6 +445,7 @@ export const STRINGS = {
   },
 
   he: {
+    'pay.cardHint': "בעמוד הכרטיס: תוקף בספרות בלבד (חודש ושנה), למשל 0828 = 08/28",
     'pay.methods': "אמצעי תשלום",
     'pay.card': "כרטיס אשראי",
     'pay.cardNote': "תשלום מאובטח דרך PayPal — בלי לפתוח חשבון",
@@ -866,6 +868,7 @@ export const STRINGS = {
   },
 
   en: {
+    'pay.cardHint': "On the card page: type the expiry as digits (month + year), e.g. 0828 = 08/28",
     'pay.methods': "Payment method",
     'pay.card': "Credit card",
     'pay.cardNote': "Secure payment via PayPal — no account needed",

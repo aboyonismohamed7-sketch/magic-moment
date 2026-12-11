@@ -112,6 +112,9 @@ const deviceId = (v) => (/^[\w-]{16,40}$/.test(String(v || '')) ? String(v) : ''
 const orderNumber = () => `LM-${Date.now().toString(36).toUpperCase()}-${crypto.getRandomValues(new Uint32Array(1))[0].toString(36).slice(0, 4).toUpperCase()}`;
 
 // لغة صفحة الدفع عند PayPal حسب لغة الزبون
+// فورم البطاقة عند PayPal بالعبري/العربي (من اليمين لليسار) بيخرّب خانة التاريخ على الآيفون (بتكتب 10 وبترجع 1)
+// فصفحة البطاقة دايماً بالإنجليزي (من اليسار لليمين)، وصفحة حساب PayPal بلغة الزبون
+const ppLocale = (body) => (body?.method === 'card' ? 'en-US' : PP_LOCALE[String(body?.lang || '').slice(0, 5)] || 'en-US');
 const PP_LOCALE = { he: 'he-IL', ar: 'ar-EG', en: 'en-US', fr: 'fr-FR', es: 'es-ES', de: 'de-DE', ru: 'ru-RU', pt: 'pt-PT', tr: 'tr-TR' };
 
 export async function handleShop(request, env, path, reply) {
@@ -319,7 +322,7 @@ export async function handleShop(request, env, path, reply) {
           items: items.map((i) => ({ name: i.name.slice(0, 127) || 'Lumi gift', quantity: String(i.qty), unit_amount: { currency_code: PRICING.currency, value: i.unit.toFixed(2) } }))
         }],
         // "بطاقة": PayPal بيفتح فوراً فورم البطاقة (فيزا، ماستركارد، أمريكان إكسبرس) بدون حساب PayPal
-        payment_source: { paypal: { experience_context: { brand_name: 'Lumi', user_action: 'PAY_NOW', shipping_preference: 'NO_SHIPPING', ...(extra ? { landing_page: body?.method === 'card' ? 'GUEST_CHECKOUT' : 'NO_PREFERENCE', ...(PP_LOCALE[clean(body?.lang, 5)] ? { locale: PP_LOCALE[clean(body?.lang, 5)] } : {}) } : {}), return_url: `${site}?paid=1`, cancel_url: `${site}?cancelled=1` } } }
+        payment_source: { paypal: { experience_context: { brand_name: 'Lumi', user_action: 'PAY_NOW', shipping_preference: 'NO_SHIPPING', ...(extra ? { landing_page: body?.method === 'card' ? 'GUEST_CHECKOUT' : 'NO_PREFERENCE', locale: ppLocale(body) } : {}), return_url: `${site}?paid=1`, cancel_url: `${site}?cancelled=1` } } }
       })
     });
     let res = await createPP(true);

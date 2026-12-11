@@ -2104,6 +2104,7 @@ function CheckoutTab() {
               <span className="flex items-center gap-2 text-sm font-black text-zinc-900">{m.icon}{m.title}</span>
               {m.extra}
               {method === m.id && <span className="block text-[11px] text-emerald-700 font-bold flex items-center gap-1"><ShieldCheck className="w-3.5 h-3.5 shrink-0" />{m.note}</span>}
+              {method === m.id && m.id === 'card' && <span className="block text-[11px] text-zinc-500">{t('pay.cardHint')}</span>}
             </span>
           </label>
         ))}
