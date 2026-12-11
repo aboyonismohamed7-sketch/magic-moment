@@ -7,7 +7,7 @@ import {
   ShoppingCart, Smartphone, Download, Zap, LayoutGrid, Camera, Printer, Gem, Image as ImageIcon, Share2, RefreshCw, Flame, Home, User, Banknote, Truck, Bell,
   CalendarCheck, UserPlus, Tag, Copy, ChevronDown, LifeBuoy
 } from 'lucide-react';
-import { LANGS, translate } from './i18n.js';
+import { LANGS, translate, isWorldLang, loadWorldStrings } from './i18n.js';
 import { sanitizeList, sanitizeProduct, sanitizeSeason } from './security.js';
 import { toShopProduct, PRICING } from './shared/pricing.js';
 import { CATEGORY_IDS } from './shared/categories.js';
@@ -681,8 +681,20 @@ function ProductDetail({ p }) {
   );
 }
 
+// سرعة: أول ما الإصبع يلمس الكرت (قبل ما يرفعه) بنبلّش نجيب تفاصيل المنتج وصورته الكبيرة —
+// لما تفتح الصفحة بتكون جاهزة (نفس الرابط بالضبط، فالتلفون بيستعمل النسخة المحفوظة)
+const warmed = new Set();
+function warmProduct(p, shipTo) {
+  const id = String(p?.pid || p?.id || '');
+  if (!API_URL || !id || warmed.has(id) || !(/^\d{6,20}$/.test(id) || /^cj-[A-Za-z0-9-]{6,40}$/.test(id))) return;
+  warmed.add(id);
+  fetch(`${API_URL}/quote?${new URLSearchParams({ id, to: shipTo || 'IL' })}`).catch(() => {});
+  const img = p.images?.[0];
+  if (img) { const im = new Image(); im.decoding = 'async'; im.src = thumbOf(img, 960); }
+}
+
 function ProductCard({ p }) {
-  const { t, fmtNum, fmtPrice, favorites, toggleFavorite, openProduct, nameOf, inBox, toggleBox, showToast } = useApp();
+  const { t, fmtNum, fmtPrice, favorites, toggleFavorite, openProduct, nameOf, inBox, toggleBox, showToast, shipTo } = useApp();
   const off = discountOf(p);
   const fav = favorites.includes(p.id);
   const boxed = inBox(p);
@@ -691,6 +703,7 @@ function ProductCard({ p }) {
   if (broken) return null;
   return (
     <div
+      onPointerDown={() => warmProduct(p, shipTo)}
       onClick={() => openProduct(p)}
       className="h-full bg-white rounded-xl overflow-hidden flex flex-col cursor-pointer shadow-[0_1px_3px_rgba(0,0,0,.06)] active:scale-[0.99] transition"
     >
@@ -3212,7 +3225,10 @@ export default function App() {
   const [lang, setLang] = useState(detectLang);
   const dir = LANGS[lang].dir;
   const locale = LANGS[lang].locale;
-  const t = useCallback((key, params) => translate(lang, key, params), [lang]);
+  // لغة عالمية (فرنسي، روسي…): نصوصها بتنزل بالخلفية، ولحد ما توصل بيبيّن إنجليزي
+  const [worldReady, setWorldReady] = useState(0);
+  useEffect(() => { if (isWorldLang(lang)) loadWorldStrings().then(() => setWorldReady((x) => x + 1)).catch(() => {}); }, [lang]);
+  const t = useCallback((key, params) => translate(lang, key, params), [lang, worldReady]); // eslint-disable-line react-hooks/exhaustive-deps
   const BackIcon = dir === 'rtl' ? ChevronRight : ChevronLeft;
 
   // اتجاه الصفحة ولغتها يتغيروا مع اللغة

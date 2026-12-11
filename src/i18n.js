@@ -2,7 +2,16 @@
 // كل نصوص التطبيق. العربي والعبري والإنجليزي هون، ولغات العالم في i18n-world.js
 // أي نص جديد لازم ينضاف لكل اللغات.
 // =====================================================================
-import { WORLD_LANGS, WORLD_STRINGS } from './i18n-world.js';
+// لغات العالم (نصوصها بملف منفصل بينزل بس لما حدا يختار وحدة منها — التطبيق أخف وأسرع للباقي)
+const WORLD_LANGS = {
+  es: { name: 'Español', dir: 'ltr', locale: 'es-ES' },
+  pt: { name: 'Português', dir: 'ltr', locale: 'pt-BR' },
+  fr: { name: 'Français', dir: 'ltr', locale: 'fr-FR' },
+  ru: { name: 'Русский', dir: 'ltr', locale: 'ru-RU' },
+  tr: { name: 'Türkçe', dir: 'ltr', locale: 'tr-TR' },
+  de: { name: 'Deutsch', dir: 'ltr', locale: 'de-DE' }
+};
+
 
 export const LANGS = {
   ar: { name: 'العربية', dir: 'rtl', locale: 'ar' },
@@ -1259,10 +1268,16 @@ export const STRINGS = {
 };
 
 // t('product.sold', { n: 5 }) → يستبدل {n} بالقيمة
-Object.assign(STRINGS, WORLD_STRINGS);
+export const isWorldLang = (lang) => Object.prototype.hasOwnProperty.call(WORLD_LANGS, lang);
+let worldLoading = null;
+// بتنزّل نصوص لغات العالم مرة وحدة (بترجع true لما تكون جاهزة)
+export function loadWorldStrings() {
+  if (!worldLoading) worldLoading = import('./i18n-world.js').then((m) => { Object.assign(STRINGS, m.WORLD_STRINGS); return true; });
+  return worldLoading;
+}
 
 export const translate = (lang, key, params = {}) => {
-  const table = STRINGS[lang] || STRINGS.ar;
+  const table = STRINGS[lang] || (isWorldLang(lang) ? STRINGS.en : STRINGS.ar);
   const template = table[key] ?? STRINGS.en[key] ?? key;
   return template.replace(/\{(\w+)\}/g, (_, k) => (params[k] ?? `{${k}}`));
 };

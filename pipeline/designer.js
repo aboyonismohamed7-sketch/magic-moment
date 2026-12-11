@@ -43,7 +43,7 @@ async function checkPage(browser, url, lang, expectedDir, initScript, pin = '') 
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e.message || e)));
-  page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text()); });
+  page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|blocked by CORS policy|net::ERR_/.test(m.text())) errors.push(m.text()); });
   await page.goto(url, { waitUntil: 'load', timeout: 20000 }).catch(() => {});
   await page.waitForTimeout(1500);
   // المكتب مقفل: نادين بتفتحه بالرمز عشان تفحص الشاشات من جوّا

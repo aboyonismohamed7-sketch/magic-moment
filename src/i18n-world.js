@@ -3,14 +3,6 @@
 // أي نص ناقص هون بيظهر بالإنجليزي تلقائياً (translate في i18n.js)
 // =====================================================================
 
-export const WORLD_LANGS = {
-  es: { name: 'Español', dir: 'ltr', locale: 'es-ES' },
-  pt: { name: 'Português', dir: 'ltr', locale: 'pt-BR' },
-  fr: { name: 'Français', dir: 'ltr', locale: 'fr-FR' },
-  ru: { name: 'Русский', dir: 'ltr', locale: 'ru-RU' },
-  tr: { name: 'Türkçe', dir: 'ltr', locale: 'tr-TR' },
-  de: { name: 'Deutsch', dir: 'ltr', locale: 'de-DE' }
-};
 
 export const WORLD_STRINGS = {
   es: {
