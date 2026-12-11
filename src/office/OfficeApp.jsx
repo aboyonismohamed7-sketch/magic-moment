@@ -404,8 +404,8 @@ export function AePanel({ t, status, fmtDate }) {
   const me = (status?.employees || []).find((e) => e.id === 'aeLink');
   const info = [...(me?.log || [])].reverse().find((l) => l.key === 'ae.link')?.params || null;
   const now = Date.now();
-  const state = !info || !(info.refreshUntil > now) ? 'notLinked' : info.refreshUntil < now + 3 * 86_400_000 ? 'expiring' : 'connected';
-  const tone = { connected: 'text-emerald-300 bg-emerald-500/10 border-emerald-500/30', expiring: 'text-amber-300 bg-amber-500/10 border-amber-500/30', notLinked: 'text-rose-300 bg-rose-500/10 border-rose-500/30' }[state];
+  const state = !info ? 'pending' : !(info.refreshUntil > now) ? 'notLinked' : info.refreshUntil < now + 3 * 86_400_000 ? 'expiring' : 'connected';
+  const tone = { connected: 'text-emerald-300 bg-emerald-500/10 border-emerald-500/30', expiring: 'text-amber-300 bg-amber-500/10 border-amber-500/30', notLinked: 'text-rose-300 bg-rose-500/10 border-rose-500/30', pending: 'text-sky-300 bg-sky-500/10 border-sky-500/30' }[state];
   const when = (ms) => (ms ? fmtDate(new Date(ms).toISOString()) : '—');
   return (
     <div className="space-y-4">
@@ -413,7 +413,7 @@ export function AePanel({ t, status, fmtDate }) {
         <h2 className="text-lg font-black text-white flex items-center gap-2"><Package className="w-5 h-5 text-orange-400" />{t('ae.title')}</h2>
         <p className="text-xs text-zinc-300 mt-1">{t('ae.sub')}</p>
         <span className={`inline-flex items-center gap-1.5 mt-3 px-3 py-1 rounded-full border text-xs font-black ${tone}`}>
-          {state === 'connected' ? <Check className="w-3.5 h-3.5" /> : <AlertTriangle className="w-3.5 h-3.5" />}{t(`ae.${state}`)}
+          {state === 'connected' ? <Check className="w-3.5 h-3.5" /> : state === 'pending' ? <Clock className="w-3.5 h-3.5" /> : <AlertTriangle className="w-3.5 h-3.5" />}{t(`ae.${state}`)}
         </span>
       </div>
       <div className="rounded-2xl bg-zinc-900 border border-zinc-800 p-4 space-y-3 text-sm">
@@ -431,7 +431,7 @@ export function AePanel({ t, status, fmtDate }) {
           <p key={k} className="text-xs text-zinc-300 flex gap-2"><span className="w-5 h-5 shrink-0 rounded-full bg-orange-500/20 text-orange-300 text-[11px] font-black flex items-center justify-center">{i + 1}</span><span dir="auto">{t(k)}</span></p>
         ))}
       </div>
-      {state !== 'connected' && <p className="text-xs text-amber-300 bg-amber-500/10 border border-amber-500/20 rounded-2xl p-3">{t('ae.reauth')}</p>}
+      {(state === 'notLinked' || state === 'expiring') && <p className="text-xs text-amber-300 bg-amber-500/10 border border-amber-500/20 rounded-2xl p-3">{t('ae.reauth')}</p>}
     </div>
   );
 }
