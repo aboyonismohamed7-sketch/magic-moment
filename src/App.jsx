@@ -416,15 +416,27 @@ function ProductDetail({ p }) {
   const live = gallery.id === p.id ? gallery : {};
 
   // منتجات زي هاد المنتج بالزبط (زي علي إكسبريس): أول إشي نفس النوع، بعدين نفس القسم — وبلا نهاية
-  const nameWords = useMemo(() => new Set(shortName(p, 8).toLowerCase().split(' ').filter((w) => w.length > 3)), [p]);
+  // الكلمات بأي لغة (عبري/عربي/إنجليزي) — منتجات البحث أسماؤها بلغة الزبون، مش بالإنجليزي
+  const nameWords = useMemo(() => new Set([...wordsOf(p.names?.en), ...wordsOf(nameOf(p))].filter((w) => w.length > 2)), [p]); // eslint-disable-line react-hooks/exhaustive-deps
   const related = useMemo(() => {
-    const overlap = (x) => shortName(x, 8).toLowerCase().split(' ').filter((w) => nameWords.has(w)).length;
+    const head = wordsOf(nameOf(p))[0] || '';
+    const overlap = (x) => {
+      const xw = [...wordsOf(x.names?.en), ...wordsOf(nameOf(x))];
+      return new Set(xw.filter((w) => nameWords.has(w))).size + (head && wordsOf(nameOf(x))[0] === head ? 2 : 0);
+    };
     const scored = products.filter((x) => x.id !== p.id).map((x) => [overlap(x), x]);
-    const same = bestFirst(scored.filter(([o]) => o >= 2).map((x) => x[1]), 0.3, 0.1);
-    const cat = bestFirst(scored.filter(([o, x]) => o < 2 && x.category === p.category).map((x) => x[1]), 0.3, 0.3);
+    const same = bestFirst(scored.filter(([o]) => o >= 2).sort((a, b) => b[0] - a[0]).map((x) => x[1]), 0.3, 0.1);
+    // نفس القسم بس إذا القسم حقيقي (منتجات البحث بتوصل بقسم "إكسسوارات" عام — كان يجيب لاصقات وكفرات لشاشة)
+    const cat = p.category !== 'accessories' ? bestFirst(scored.filter(([o, x]) => o < 2 && x.category === p.category).map((x) => x[1]), 0.3, 0.3) : [];
     return [...same, ...cat.slice(0, 40)];
-  }, [products, p, nameWords]);
-  const relatedTerms = useMemo(() => [shortName(p, 6), shortName(p, 6), shortName(p, 3)].filter(Boolean), [p]);
+  }, [products, p, nameWords]); // eslint-disable-line react-hooks/exhaustive-deps
+  // كلمات البحث عن "منتجات مشابهة": أول إشي الكلمة اللي الزبون لقى فيها المنتج (بالإنجليزي)،
+  // بعدين الاسم الإنجليزي، بعدين أول كلمتين من الاسم بلغة الزبون (السيرفر بيترجمهم) — وآخر إشي الأكثر رواجاً عشان ما تخلص
+  const relatedTerms = useMemo(() => {
+    const en = /[a-z]{3}/i.test(p.names?.en || '') && !/[\u0590-\u06FF]/.test(p.names?.en || '') ? shortName(p, 4) : '';
+    const local = wordsOf(nameOf(p)).slice(0, 2).join(' ');
+    return [...new Set([p.term, p.term, en, local, en && shortName(p, 2), ...HOT_TERMS.slice(0, 2)].filter((x) => x && x.length > 2))];
+  }, [p]); // eslint-disable-line react-hooks/exhaustive-deps
   const notThis = useMemo(() => [p.id], [p.id]);
 
   // التبويب الفعّال حسب مكان التمرير
@@ -768,13 +780,19 @@ function cleanSpecs(raw) {
 }
 
 // جودة المنتج (زي ترتيب علي إكسبريس): مبيعات + تقييم + صور + خصم
+// "بيجذب": منتجات بتلفت النظر (ساعات، سماعات، شنط، مجوهرات، إضاءة، ألعاب…) بتطلع لفوق،
+// وأغراض "مملة" (لاصق، كوابل، براغي، قطع غيار، فلاتر) بتنزل لتحت — حتى لو مبيعها عالي
+const APPEAL_UP = /\b(watch|earbuds?|headphones?|speaker|projector|drone|camera|smart|lamp|light|led|neon|galaxy|bag|handbag|backpack|wallet|dress|jacket|hoodie|sneakers?|shoes|boots|necklace|bracelet|earrings?|ring|jewelry|perfume|makeup|lipstick|palette|mirror|hair|toy|toys|plush|doll|blocks|lego|rc|puzzle|game|gamepad|console|gift|kawaii|cute|decor|vase|candle|blanket|pajamas?|sunglasses|keyboard|mouse|tablet|massager|humidifier|aroma|instax|printer|frame)\b/i;
+const APPEAL_DOWN = /\b(tape|adhesive|glue|sealant|cable|wire|cord|screws?|nuts?|bolts?|washer|replacement|spare|parts?|filter|adapter|connector|terminal|fuse|relay|valve|hose|clamp|gasket|bearing|sandpaper|drill bits?|nozzle|refill|cartridge|tool ?kit|sticker roll|thermal paper|zip ties?|velcro|hook|staples?|soldering|multimeter|insulation|charger|charging|tempered glass|screen protector|protector film|hub|socks?|underwear)\b/i;
+const appealOf = (p) => { const n = p.names?.en || ''; return (APPEAL_UP.test(n) ? 0.5 : 0) - (APPEAL_DOWN.test(n) ? 1.6 : 0); };
 const qualityOf = (p) => Math.log10((p.sales || 0) + 10) + ((p.rating || (p.positiveRate ? p.positiveRate / 20 : 4.3)) - 4.3) * 1.2 +
-  Math.min((p.images || []).length, 5) * 0.06 + (discountOf(p) > 0 ? 0.15 : 0);
+  Math.min((p.images || []).length, 5) * 0.06 + (discountOf(p) > 0 ? 0.15 : 0) + appealOf(p);
 function bestFirst(list, seed = 0.5, spread = 0.25) {
   const rnd = seeded(seed || 0.5);
   return list.map((p) => [qualityOf(p) * (1 - spread / 2 + rnd() * spread), p]).sort((a, b) => b[0] - a[0]).map((x) => x[1]);
 }
 // اهتمامات الزبون (بحثه، اللي فتحه، المفضلة والسلة) — كله على تلفونه بس
+const wordsOf = (t) => String(t || '').toLowerCase().replace(/[^\p{L}\p{N}\s-]/gu, ' ').split(/\s+/).filter((w) => w.length > 1 && !/^\d+$/.test(w));
 const shortName = (p, n = 3) => String(p?.names?.en || '').replace(/[^\w\s-]/g, ' ').split(/\s+/).filter((w) => w.length > 2 && !/^\d+$/.test(w)).slice(0, n).join(' ');
 function useInterests(recentOverride) {
   const { history, favItems, boxItems } = useApp();
@@ -1457,7 +1475,8 @@ function StoreTab() {
     const queues = [...byCat.values()].sort(() => rnd() - 0.5);
     const mixed = [];
     while (mixed.length < list.length) for (const qu of queues) if (qu.length) mixed.push(qu.shift());
-    return mixed;
+    // الأغراض "المملة" (كوابل، لاصق، قطع غيار) بتروح لآخر الصفحة — فوق بس الإشي اللي بيجذب
+    return [...mixed.filter((p) => appealOf(p) >= 0), ...mixed.filter((p) => appealOf(p) < 0)];
   }, [products, category, q, lang, seed, likedCats]);
 
   // كل ما تغيّر البحث أو القسم أو اللغة، بنبلّش من الأول
@@ -1502,7 +1521,8 @@ function StoreTab() {
       if (gen !== searchGen.current) return;
       // كل دفعة بتنحط بمكانها الحالي بالقائمة (بعد آخر منتج ظاهر) — القائمة ما بتتنطط
       const at = localCount;
-      const clean = shopify(sanitizeList(data.products)).map((p) => ({ ...p, at, ...(phase === 'more' && q ? { suggested: true } : {}) }));
+      const term = typeof data.understood === 'string' && /^[\w\s-]{3,60}$/.test(data.understood) && !interestTurn && phase === 'main' ? data.understood : '';
+      const clean = shopify(sanitizeList(data.products)).map((p) => ({ ...p, at, ...(term ? { term } : {}), ...(phase === 'more' && q ? { suggested: true } : {}) }));
       setExtra((prev) => {
         const seen = new Set([...products.map((p) => p.id), ...prev.map((p) => p.id)]);
         return [...prev, ...clean.filter((p) => !seen.has(p.id))];
@@ -1553,11 +1573,12 @@ function StoreTab() {
     const rnd = seeded((seed + salt) % 1);
     return list.slice(0, poolSize).map((p) => [rnd(), p]).sort((a, b) => a[0] - b[0]).slice(0, n).map((x) => x[1]);
   };
-  const reels = mix([...products.filter((p) => p.videos?.length), ...products.filter((p) => !p.videos?.length)], 12, 80, 0.11);
+  const nice = useMemo(() => products.filter((p) => appealOf(p) >= 0), [products]); // للأشرطة: بس الإشي اللي بيجذب
+  const reels = mix([...nice.filter((p) => p.videos?.length), ...bestFirst(nice.filter((p) => !p.videos?.length), seed, 0.5)], 12, 80, 0.11);
   const flagged = products.filter((p) => p.deal);
   // عروض الفريق أولاً، وبعدها كل المنتجات اللي عليها خصم (الشريط ما بيخلص)
   const flaggedIds = new Set(flagged.map((p) => p.id));
-  const dealPool = [...flagged, ...products.filter((p) => !flaggedIds.has(p.id) && discountOf(p) > 0)].sort((a, b) => discountOf(b) - discountOf(a));
+  const dealPool = [...flagged, ...nice.filter((p) => !flaggedIds.has(p.id) && discountOf(p) > 0)].sort((a, b) => discountOf(b) - discountOf(a));
   const dealRail = useMemo(() => bestFirst(dealPool.slice(0, 600), seed, 0.7), [products, seed]); // eslint-disable-line react-hooks/exhaustive-deps
   const deals = mix(dealPool, 12, 120, 0.37);
   const finished = !loading && !moreParts && (!API_URL || !hasMore) && localCount >= localMatches.length;
@@ -1567,17 +1588,17 @@ function StoreTab() {
   const daySeed = [...dayKey].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 100000, 7) / 100000;
   const bestToday = useMemo(() => {
     const rnd = seeded(daySeed);
-    return [...products].filter((p) => p.sales > 0).sort((a, b) => b.sales - a.sales).slice(0, 150)
+    return [...nice].filter((p) => p.sales > 0).sort((a, b) => b.sales - a.sales).slice(0, 150)
       .map((p) => [rnd(), p]).sort((a, b) => a[0] - b[0]).slice(0, 20).map((x) => x[1])
       .sort((a, b) => b.sales - a.sales);
-  }, [products, daySeed]);
+  }, [nice, daySeed]);
   // الشريط بيكمّل لحاله: باقي الأكثر مبيعاً، وبعدها مباشرة من علي إكسبريس
   const bestRail = useMemo(() => {
     const ids = new Set(bestToday.map((p) => p.id));
-    return [...bestToday, ...products.filter((p) => !ids.has(p.id) && p.sales > 0).sort((a, b) => b.sales - a.sales)];
-  }, [bestToday, products]);
+    return [...bestToday, ...nice.filter((p) => !ids.has(p.id) && p.sales > 0).sort((a, b) => b.sales - a.sales)];
+  }, [bestToday, nice]);
   const reelRail = useMemo(() => { const ids = new Set(reels.map((p) => p.id)); return [...reels, ...bestFirst(products.filter((p) => !ids.has(p.id)), seed, 0.6)]; }, [reels, products, seed]);
-  const top = mix([...products].sort((a, b) => (b.sales || 0) - (a.sales || 0)), 3, 30, 0.73).sort((a, b) => (b.sales || 0) - (a.sales || 0));
+  const top = mix([...nice].sort((a, b) => (b.sales || 0) - (a.sales || 0)), 3, 30, 0.73).sort((a, b) => (b.sales || 0) - (a.sales || 0));
 
   // اسحب لتحت من أعلى الصفحة = منتجات جديدة (زي تطبيقات التسوق)
   const [pull, setPull] = useState(0);
