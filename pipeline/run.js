@@ -24,6 +24,7 @@ const PRODUCTS_FILE = path.join(DATA_DIR, 'products.json');
 // كل كلمة بحث: كم صفحة نجيب (20 منتج بالصفحة) — أكثر صفحات = واجهة أكبر
 const RUN_AT = Date.now(); // نفس كلمات الكشافة لكل اللغات بهاي الدورة
 const SCOUT_PAGES = MODE === 'dropship' ? [1, 2, 3] : [1];
+const FIRST_CHUNK = 100; // أول دفعة صغيرة = فتح أسرع
 const SHOP_CHUNK = 400; // التطبيق بيحمّل الواجهة على دفعات عشان يضل سريع
 // تقارير المكتب (team-status, history) صارت بـ .office وبتتشفّر بآخر الدوام
 const MANUAL_FILE = path.join(DATA_DIR, 'manual-products.json');
@@ -536,9 +537,13 @@ async function main() {
     await fs.writeFile(PRODUCTS_FILE, output);
     // نسخة التطبيق: دفعات صغيرة (الأولى بتنزل فوراً، والباقي لما الزبون ينزل لتحت)
     for (const f of await fs.readdir(DATA_DIR)) if (/^shop-\d+\.json$/.test(f)) await fs.unlink(path.join(DATA_DIR, f));
-    const parts = Math.max(1, Math.ceil(products.length / SHOP_CHUNK));
+    // الدفعة الأولى صغيرة (FIRST_CHUNK) عشان الواجهة تفتح بلحظة، والباقي دفعات أكبر
+    const parts = 1 + Math.max(0, Math.ceil((products.length - FIRST_CHUNK) / SHOP_CHUNK));
+    // حقول ما بيحتاجها تلفون الزبون — بنشيلها من نسخة التطبيق عشان الملفات تصغر
+    const slim = ({ addedAt, updatedAt, requested, ...rest }) => rest; // eslint-disable-line no-unused-vars
     for (let i = 0; i < parts; i++) {
-      const chunk = products.slice(i * SHOP_CHUNK, (i + 1) * SHOP_CHUNK);
+      const from = i === 0 ? 0 : FIRST_CHUNK + (i - 1) * SHOP_CHUNK;
+      const chunk = products.slice(from, i === 0 ? FIRST_CHUNK : from + SHOP_CHUNK).map(slim);
       const meta = i === 0 ? { generatedAt: now, demo: false, season: seasonMeta, parts, total: products.length } : {};
       await fs.writeFile(path.join(DATA_DIR, `shop-${i + 1}.json`), JSON.stringify({ ...meta, products: chunk }));
     }

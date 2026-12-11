@@ -176,12 +176,22 @@ const FallbackArt = ({ category, className = 'w-24 h-24' }) => {
 
 // صورة المنتج الحقيقية: إذا صورة ما فتحت، بنجرّب الصورة اللي بعدها من نفس المنتج
 // وإذا ولا صورة فتحت: onBroken (الكرت بيختفي من القائمة بدل ما يبيّن رسمة كاميرا)
-const ProductImage = ({ product, index = 0, className = 'w-28 h-28', alt, onBroken }) => {
+// صور علي إكسبريس الأصلية كبيرة (لحد 300KB للصورة). السيرفر تبعهم بيعطي نسخة مصغّرة لو زدنا
+// على الرابط مقاس — الكرت الصغير بياخذ صورة 480 بدل الأصلية، والتطبيق بيصير أسرع بكثير
+const thumbOf = (src, size = 480) => {
+  if (!src || !size || !/^https:\/\/(ae\d*\.alicdn\.com|ae-pic-[a-z0-9]+\.aliexpress-media\.com)\/kf\/[^?#]+\.(jpe?g|png|webp)$/i.test(src)) return src;
+  return `${src}_${size}x${size}q75.jpg_.webp`;
+};
+const ProductImage = ({ product, index = 0, className = 'w-28 h-28', alt, onBroken, size = 480 }) => {
   const list = product.images || [];
   const [skip, setSkip] = useState(0);
-  useEffect(() => setSkip(0), [product.id, index]);
-  const src = list.length ? list[(index + skip) % list.length] : '';
-  const dead = !src || skip >= list.length;
+  const [full, setFull] = useState(false);
+  useEffect(() => { setSkip(0); setFull(false); }, [product.id, index]);
+  const raw = list.length ? list[(index + skip) % list.length] : '';
+  // إذا النسخة المصغّرة ما فتحت، بنجرّب الأصلية قبل ما ننتقل للصورة اللي بعدها
+  const small = full ? raw : thumbOf(raw, size);
+  const src = small;
+  const dead = !raw || skip >= list.length;
   useEffect(() => { if (dead && onBroken) onBroken(); }, [dead]);
   if (!dead) {
     return (
@@ -192,7 +202,8 @@ const ProductImage = ({ product, index = 0, className = 'w-28 h-28', alt, onBrok
         loading="lazy"
         draggable={false}
         referrerPolicy="no-referrer"
-        onError={() => setSkip((k) => k + 1)}
+        decoding="async"
+        onError={() => { if (!full && small !== raw) setFull(true); else { setFull(false); setSkip((k) => k + 1); } }}
         className={`${className} object-contain rounded-2xl bg-white`}
       />
     );
@@ -479,7 +490,7 @@ function ProductDetail({ p }) {
               setImgIndex((i) => (i + (forward ? 1 : -1) + images.length) % images.length);
             }}
           >
-            <ProductImage product={{ ...p, images }} index={imgIndex} alt={nameOf(p)} className="w-full h-full !rounded-none" />
+            <ProductImage product={{ ...p, images }} index={imgIndex} size={960} alt={nameOf(p)} className="w-full h-full !rounded-none" />
             {images.length > 1 && <span className="absolute bottom-3 end-3 text-[11px] font-bold bg-black/55 text-white px-2 py-0.5 rounded-full" dir="ltr">{imgIndex + 1}/{images.length}</span>}
             {(isDemo || p.demo) && <span className="absolute top-3 start-3 text-[10px] font-bold bg-white text-orange-700 px-2 py-0.5 rounded-full shadow">{t('product.demo')}</span>}
             <button onClick={() => toggleFavorite(p)} aria-label={t('product.save')} className="absolute top-3 end-3 p-2 rounded-full bg-white/90 shadow">
@@ -490,7 +501,7 @@ function ProductDetail({ p }) {
             <div className="flex gap-2 overflow-x-auto no-scrollbar px-3">
               {images.map((src, i) => (
                 <button key={src} onClick={() => setImgIndex(i)} className={`shrink-0 w-14 h-14 rounded-lg bg-white p-0.5 border-2 ${i === imgIndex ? 'border-zinc-900' : 'border-zinc-100'}`}>
-                  <img src={src} alt="" referrerPolicy="no-referrer" className="w-full h-full object-contain" />
+                  <img src={thumbOf(src, 120)} onError={(e) => { if (e.currentTarget.src !== src) e.currentTarget.src = src; }} alt="" loading="lazy" referrerPolicy="no-referrer" className="w-full h-full object-contain" />
                 </button>
               ))}
             </div>
@@ -529,7 +540,7 @@ function ProductDetail({ p }) {
                       return (
                         <button key={value} disabled={!ok} onClick={() => setPicked((x) => ({ ...x, [name]: on ? undefined : value }))}
                           className={`flex items-center gap-1.5 rounded-lg border-2 px-2 py-1 text-[12px] font-bold ${on ? 'border-zinc-900 bg-zinc-50' : 'border-zinc-200'} ${ok ? 'text-zinc-800' : 'text-zinc-300 line-through'}`}>
-                          {img && <img src={img} alt="" referrerPolicy="no-referrer" className="w-8 h-8 rounded object-cover" />}
+                          {img && <img src={thumbOf(img, 100)} onError={(e) => { if (e.currentTarget.src !== img) e.currentTarget.src = img; }} alt="" loading="lazy" referrerPolicy="no-referrer" className="w-8 h-8 rounded object-cover" />}
                           <span className="max-w-[9rem] truncate">{value}</span>
                         </button>
                       );
@@ -2115,7 +2126,7 @@ function DiscoverSlide({ p }) {
   return (
     <div className="relative h-[calc(100dvh-8.5rem)] snap-start snap-always bg-black overflow-hidden">
       {video ? <video src={`./${video}`} autoPlay muted loop playsInline preload="metadata" className="absolute inset-0 w-full h-full object-cover" />
-        : <div className="absolute inset-0 bg-white"><ProductImage product={p} alt={nameOf(p)} className="w-full h-full !rounded-none object-contain animate-kenburns" /></div>}
+        : <div className="absolute inset-0 bg-white"><ProductImage product={p} size={960} alt={nameOf(p)} className="w-full h-full !rounded-none object-contain animate-kenburns" /></div>}
       <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/0 to-black/10 pointer-events-none" />
       <div className="absolute end-3 bottom-28 flex flex-col gap-3">
         <button onClick={() => toggleFavorite(p)} aria-label={t('nav.favorites')} className="w-11 h-11 rounded-full bg-white/20 backdrop-blur flex items-center justify-center"><Heart className={`w-6 h-6 ${fav ? 'fill-rose-500 text-rose-500' : 'text-white'}`} /></button>
@@ -3069,7 +3080,7 @@ export default function App() {
   const setCurrency = (c) => { if (CURRENCIES.includes(c)) { setCurrencyState(c); store.set('mm.currency', c); } };
   const [rates, setRates] = useState(null);
   useEffect(() => {
-    fetch('./data/rates.json', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((d) => {
+    fetch('./data/rates.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).then((d) => {
       const clean = {};
       for (const c of CURRENCIES) { const v = Number(d?.rates?.[c]); if (v > 0 && Number.isFinite(v)) clean[c] = v; }
       if (Object.keys(clean).length > 1) setRates(clean);
@@ -3093,8 +3104,8 @@ export default function App() {
   const [catalog, setCatalog] = useState(null);
   useEffect(() => {
     // الواجهة على دفعات: الأولى فوراً، والباقي لما الزبون ينزل لتحت (التطبيق بيضل خفيف)
-    fetch('./data/shop-1.json', { cache: 'no-store' })
-      .then((r) => (r.ok ? r.json() : fetch('./data/products.json', { cache: 'no-store' }).then((x) => x.json())))
+    fetch('./data/shop-1.json', { cache: 'no-cache' })
+      .then((r) => (r.ok ? r.json() : fetch('./data/products.json', { cache: 'no-cache' }).then((x) => x.json())))
       .then((d) => setCatalog({ demo: Boolean(d.demo), season: sanitizeSeason(d.season), products: shopify(sanitizeList(d.products)), parts: Math.min(20, Math.max(1, parseInt(d.parts, 10) || 1)), loaded: 1 }))
       .catch(() => setCatalog({ products: [] }));
   }, []);
@@ -3104,7 +3115,7 @@ export default function App() {
     partLoading.current = true;
     try {
       const next = (catalog.loaded || 1) + 1;
-      const d = await fetch(`./data/shop-${next}.json`, { cache: 'no-store' }).then((r) => r.json());
+      const d = await fetch(`./data/shop-${next}.json`, { cache: 'no-cache' }).then((r) => r.json());
       const more = shopify(sanitizeList(d.products));
       setCatalog((c) => {
         const seen = new Set(c.products.map((p) => p.id));
@@ -3114,6 +3125,12 @@ export default function App() {
     } catch { setCatalog((c) => ({ ...c, parts: c.loaded || 1 })); return false; }
     finally { partLoading.current = false; }
   }, [catalog]);
+  // أول دفعة صغيرة بتفتح الواجهة فوراً؛ الدفعة الثانية بتنزل بالخلفية بعد ما الصفحة تهدى
+  useEffect(() => {
+    if (!catalog || (catalog.loaded || 1) !== 1 || (catalog.parts || 1) < 2) return undefined;
+    const id = setTimeout(() => { loadNextPart(); }, 2500);
+    return () => clearTimeout(id);
+  }, [catalog, loadNextPart]);
   const moreParts = Boolean(catalog) && (catalog.loaded || 1) < (catalog.parts || 1);
   const products = catalog?.products || [];
   const isDemo = Boolean(catalog?.demo);
@@ -3170,6 +3187,8 @@ export default function App() {
   const [searchOpen, setSearchOpen] = useState(false);
   const headerRef = useRef(null);
   const searchInput = useRef(null);
+  // شاشة البحث بتتسكّر لحالها لما الزبون يروح لصفحة ثانية أو يفتح منتج
+  useEffect(() => { if (tab !== 'store' || selected) setSearchOpen(false); }, [tab, selected]);
   const runSearch = (v) => { const term = String(v || '').trim().slice(0, 80); setQueryInput(term); setQuery(term); saveSearch(term); setSearchOpen(false); searchInput.current?.blur(); go('store'); };
   const [installEvent, setInstallEvent] = useState(null);
   const [toast, setToast] = useState(null);
@@ -3497,6 +3516,7 @@ export default function App() {
               maxLength={80}
               onChange={(e) => setQueryInput(e.target.value)}
               ref={searchInput}
+              onKeyDown={(e) => { if (e.key === 'Escape') { setSearchOpen(false); e.currentTarget.blur(); } }}
               onFocus={() => { if (selected || tab !== 'store') go('store'); setSearchOpen(true); }}
               placeholder={t('search.placeholder')}
               aria-label={t('search.placeholder')}

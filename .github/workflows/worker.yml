@@ -157,6 +157,16 @@ jobs:
           r=$(curl -s -X POST -H "Authorization: Bearer $CF_TOKEN" -H "Content-Type: application/json" --data "$q" https://api.cloudflare.com/client/v4/graphql)
           echo "::notice title=health::$(echo "$r" | jq -c '.data.viewer.accounts[0].workersInvocationsAdaptive // .errors' | head -c 900)"
 
+      - name: Small product photos check
+        continue-on-error: true
+        run: |
+          # التطبيق بيطلب نسخة مصغّرة من صور علي إكسبريس (أسرع). بنتأكد إنها بتشتغل وقدّيش أصغر
+          for u in https://ae-pic-a1.aliexpress-media.com/kf/Se23018d9e658452db716054f070f0f47b.jpg https://ae01.alicdn.com/kf/S8c721cdebe1c4892ae3198db84d0e7ffZ.jpg; do
+            full=$(curl -s -o /dev/null -m 20 -w '%{http_code} %{content_type} %{size_download}' "$u")
+            small=$(curl -s -o /dev/null -m 20 -w '%{http_code} %{content_type} %{size_download}' "${u}_480x480q75.jpg_.webp")
+            echo "::notice title=photos::full=[$full] small=[$small]"
+          done
+
       - name: Live search check
         if: ${{ env.HAS_CF == 'true' }}
         continue-on-error: true

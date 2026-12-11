@@ -48,12 +48,26 @@ export async function cjBalance(env) {
   const key = new Request('https://cache.local/cj/balance');
   const hit = await caches.default.match(key);
   if (hit) return JSON.parse(await hit.text());
+  const lastKey = new Request('https://cache.local/cj/balance-last');
   let out;
-  try {
-    const d = await call(env, '/shopping/pay/getBalance');
-    out = { ok: true, amount: Number(d?.amount ?? d?.balance ?? 0) || 0 };
-  } catch (e) { out = { ok: false, amount: 0, error: txt(e.message, 120) }; }
-  await caches.default.put(key, new Response(JSON.stringify(out), { headers: { 'Cache-Control': 'public, max-age=900' } }));
+  for (let tryNo = 0; tryNo < 2 && !out?.ok; tryNo++) {
+    try {
+      const d = await call(env, '/shopping/pay/getBalance');
+      out = { ok: true, amount: Number(d?.amount ?? d?.balance ?? 0) || 0 };
+    } catch (e) {
+      out = { ok: false, amount: 0, error: txt(e.message, 120) };
+      // CJ بيسمح بـ10 طلبات بالثانية بس: إذا انضغط، بنستنّى ثانية ونجرّب مرة ثانية
+      if (tryNo === 0 && /QPS|Too Many/i.test(e.message || '')) await new Promise((r) => setTimeout(r, 1100)); else break;
+    }
+  }
+  if (out.ok) {
+    await caches.default.put(lastKey, new Response(JSON.stringify(out), { headers: { 'Cache-Control': 'public, max-age=86400' } }));
+  } else {
+    // غلطة مؤقتة ما بتخفي منتجات CJ: بنعتمد على آخر رصيد معروف، وبنجرّب كمان دقيقة
+    const last = await caches.default.match(lastKey);
+    if (last) out = { ...JSON.parse(await last.text()), stale: true };
+  }
+  await caches.default.put(key, new Response(JSON.stringify(out), { headers: { 'Cache-Control': `public, max-age=${out.ok && !out.stale ? 900 : 60}` } }));
   return out;
 }
 export const cjReady = async (env) => hasCJ(env) && (await cjBalance(env)).amount >= CJ_MIN_BALANCE;

@@ -9,6 +9,14 @@ if (window.top !== window.self) {
   throw new Error('framed');
 }
 
+// الخطوط (عربي + عبري) بتنزل بالخلفية، فالتطبيق بيفتح فوراً بخط التلفون وما بيستنّاها
+{
+  const l = document.createElement('link');
+  l.rel = 'stylesheet';
+  l.href = 'https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=Heebo:wght@400;600;700;800;900&display=swap';
+  document.head.appendChild(l);
+}
+
 // رجوع من تصريح علي إكسبريس (?code=...&state=lumi-ae): صفحة صغيرة لصاحب المتجر بس، بتعرض الكود لينسخه
 function AeCodeScreen({ code }) {
   const [copied, setCopied] = React.useState(false);

@@ -1,5 +1,6 @@
 // خدمة العمل بدون إنترنت: التطبيق بيفتح بسرعة وبيشتغل حتى لو النت ضعيف
-const VERSION = 'mm-v4';
+const VERSION = 'mm-v5';
+const FRESH_MS = 6 * 3600 * 1000; // ملفات المنتجات: إذا النسخة المخزّنة أحدث من 6 ساعات بنفتحها فوراً
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png'];
 
 self.addEventListener('install', (event) => {
@@ -20,7 +21,19 @@ self.addEventListener('fetch', (event) => {
   // بس طلبات GET من نفس الموقع؛ البحث المباشر والصور الخارجية والفيديو ما بنخزنهم
   if (req.method !== 'GET' || url.origin !== self.location.origin || url.pathname.endsWith('.mp4')) return;
 
-  // الصفحة وملفات البيانات: من النت أولاً (عشان تكون محدّثة)، وإذا ما في نت من المخزن
+  // ملفات المنتجات: النسخة المخزّنة بتفتح فوراً (لو جديدة)، وبنفس الوقت بنجيب الأحدث للمرة الجاية
+  if (/\/data\/(shop-\d+|rates)\.json$/.test(url.pathname)) {
+    event.respondWith(caches.open(VERSION).then(async (c) => {
+      const cached = await c.match(req, { ignoreSearch: true });
+      const fresh = fetch(req).then((res) => { if (res.ok) { const copy = res.clone(); const h = new Headers(copy.headers); h.set('x-mm-saved', String(Date.now())); copy.blob().then((b) => c.put(req, new Response(b, { status: 200, headers: h }))); } return res; });
+      const age = cached ? Date.now() - Number(cached.headers.get('x-mm-saved') || 0) : Infinity;
+      if (cached && age < FRESH_MS) { event.waitUntil(fresh.catch(() => {})); return cached; }
+      return fresh.catch(() => cached || Response.error());
+    }));
+    return;
+  }
+
+  // الصفحة وباقي البيانات: من النت أولاً (عشان تكون محدّثة)، وإذا ما في نت من المخزن
   if (req.mode === 'navigate' || url.pathname.includes('/data/')) {
     event.respondWith(
       fetch(req)
