@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import {
   Sparkles, Gift, Heart, Star, Upload, Scan, Wand2, Settings, ChevronRight, ChevronLeft,
   ExternalLink, ShieldCheck, Volume2, Pause, Lock, Users, Check, Globe, LogOut, Clock,
-  TrendingUp, Package, Film, AlertTriangle, Loader2, Trash2, Search, X, Play, Percent,
+  TrendingUp, CreditCard, Package, Film, AlertTriangle, Loader2, Trash2, Search, X, Play, Percent,
   ShoppingCart, Smartphone, Download, Zap, LayoutGrid, Camera, Printer, Gem, Image as ImageIcon, Share2, RefreshCw, Flame, Home, User, Banknote, Truck, Bell,
   CalendarCheck, UserPlus, Tag, Copy, ChevronDown, LifeBuoy
 } from 'lucide-react';
@@ -1790,7 +1790,7 @@ function CheckoutTab() {
   const valid = form.name.trim().length >= 2 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim()) && /^[+\d][\d\s-]{6,}$/.test(form.phone.trim())
     && SHIP_COUNTRIES.includes(form.country) && form.city.trim().length >= 2 && form.address.trim().length >= 4;
 
-  const pay = async () => {
+  const pay = async (method = 'paypal') => {
     if (!valid) { setState('invalid'); return; }
     if (!agree) { setState('agree'); document.getElementById('co-agree')?.scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
     // العنوان بينحفظ على جهاز الزبون بس (بدون الملاحظات) عشان ما يكتبه كل مرة
@@ -1802,7 +1802,7 @@ function CheckoutTab() {
       const res = await fetch(`${API_URL}/checkout`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ lang, customer: form, items: boxItems.map((p) => ({ id: p.pid || p.id, ...(p.sku ? { sku: p.sku } : {}), qty: qtyOf(p) })), ...(couponOff > 0 ? { coupon: coupon.token } : {}), ...(withGift ? { gift: { id: gift.id, ...(gift.sku ? { sku: gift.sku } : {}) } } : {}) })
+        body: JSON.stringify({ lang, method, customer: form, items: boxItems.map((p) => ({ id: p.pid || p.id, ...(p.sku ? { sku: p.sku } : {}), qty: qtyOf(p) })), ...(couponOff > 0 ? { coupon: coupon.token } : {}), ...(withGift ? { gift: { id: gift.id, ...(gift.sku ? { sku: gift.sku } : {}) } } : {}) })
       });
       const data = await res.json();
       // الهدية ما انفعت (انستعملت قبل أو الطلبية صغيرة): منشيلها والزبون بيدفع بدونها
@@ -1890,10 +1890,19 @@ function CheckoutTab() {
       {state === 'unavailable' && <p className="text-xs font-bold text-rose-600 text-center">{t('pd.noShipping')}</p>}
       {state === 'giftOff' && <p className="text-xs font-bold text-rose-600 text-center">{t('rw.giftOff')}</p>}
       {state === 'preview' && <p className="text-xs font-bold text-amber-700 text-center">{t('shop.preview')}</p>}
-      <button onClick={pay} disabled={state === 'sending'}
+      {/* بطاقة ائتمان: نفس الدفع الآمن عبر PayPal، بس بيفتح فورم البطاقة مباشرة — بدون حساب PayPal */}
+      <button onClick={() => pay('card')} disabled={state === 'sending'} data-pay="card"
+        className="w-full py-4 rounded-2xl bg-zinc-900 text-white font-black text-base shadow flex items-center justify-center gap-2 disabled:opacity-70">
+        <CreditCard className="w-5 h-5" />{state === 'sending' ? t('shop.paying') : t('shop.payCard')}
+      </button>
+      <div className="flex items-center justify-center gap-1.5 -mt-1" dir="ltr">
+        {['VISA', 'Mastercard', 'AMEX', 'Discover'].map((b) => <span key={b} className="px-1.5 py-0.5 rounded border border-zinc-300 bg-white text-[9px] font-black text-zinc-600 tracking-wide">{b}</span>)}
+      </div>
+      <button onClick={() => pay('paypal')} disabled={state === 'sending'} data-pay="paypal"
         className="w-full py-4 rounded-2xl bg-[#FFC439] text-[#111] font-black text-base shadow flex items-center justify-center gap-2 disabled:opacity-70">
         <Lock className="w-4 h-4" />{state === 'sending' ? t('shop.paying') : t('shop.pay')}
       </button>
+      <p className="text-[11px] text-zinc-500 text-center">{t('shop.cardsNote')}</p>
       <p className="text-[11px] text-zinc-500 text-center">{t('shop.track')}</p>
     </div>
   );

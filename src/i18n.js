@@ -13,6 +13,8 @@ export const LANGS = {
 
 export const STRINGS = {
   ar: {
+    'shop.payCard': "ادفع ببطاقة ائتمان",
+    'shop.cardsNote': "الدفع بالبطاقة آمن عبر PayPal — بدون ما تفتح حساب. فيزا، ماستركارد، أمريكان إكسبرس وغيرها.",
     'search.history': "سجل البحث",
     'search.clearHistory': "امسح سجل البحث",
     'search.more': "عرض أكثر",
@@ -425,6 +427,8 @@ export const STRINGS = {
   },
 
   he: {
+    'shop.payCard': "תשלום בכרטיס אשראי",
+    'shop.cardsNote': "התשלום בכרטיס מאובטח דרך PayPal — בלי לפתוח חשבון. ויזה, מאסטרקארד, אמריקן אקספרס ועוד.",
     'search.history': "היסטוריית חיפוש",
     'search.clearHistory': "מחיקת היסטוריית החיפוש",
     'search.more': "עוד",
@@ -837,6 +841,8 @@ export const STRINGS = {
   },
 
   en: {
+    'shop.payCard': "Pay with credit card",
+    'shop.cardsNote': "Card payments are secured by PayPal — no account needed. Visa, Mastercard, American Express and more.",
     'search.history': "Search history",
     'search.clearHistory': "Clear search history",
     'search.more': "More",

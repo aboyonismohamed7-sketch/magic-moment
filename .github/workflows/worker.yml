@@ -229,6 +229,10 @@ jobs:
           body=$(jq -n --arg id "$wid" --arg sku "$sku" '{items:[{id:$id, sku:$sku, qty:1}], customer:{name:"Test Buyer", email:"test@example.com", phone:"0500000000", country:"IL", city:"Haifa", address:"Test Street 1", zip:"3100000"}, lang:"en"}')
           co=$(curl -s -m 60 -X POST -H "Origin: https://aboyonismohamed7-sketch.github.io" -H "Content-Type: application/json" --data "$body" "https://magic-moment-api.lumi-shop.workers.dev/checkout")
           echo "::notice title=checkout-check::$(echo "$co" | jq -c '{error, number, paypalHost: ((.approveUrl // "") | capture("https://(?<h>[^/]+)").h? // null)}')"
+          # دفع ببطاقة ائتمان (فورم البطاقة مباشرة، بالعبري)
+          body2=$(echo "$body" | jq -c '. + {method:"card", lang:"he"}')
+          co2=$(curl -s -m 60 -X POST -H "Origin: https://aboyonismohamed7-sketch.github.io" -H "Content-Type: application/json" --data "$body2" "https://magic-moment-api.lumi-shop.workers.dev/checkout")
+          echo "::notice title=card-checkout::$(echo "$co2" | jq -c '{error, number, paypalHost: ((.approveUrl // "") | capture("https://(?<h>[^/]+)").h? // null)}')"
           # الطلبية التجريبية ما بتضل بالمكتب
           cl=$(curl -s -m 60 -X POST -H "Authorization: Bearer $ORDERS_ADMIN_TOKEN" -H "Origin: https://aboyonismohamed7-sketch.github.io" "https://magic-moment-api.lumi-shop.workers.dev/admin/clean-tests")
           echo "::notice title=clean-tests::$(echo "$cl" | jq -c .)"

@@ -111,6 +111,9 @@ const deviceId = (v) => (/^[\w-]{16,40}$/.test(String(v || '')) ? String(v) : ''
 
 const orderNumber = () => `LM-${Date.now().toString(36).toUpperCase()}-${crypto.getRandomValues(new Uint32Array(1))[0].toString(36).slice(0, 4).toUpperCase()}`;
 
+// لغة صفحة الدفع عند PayPal حسب لغة الزبون
+const PP_LOCALE = { he: 'he-IL', ar: 'ar-EG', en: 'en-US', fr: 'fr-FR', es: 'es-ES', de: 'de-DE', ru: 'ru-RU', pt: 'pt-PT', tr: 'tr-TR' };
+
 export async function handleShop(request, env, path, reply) {
   if (!env.ORDERS || !env.PAYPAL_CLIENT_ID || !env.PAYPAL_CLIENT_SECRET) return reply({ error: 'shop disabled' }, 503);
 
@@ -296,9 +299,10 @@ export async function handleShop(request, env, path, reply) {
     const site = env.SITE_URL.replace(/\/?$/, '/');
 
     const token = await paypalToken(env);
-    const res = await fetch(`${paypalBase(env)}/v2/checkout/orders`, {
+    // extra=false: محاولة احتياط بدون لغة/صفحة بطاقة، إذا PayPal رفضهم لسبب ما
+    const createPP = (extra) => fetch(`${paypalBase(env)}/v2/checkout/orders`, {
       method: 'POST',
-      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', 'PayPal-Request-Id': number },
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', 'PayPal-Request-Id': extra ? number : `${number}-b` },
       body: JSON.stringify({
         intent: 'CAPTURE',
         purchase_units: [{
@@ -314,9 +318,12 @@ export async function handleShop(request, env, path, reply) {
           },
           items: items.map((i) => ({ name: i.name.slice(0, 127) || 'Lumi gift', quantity: String(i.qty), unit_amount: { currency_code: PRICING.currency, value: i.unit.toFixed(2) } }))
         }],
-        payment_source: { paypal: { experience_context: { brand_name: 'Lumi', user_action: 'PAY_NOW', shipping_preference: 'NO_SHIPPING', return_url: `${site}?paid=1`, cancel_url: `${site}?cancelled=1` } } }
+        // "بطاقة": PayPal بيفتح فوراً فورم البطاقة (فيزا، ماستركارد، أمريكان إكسبرس) بدون حساب PayPal
+        payment_source: { paypal: { experience_context: { brand_name: 'Lumi', user_action: 'PAY_NOW', shipping_preference: 'NO_SHIPPING', ...(extra ? { landing_page: body?.method === 'card' ? 'GUEST_CHECKOUT' : 'NO_PREFERENCE', ...(PP_LOCALE[clean(body?.lang, 5)] ? { locale: PP_LOCALE[clean(body?.lang, 5)] } : {}) } : {}), return_url: `${site}?paid=1`, cancel_url: `${site}?cancelled=1` } } }
       })
     });
+    let res = await createPP(true);
+    if (!res.ok && res.status >= 400 && res.status < 500) res = await createPP(false);
     if (!res.ok) return reply({ error: 'payment' }, 502);
     const pp = await res.json();
     const approve = (pp.links || []).find((l) => l.rel === 'payer-action' || l.rel === 'approve')?.href;
