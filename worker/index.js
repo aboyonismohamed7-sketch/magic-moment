@@ -240,7 +240,9 @@ export default {
         : null);
       // الزبون بيكتب بالعربي أو العبري، وعلي إكسبريس بيدوّر بالإنجليزي
       // الذكاء بيفهم طلب الزبون وبيحوّله لكلمات بحث دقيقة (واحتياط: ترجمة عادية)
-      const words = q ? ((await understandQuery(env, q)) || (await toEnglish(env, q))) : '';
+      const smartWords = q ? await understandQuery(env, q) : null;
+      const words = q ? (smartWords || (await toEnglish(env, q))) : '';
+      // بدون الذكاء (خلص الحد اليومي) الترجمة أضعف: بنخزّن النتيجة 5 دقايق بس، عشان أول ما يرجع الذكاء تتحسّن
       if (q && dropship) {
         // إذا ترتيب خلص قبل الـ 40 صفحة، بنقفز للترتيب اللي بعده
         // وبعد ما يخلص البحث نفسه، بنكمّل بأنواع قريبة منه (مثلاً: tools set، tools kit...)
@@ -286,7 +288,8 @@ export default {
       // مصدر ثاني: منتجات CJdropshipping بتنخلط مع نتايج البحث (كل 3 من علي إكسبريس، 1 من CJ)
       if (q && dropship && hasCJ(env) && page <= 300) {
         try {
-          let cj = (await cjSearch(env, words, page, lang)).filter(isFamilySafeProduct);
+          // CJ بطيء أحياناً: ما منخلّي الزبون يستنّاه أكثر من 4 ثواني
+          let cj = (await Promise.race([cjSearch(env, words, page, lang), new Promise((r) => setTimeout(() => r([]), 4000))])).filter(isFamilySafeProduct);
           cj = await keepRelevant(env, q, cj, (p) => p.names.en);
           const mixed = [];
           let k = 0;
@@ -296,7 +299,7 @@ export default {
         } catch { /* CJ مش متوفر هلأ — بنكمّل بعلي إكسبريس */ }
       }
       const body = { products, page: pageOut, hasMore: q ? pageOut < MAX_SEARCH && (rawCount >= 0 ? rawCount : items.length) > 0 : page < MAX_PAGE, ...(q ? { understood: words } : {}), ...(q && url.searchParams.get('why') === '1' ? { ai: lastAiError || 'ok' } : {}) };
-      const response = json(body, 200, corsOrigin, { 'Cache-Control': `public, max-age=${CACHE_SECONDS}` });
+      const response = json(body, 200, corsOrigin, { 'Cache-Control': `public, max-age=${q && !smartWords && /[\u0590-\u05FF\u0600-\u06FF]/.test(q) ? 300 : CACHE_SECONDS}` });
       ctx.waitUntil(cache.put(cacheKey, response.clone()));
       return response;
     } catch {

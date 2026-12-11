@@ -24,7 +24,38 @@ const DICT = {
   'צעצועים': 'toys', 'צעצוע': 'toy', 'ילדים': 'kids', 'תינוק': 'baby', 'מטבח': 'kitchen', 'כוסות': 'cups', 'צלחות': 'plates', 'עיצוב הבית': 'home decor',
   'תאורה': 'lights', 'מנורה': 'lamp', 'איפור': 'makeup', 'בושם': 'perfume', 'שיער': 'hair', 'ציפורניים': 'nails', 'רכב': 'car', 'אופניים': 'bike',
   'ספורט': 'sports', 'קמפינג': 'camping', 'מחשב נייד': 'laptop', 'מחשב': 'computer', 'עכבר': 'mouse', 'מקלדת': 'keyboard', 'מצלמה': 'camera',
-  'גברים': 'men', 'נשים': 'women', 'מתנה': 'gift', 'חתול': 'cat', 'כלב': 'dog'
+  'גברים': 'men', 'נשים': 'women', 'מתנה': 'gift', 'חתול': 'cat', 'כלב': 'dog',
+  // עברית — עוד מילים נפוצות (גיבוי כשהבינה המלאכותית לא זמינה)
+  'כרטיס': 'card', 'כרטיס זיכרון': 'memory card', 'זיכרון': 'memory', 'דיסק': 'disk', 'דיסק און קי': 'usb flash drive', 'דיסק קשיח': 'hard drive', 'כונן': 'drive',
+  'מסך': 'monitor', 'טלוויזיה': 'tv', 'שלט': 'remote control', 'רמקול': 'speaker', 'מיקרופון': 'microphone', 'נתב': 'router', 'מגן מסך': 'screen protector',
+  'סוללה': 'battery', 'מטען נייד': 'power bank', 'שעון חכם': 'smart watch', 'אוזניות אלחוטיות': 'wireless earbuds', 'טאבלט': 'tablet', 'מדפסת': 'printer',
+  'רחפן': 'drone', 'קונסולה': 'game console', 'שלט משחק': 'gamepad', 'משחק': 'game', 'פאזל': 'puzzle', 'בובה': 'doll', 'לגו': 'building blocks', 'מכונית': 'car toy',
+  'חולצת': 'shirt', 'טישרט': 't-shirt', 'סווטשירט': 'hoodie', 'קפוצון': 'hoodie', 'ג׳ינס': 'jeans', 'גינס': 'jeans', 'חצאית': 'skirt', 'פיג׳מה': 'pajamas', 'גרביים': 'socks',
+  'תחתונים': 'underwear', 'בגד ים': 'swimsuit', 'כובע': 'hat', 'צעיף': 'scarf', 'כפפות': 'gloves', 'חגורה': 'belt', 'סנדלים': 'sandals', 'כפכפים': 'slippers', 'מגפיים': 'boots',
+  'תכשיטים': 'jewelry', 'שעונים': 'watches', 'מברשת': 'brush', 'מסרק': 'comb', 'מייבש שיער': 'hair dryer', 'מחליק שיער': 'hair straightener', 'מכונת גילוח': 'shaver', 'קרם': 'cream',
+  'שפתון': 'lipstick', 'לק': 'nail polish', 'ריסים': 'eyelashes', 'מראה': 'mirror', 'מגבת': 'towel', 'סדין': 'bed sheet', 'כרית': 'pillow', 'שמיכה': 'blanket', 'וילון': 'curtain',
+  'שטיח': 'rug', 'מדבקות': 'stickers', 'מדף': 'shelf', 'ארגונית': 'organizer', 'קופסה': 'box', 'בקבוק': 'bottle', 'ספל': 'mug', 'סיר': 'pot', 'מחבת': 'pan', 'סכין': 'knife',
+  'כלים': 'tools', 'מברגה': 'drill', 'מברג': 'screwdriver', 'פנס': 'flashlight', 'לד': 'led', 'נורה': 'bulb', 'שרשרת אורות': 'string lights', 'מצלמת אבטחה': 'security camera',
+  'מחזיק': 'holder', 'מחזיק לטלפון': 'phone holder', 'מעמד': 'stand', 'תושבת': 'mount', 'מצלמת רכב': 'dash cam', 'כיסוי למושב': 'seat cover', 'מטהר אוויר': 'air purifier',
+  'אוהל': 'tent', 'תרמיל': 'backpack', 'מזוודה': 'suitcase', 'משקולות': 'dumbbells', 'יוגה': 'yoga', 'כדור': 'ball', 'אופניים חשמליים': 'electric bike', 'קורקינט': 'scooter',
+  'עגלה': 'stroller', 'מוצץ': 'pacifier', 'בקבוק לתינוק': 'baby bottle', 'קולר': 'collar', 'רצועה': 'leash', 'מיטה לכלב': 'dog bed', 'אקווריום': 'aquarium',
+  'לבן': 'white', 'שחור': 'black', 'אדום': 'red', 'כחול': 'blue', 'ירוק': 'green', 'ורוד': 'pink', 'צהוב': 'yellow', 'סגול': 'purple', 'זהב': 'gold', 'כסף': 'silver',
+  'קטן': 'small', 'גדול': 'large', 'אלחוטי': 'wireless', 'חשמלי': 'electric', 'נייד': 'portable', 'חכם': 'smart', 'עמיד למים': 'waterproof', 'ילדה': 'girl', 'ילד': 'boy',
+  // عربي — كلمات زيادة
+  'كرت': 'card', 'بطاقة': 'card', 'كرت ذاكرة': 'memory card', 'ذاكرة': 'memory', 'فلاشة': 'usb flash drive', 'هارد': 'hard drive', 'هارديسك': 'hard drive', 'شاشة': 'monitor',
+  'تلفزيون': 'tv', 'ريموت': 'remote control', 'سبيكر': 'speaker', 'مايك': 'microphone', 'راوتر': 'router', 'لزقة شاشة': 'screen protector', 'بطارية': 'battery',
+  'باور بنك': 'power bank', 'ساعة ذكية': 'smart watch', 'ايربودز': 'wireless earbuds', 'طابعة': 'printer', 'درون': 'drone', 'بلايستيشن': 'game console', 'يد تحكم': 'gamepad',
+  'بازل': 'puzzle', 'دمية': 'doll', 'ليجو': 'building blocks', 'تيشيرت': 't-shirt', 'هودي': 'hoodie', 'جينز': 'jeans', 'تنورة': 'skirt', 'بيجاما': 'pajamas', 'جرابات': 'socks',
+  'كلسات': 'socks', 'ملابس داخلية': 'underwear', 'مايوه': 'swimsuit', 'طاقية': 'hat', 'قبعة': 'hat', 'شال': 'scarf', 'كفوف': 'gloves', 'قشاط': 'belt', 'حزام': 'belt',
+  'شبشب': 'slippers', 'مجوهرات': 'jewelry', 'فرشاة': 'brush', 'مشط': 'comb', 'سشوار': 'hair dryer', 'مكواة شعر': 'hair straightener', 'ماكينة حلاقة': 'shaver', 'كريم': 'cream',
+  'احمر شفاه': 'lipstick', 'روج': 'lipstick', 'مناكير': 'nail polish', 'رموش': 'eyelashes', 'مراية': 'mirror', 'منشفة': 'towel', 'شرشف': 'bed sheet', 'مخدة': 'pillow',
+  'حرام': 'blanket', 'برداية': 'curtain', 'ستارة': 'curtain', 'سجادة': 'rug', 'ستيكر': 'stickers', 'رف': 'shelf', 'منظم': 'organizer', 'علبة': 'box', 'قنينة': 'bottle',
+  'مطرة': 'bottle', 'كوب': 'mug', 'طنجرة': 'pot', 'مقلاة': 'pan', 'سكين': 'knife', 'عدة': 'tools', 'ادوات': 'tools', 'دريل': 'drill', 'مفك': 'screwdriver', 'كشاف': 'flashlight',
+  'ليد': 'led', 'لمبات': 'bulbs', 'كاميرا مراقبة': 'security camera', 'حامل': 'holder', 'حامل جوال': 'phone holder', 'ستاند': 'stand', 'كاميرا سيارة': 'dash cam',
+  'خيمة': 'tent', 'شنطة ظهر': 'backpack', 'شنطة سفر': 'suitcase', 'دمبل': 'dumbbells', 'يوغا': 'yoga', 'طابة': 'ball', 'كرة': 'ball', 'سكوتر': 'scooter', 'عربة اطفال': 'stroller',
+  'مصاصة': 'pacifier', 'رضاعة': 'baby bottle', 'طوق': 'collar', 'ابيض': 'white', 'أبيض': 'white', 'اسود': 'black', 'أسود': 'black', 'احمر': 'red', 'أحمر': 'red', 'ازرق': 'blue',
+  'أزرق': 'blue', 'اخضر': 'green', 'أخضر': 'green', 'زهري': 'pink', 'اصفر': 'yellow', 'أصفر': 'yellow', 'بنفسجي': 'purple', 'ذهبي': 'gold', 'فضي': 'silver',
+  'صغير': 'small', 'كبير': 'large', 'لاسلكي': 'wireless', 'بلوتوث': 'bluetooth', 'كهربائي': 'electric', 'ذكي': 'smart', 'ضد الماء': 'waterproof', 'بنات': 'girls', 'ولاد': 'boys', 'اولاد': 'boys'
 };
 
 // إزالة "ال" والحروف الملصوقة عشان القاموس يلاقي الكلمة
@@ -33,11 +64,18 @@ const variants = (w) => [w, w.replace(/^ال/, ''), w.replace(/^(و|ب|ل)ال/,
 function fromDict(q) {
   const whole = DICT[q];
   if (whole) return whole;
-  const words = q.split(/\s+/).map((w) => {
-    for (const v of variants(w)) if (DICT[v]) return DICT[v];
-    return /^[\w-]+$/.test(w) ? w : '';
-  }).filter(Boolean);
-  return words.join(' ');
+  const parts = q.split(/\s+/);
+  const out = [];
+  for (let i = 0; i < parts.length; i++) {
+    // عبارة من كلمتين أولاً ("כרטיס זיכרון" = memory card)، وبعدين كلمة كلمة
+    const two = i + 1 < parts.length ? `${parts[i]} ${parts[i + 1]}` : '';
+    const hit2 = two && variants(two).map((v) => DICT[v]).find(Boolean);
+    if (hit2) { out.push(hit2); i++; continue; }
+    const w = parts[i];
+    const hit = variants(w).map((v) => DICT[v]).find(Boolean);
+    if (hit) out.push(hit); else if (/^[\w-]+$/.test(w)) out.push(w);
+  }
+  return out.join(' ');
 }
 
 const clean = (s) => String(s || '').replace(/[^\w\s-]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);

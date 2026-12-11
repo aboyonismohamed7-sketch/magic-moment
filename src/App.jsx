@@ -1416,6 +1416,7 @@ function StoreTab() {
   const [priceRange, setPriceRange] = useState({ min: '', max: '' });
   const [fails, setFails] = useState(0);
   const [localCount, setLocalCount] = useState(PAGE_SIZE);
+  const emptyRun = useRef(0);
   const sentinel = useRef(null);
   const q = query.trim();
   useEffect(() => {
@@ -1460,7 +1461,7 @@ function StoreTab() {
   // كل ما تغيّر البحث أو القسم أو اللغة، بنبلّش من الأول
   const tick = useRef(0);
   const interestPage = useRef(0);
-  useEffect(() => { tick.current = 0; interestPage.current = 0; setExtra([]); setPage(q ? 0 : browseStart(seed)); setHasMore(Boolean(API_URL)); setLocalCount(PAGE_SIZE); setPhase('main'); setFails(0); }, [q, category, lang, shipTo, sortBy, seed]);
+  useEffect(() => { tick.current = 0; interestPage.current = 0; setExtra([]); setPage(q ? 0 : browseStart(seed)); setHasMore(Boolean(API_URL)); setLocalCount(PAGE_SIZE); setPhase('main'); setFails(0); emptyRun.current = 0; }, [q, category, lang, shipTo, sortBy, seed]);
 
   const loadMore = useCallback(async () => {
     // الصفحة الرئيسية: كل ثالث دفعة منتجات زي اللي بيفكر فيها الزبون (من أول القائمة، مش بس بالآخر)
@@ -1484,9 +1485,15 @@ function StoreTab() {
         params.set('sort', 'orders,desc'); // الأكثر مبيعاً من نفس الاهتمام
       }
       if (q && phase === 'main' && sortBy) params.set('sort', sortBy);
-      const res = await fetch(`${API_URL}/products?${params}`);
-      if (!res.ok) throw new Error('api');
-      const data = await res.json();
+      // ما منستنّى السيرفر للأبد: بعد 25 ثانية بنلغي وبنرجع نحاول (بدل دوّارة عالقة)
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 25000);
+      let data;
+      try {
+        const res = await fetch(`${API_URL}/products?${params}`, { signal: ctrl.signal });
+        if (!res.ok) throw new Error('api');
+        data = await res.json();
+      } finally { clearTimeout(timer); }
       // كل دفعة بتنحط بمكانها الحالي بالقائمة (بعد آخر منتج ظاهر) — القائمة ما بتتنطط
       const at = localCount;
       const clean = shopify(sanitizeList(data.products)).map((p) => ({ ...p, at, ...(phase === 'more' && q ? { suggested: true } : {}) }));
@@ -1495,7 +1502,13 @@ function StoreTab() {
         return [...prev, ...clean.filter((p) => !seen.has(p.id))];
       });
       setFails(0);
-      if (interestTurn) { /* دفعة اهتمامات: صفحة التصفح ما بتتغيّر */ }
+      // صفحات فاضية ورا بعض (ولا منتج جديد)؟ ما منضل نلف: بعد 3 بنروح للمقترحات أو بنوقف
+      emptyRun.current = clean.length ? 0 : emptyRun.current + 1;
+      if (!interestTurn && emptyRun.current >= 3) {
+        emptyRun.current = 0;
+        if (phase === 'main') { setPhase('more'); setPage(0); } else setHasMore(false);
+      }
+      else if (interestTurn) { /* دفعة اهتمامات: صفحة التصفح ما بتتغيّر */ }
       else if (data.hasMore) setPage(Math.max(next, parseInt(data.page, 10) || next));
       else if (phase === 'main') { setPhase('more'); setPage(0); } // البحث خلص؟ بنكمّل بمنتجات مقترحة
       else setHasMore(false);
