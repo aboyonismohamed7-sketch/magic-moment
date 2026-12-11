@@ -74,20 +74,51 @@ const dot = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += a[i] 
 const norm = (a) => Math.sqrt(dot(a, a)) || 1;
 
 // بيشيل المنتجات البعيدة عن طلب الزبون (بيحافظ على ترتيب علي إكسبريس)
-export async function keepRelevant(env, q, items, titleOf) {
-  if (!env.AI || items.length < 2 || await aiOff()) return items;
+// ترتيب بدون ذكاء (لما الرصيد خالص): بيفهم "الاسم الرئيسي" بالعنوان.
+// "מחשב נייד" ← "מחשב נייד Lenovo" فوق، و"מעמד למחשב נייד" (إكسسوار) لتحت، و"רדיו נייד" (ما إله علاقة) بينشال
+const PREFIX = /^(ה|ו|ב|כ|מ|ש|ל|ال|و|ب|ك|ف|لل|ل)/;
+const ACCESSORY_LEAD = /^(ל|ל-|עבור|לל|ل|لل|ل-)/;
+const tokensOf = (t) => String(t || '').toLowerCase().replace(/[^\p{L}\p{N}\s-]/gu, ' ').split(/\s+/).filter(Boolean);
+const same = (a, b) => a === b || a.replace(PREFIX, '') === b || (a.length > 3 && b.length > 3 && (a.startsWith(b) || b.startsWith(a)));
+export function lexicalRank(q, words, items, titleOf) {
+  const qt = tokensOf(q).filter((w) => w.length > 1);
+  const et = tokensOf(words).filter((w) => w.length > 2 && !['for', 'with', 'and', 'the'].includes(w));
+  if (!qt.length && !et.length) return items;
+  const head = qt[0]; const eHead = et[et.length - 1];
+  const scored = items.map((it, i) => {
+    const tt = tokensOf(titleOf(it));
+    const text = tt.join(' ');
+    let s = 0;
+    for (const w of qt) if (tt.some((x) => same(x, w))) s += 2;
+    for (const w of et) if (text.includes(w)) s += 2;
+    // الاسم الرئيسي بأول العنوان (عربي/عبري: "מחשב נייד ..." / "لابتوب ...")
+    if (head && tt[0] && same(tt[0], head)) s += 3;
+    else if (head && !tt.some((x) => same(x, head))) s -= 3; // الاسم الرئيسي مش موجود أصلاً ("רדיו נייד" لما بدّك מחשב)
+    // إكسسوار للشي المطلوب: "למחשב" / "للابتوب" / "for laptop" / "laptop stand"
+    if (head && tt.some((x, k) => k > 0 && x !== head && ACCESSORY_LEAD.test(x) && x.replace(ACCESSORY_LEAD, '').replace(/^ה|^ال/, '') === head)) s -= 4;
+    if (eHead && new RegExp(`\\bfor (an? )?([a-z]+ ){0,2}${eHead}`).test(text)) s -= 4;
+    return { it, s, i };
+  });
+  const good = scored.filter((x) => x.s > 0);
+  const keep = good.length >= Math.min(5, Math.ceil(items.length / 4)) ? good : scored;
+  return keep.sort((a, b) => b.s - a.s || a.i - b.i).map((x) => x.it);
+}
+
+export async function keepRelevant(env, q, items, titleOf, words = '') {
+  if (items.length < 2) return items;
+  if (!env.AI || await aiOff()) return lexicalRank(q, words, items, titleOf);
   try {
     const texts = [q, ...items.map((it) => String(titleOf(it)).slice(0, 160))];
     const r = await env.AI.run(EMBED, { text: texts });
     const vecs = r?.data;
-    if (!Array.isArray(vecs) || vecs.length !== texts.length) return items;
+    if (!Array.isArray(vecs) || vecs.length !== texts.length) return lexicalRank(q, words, items, titleOf);
     const qv = vecs[0];
     const sims = vecs.slice(1).map((v) => dot(qv, v) / (norm(qv) * norm(v)));
     const top = Math.max(...sims);
     // قريب كفاية من الطلب، ونسبةً لأحسن نتيجة بنفس الصفحة
     const floor = Math.max(0.42, top - 0.14);
     return items.filter((_, i) => sims[i] >= floor);
-  } catch (err) { await noteAiError(err); return items; }
+  } catch (err) { await noteAiError(err); return lexicalRank(q, words, items, titleOf); }
 }
 
 // =====================================================================

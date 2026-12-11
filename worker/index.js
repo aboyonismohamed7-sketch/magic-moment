@@ -265,7 +265,7 @@ export default {
         pageOut = n;
         rawCount = items.length;
         // الذكاء بيشيل المنتجات اللي مش من نوع طلب الزبون
-        items = await keepRelevant(env, q, items, (it) => it.product_title || '');
+        items = await keepRelevant(env, q, items, (it) => it.product_title || '', words);
       } else if (q) {
         items = await callApi(env, 'aliexpress.affiliate.product.query', { ...common, keywords: words });
       } else {
@@ -293,7 +293,7 @@ export default {
       if (cjP) {
         try {
           let cj = (await cjP).filter(isFamilySafeProduct);
-          cj = await keepRelevant(env, q, cj, (p) => p.names.en);
+          cj = await keepRelevant(env, q, cj, (p) => p.names.en, words);
           const mixed = [];
           let k = 0;
           products.forEach((p, i) => { mixed.push(p); if (i % 3 === 2 && k < cj.length) mixed.push(cj[k++]); });
