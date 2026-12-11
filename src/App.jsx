@@ -912,6 +912,45 @@ function EndlessRow({ render, className = '', ...opts }) {
   );
 }
 
+// "بيلبق معو" بالسلة (زي أمازون): إشي بيكمّل اللي اشتراه — تلفون ← كفر، لابتوب ← شنطة وماوس، فستان ← سلسال…
+const COMPLEMENTS = [
+  [/\b(phone|iphone|samsung|galaxy|xiaomi|redmi)\b/i, ['phone case', 'screen protector']],
+  [/\b(laptop|notebook|macbook)\b/i, ['laptop bag', 'wireless mouse']],
+  [/\b(tablet|ipad)\b/i, ['tablet case', 'stylus pen']],
+  [/\b(camera|instax)\b/i, ['camera bag', 'memory card']],
+  [/\b(watch)\b/i, ['watch band', 'watch box']],
+  [/\b(earbuds|earphones|headphones|airpods)\b/i, ['earbuds case', 'headphone stand']],
+  [/\b(dress|skirt|blouse)\b/i, ['women necklace', 'women handbag']],
+  [/\b(shoes|sneakers|boots)\b/i, ['sports socks', 'shoe cleaner']],
+  [/\b(makeup|palette|lipstick|foundation)\b/i, ['makeup brush set', 'makeup bag']],
+  [/\b(necklace|bracelet|earrings|ring)\b/i, ['jewelry box', 'earrings women']],
+  [/\b(dog|puppy)\b/i, ['dog toys', 'dog leash']],
+  [/\b(cat|kitten)\b/i, ['cat toys', 'cat scratcher']],
+  [/\b(baby|infant)\b/i, ['baby toys', 'baby bib']],
+  [/\b(car)\b/i, ['car phone holder', 'car organizer']],
+  [/\b(console|gamepad|controller|ps5|switch)\b/i, ['controller charging stand', 'gaming headset']],
+  [/\b(projector)\b/i, ['projector screen', 'projector stand']],
+  [/\b(yoga|fitness|gym)\b/i, ['yoga mat', 'sports bottle']],
+  [/\b(kitchen|knife|pan|pot)\b/i, ['kitchen organizer', 'kitchen gadgets']]
+];
+// نفس الإشي بأسماء عبري/عربي (منتجات البحث أساميها بلغة الزبون) — بنفس الترتيب
+const COMPLEMENTS_LOCAL = [/טלפון|אייפון|סמסונג|جوال|هاتف|ايفون|آيفون|سامسونج/, /מחשב נייד|لابتوب|حاسوب محمول/, /טאבלט|אייפד|تابلت|ايباد/, /מצלמה|كاميرا/, /שעון|ساعة/, /אוזניות|سماعات/, /שמלה|חצאית|فستان|تنورة/, /נעליים|נעלי|سنيكرز|حذاء|احذية|أحذية|بوط/, /איפור|שפתון|مكياج|احمر شفاه/, /שרשרת|צמיד|עגילים|טבעת|سلسلة|قلادة|اسوارة|حلق|خاتم/, /כלב|كلب/, /חתול|قطة|قط/, /תינוק|رضيع|بيبي/, /רכב|سيارة/, /קונסולה|שלט משחק|بلايستيشن|يد تحكم/, /מקרן|بروجكتر|جهاز عرض/, /יוגה|כושר|يوغا|رياضة/, /מטבח|סכין|מחבת|مطبخ|سكين|مقلاة/];
+function GoesWith({ items }) {
+  const { t, products, nameOf } = useApp();
+  const terms = useMemo(() => {
+    const out = [];
+    for (const p of items) COMPLEMENTS.forEach(([re, ts], k) => { if (re.test(`${p.names?.en || ''} ${p.term || ''}`) || COMPLEMENTS_LOCAL[k]?.test(`${nameOf(p)} ${p.names?.he || ''} ${p.names?.ar || ''}`)) out.push(...ts); });
+    return [...new Set(out)].slice(0, 6);
+  }, [items]); // eslint-disable-line react-hooks/exhaustive-deps
+  const local = useMemo(() => {
+    if (!terms.length) return [];
+    const words = terms.map((x) => x.toLowerCase());
+    return bestFirst(products.filter((p) => { const n = (p.names?.en || '').toLowerCase(); return words.some((w) => w.split(' ').every((k) => n.includes(k))); }), 0.4, 0.3);
+  }, [terms, products]);
+  if (!terms.length) return null;
+  return <EndlessGrid title={t('cart.goesWith')} local={local} terms={terms} exclude={items.map((p) => p.id)} resetKey={terms.join('|')} />;
+}
+
 // "منتجات ممكن تعجبك" تحت كل صفحة (بلا نهاية، حسب اهتمامات الزبون)
 function MoreToLove({ exclude = [] }) {
   const { t, products } = useApp();
@@ -1416,7 +1455,7 @@ function OccasionReminder() {
 }
 
 function StoreTab() {
-  const { t, fmtNum, fmtPrice, catalog, products, category, query, lang, canInstall, install, go, openProduct, nameOf, setPrizeOpen, shipTo, loadNextPart, moreParts, history, favItems, boxItems } = useApp();
+  const { t, fmtNum, fmtPrice, catalog, products, category, query, lang, canInstall, install, go, openProduct, nameOf, setPrizeOpen, shipTo, loadNextPart, moreParts, history, favItems, boxItems, runSearch } = useApp();
   const [extra, setExtra] = useState([]);      // منتجات إضافية من البحث المباشر
   // آخر عمليات بحث للزبون (على التلفون بس) — عشان الصفحة الرئيسية تجيبله منتجات زي اللي بدوّر عليها
   const [recent, setRecent] = useState(() => (store.get('mm.searches', []) || []).filter((x) => typeof x === 'string').slice(0, 5));
@@ -1568,6 +1607,17 @@ function StoreTab() {
     const more = extra.map((p, j) => [(Number.isFinite(p.at) ? Math.min(p.at, localCount) : localCount) - 0.5 + j / 1e6, p]);
     return [...local, ...more].sort((a, b) => a[0] - b[0]).map((x) => x[1]);
   }, [localMatches, localCount, extra]).filter(filtered);
+  // تصفية ذكية تحت البحث: أنواع المنتجات اللي طلعت ("מחשב נייד" ← "מחשב נייד גיימינג" · "תיק למחשב"…)
+  const refine = useMemo(() => {
+    if (!q || grid.length < 6) return [];
+    const qn = q.toLowerCase().trim();
+    const count = new Map();
+    for (const p of grid.slice(0, 60)) {
+      const w = wordsOf(nameOf(p)).filter((x) => !SUGGEST_STOP.has(x));
+      for (const n of [2, 3]) { const v = w.slice(0, n).join(' '); if (w.length >= n && v !== qn && v.length > 3) count.set(v, (count.get(v) || 0) + 1); }
+    }
+    return [...count.entries()].filter(([, c]) => c >= 2).sort((a, b) => b[1] - a[1]).map(([v]) => v).filter((v, i, arr) => !arr.slice(0, i).some((x) => v.startsWith(x))).slice(0, 8);
+  }, [q, grid, nameOf]); // eslint-disable-line react-hooks/exhaustive-deps
   // العروض والأكثر مبيعاً والريلز بيتغيروا كمان مع كل سحب (من بين أحسن المنتجات)
   const mix = (list, n, poolSize, salt) => {
     const rnd = seeded((seed + salt) % 1);
@@ -1728,6 +1778,13 @@ function StoreTab() {
           {q ? t('search.results', { n: fmtNum(grid.length) }) : (category === 'all' ? t('home.moreToLove') : t(`cat.${category}`))}
           <span className="h-px w-8 bg-zinc-300" />
         </h2>
+        {q && refine.length > 0 && (
+          <div className="px-3 flex gap-1.5 overflow-x-auto no-scrollbar" data-refine>
+            {refine.map((v) => (
+              <button key={v} onClick={() => runSearch(v)} className="shrink-0 px-3 py-1.5 rounded-full text-xs font-bold bg-orange-50 text-orange-800 border border-orange-200" dir="auto">{v}</button>
+            ))}
+          </div>
+        )}
         {q && (
           <div className="px-3 space-y-2">
             <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
@@ -2719,6 +2776,7 @@ function GiftBoxTab() {
           <button onClick={clearBox} className="w-full py-2 text-xs font-bold text-zinc-500">{t('box.clear')}</button>
         </>
       )}
+      <div className="-mx-3"><GoesWith items={boxItems} /></div>
       <div className="-mx-3"><MoreToLove /></div>
     </div>
   );
@@ -3568,7 +3626,7 @@ export default function App() {
     }, 700);
     return () => clearTimeout(id);
   }, [queryInput, searchOpen, lang, category, shipTo]);
-  const ctx = { t, lang, dir, BackIcon, fmtNum, fmtPrice, fmtDate, catalog, products, isDemo, nameOf, category, setCategory, favorites, favItems, setLang, toggleFavorite, buy, openProduct, go, fileRef, uploadedImage, message, setMessage, shownMessage, visible, setSelected, showToast, query, canInstall, install, currency, setCurrency, availableCurrencies, boxItems, inBox, toggleBox, removeFromBox, clearBox, addManyToBox, advisorWho, setAdvisorWho, qtyOf, setQty, addToCart, orderDone, history, clearHistory, myOrders , coupon, saveCoupon, setPrizeOpen, shipTo, setShipTo, profileName, setProfileName, loadNextPart, moreParts, cartProfit, notes, setNotes, unread, wallet, addCoupons, pickCoupon, gift, setGift };
+  const ctx = { runSearch, t, lang, dir, BackIcon, fmtNum, fmtPrice, fmtDate, catalog, products, isDemo, nameOf, category, setCategory, favorites, favItems, setLang, toggleFavorite, buy, openProduct, go, fileRef, uploadedImage, message, setMessage, shownMessage, visible, setSelected, showToast, query, canInstall, install, currency, setCurrency, availableCurrencies, boxItems, inBox, toggleBox, removeFromBox, clearBox, addManyToBox, advisorWho, setAdvisorWho, qtyOf, setQty, addToCart, orderDone, history, clearHistory, myOrders , coupon, saveCoupon, setPrizeOpen, shipTo, setShipTo, profileName, setProfileName, loadNextPart, moreParts, cartProfit, notes, setNotes, unread, wallet, addCoupons, pickCoupon, gift, setGift };
 
   const navItems = [
     { id: 'store', icon: Home },
