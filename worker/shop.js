@@ -8,7 +8,7 @@
 import { PRICING, sellPriceOf, netProfitOf } from '../src/shared/pricing.js';
 import { lookupProduct } from './supplier.js';
 import { isCJ, cjProduct, cjReady, cjBalance } from './cj.js';
-import { placeNow } from './orders-desk.js';
+import { placeNow, deskPaused, BIG_ORDER } from './orders-desk.js';
 import { bump, peek, remember, recall, hourKey, dayKey } from './guard.js';
 import { PRIZE_RULES, REWARD_RULES, prizeById, discountFor, drawPrize } from '../src/shared/prizes.js';
 
@@ -199,6 +199,19 @@ export async function handleShop(request, env, path, reply) {
     return reply(coupon);
   }
 
+  // ---------- الزبون: رسالة لصاحب المتجر (سؤال، إرجاع، حذف بيانات) ----------
+  if (path === '/contact' && request.method === 'POST') {
+    if (await bump(`contact:${ipOf(request)}:${dayKey()}`, 86400) > 5) return reply({ error: 'too many' }, 429);
+    const body = await request.json().catch(() => null);
+    const email = clean(body?.email, 120);
+    const text = clean(body?.message, 1500);
+    const kind = ['question', 'return', 'late', 'delete', 'other'].includes(body?.kind) ? body.kind : 'other';
+    if (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(email) || text.length < 5) return reply({ error: 'fields' }, 400);
+    const id = `${Date.now().toString(36)}-${b64u(crypto.getRandomValues(new Uint8Array(4)))}`;
+    await env.ORDERS.put(`msg:${id}`, JSON.stringify({ at: new Date().toISOString(), kind, email, name: clean(body?.name, 80), order: clean(body?.order, 40), message: text, lang: clean(body?.lang, 5), done: false }), { expirationTtl: 60 * 60 * 24 * 180 });
+    return reply({ ok: true });
+  }
+
   // ---------- الزبون: إنشاء طلبية ----------
   if (path === '/checkout' && request.method === 'POST') {
     // حد: 12 طلبية بالساعة لكل اتصال (بيمنع حدا يغرّق النظام بطلبيات وهمية)
@@ -346,6 +359,20 @@ export async function handleShop(request, env, path, reply) {
     if (!captured || Math.abs(paid - order.total) > 0.01) return reply({ error: 'not paid' }, 402);
     order.status = 'paid';
     order.paidAt = new Date().toISOString();
+    order.captureId = clean(data.purchase_units?.[0]?.payments?.captures?.[0]?.id, 40); // للاسترداد من المكتب
+    // كشف احتيال: نفس الإيميل/الهاتف/العنوان دفعوا 3 مرات أو أكثر بآخر 24 ساعة، أو طلبية كبيرة → بتستنى موافقتك
+    const norm = (v) => String(v || '').toLowerCase().replace(/[^\p{L}\p{N}@.]/gu, '');
+    const keys = [`email:${norm(order.customer?.email)}`, `phone:${norm(order.customer?.phone).replace(/\D/g, '').slice(-9)}`, `addr:${norm(`${order.customer?.address}${order.customer?.city}`)}`];
+    let repeats = 0;
+    for (const k of keys) {
+      const h = await sign(env, `risk:${k}`, 12);
+      const n = (parseInt(await env.ORDERS.get(`risk:${h}`) || '0', 10) || 0) + 1;
+      await env.ORDERS.put(`risk:${h}`, String(n), { expirationTtl: 86400 });
+      repeats = Math.max(repeats, n);
+    }
+    if (repeats >= 3) order.hold = 'fraud';
+    else if (order.total > BIG_ORDER) order.hold = 'big';
+    else if (await deskPaused(env)) order.hold = 'paused';
     // من هون الطلبية بتنحفظ بشكل دائم (الـ put تحت بدون مدة)
     // الكوبون بينحرق بس بعد ما الدفع ينجح (إذا الزبون ما كمّل، بيضل يقدر يستعمله)
     if (order.coupon?.nonce) await env.ORDERS.put(`used:${order.coupon.nonce}`, number, { expirationTtl: 60 * 60 * 24 * 8 });
@@ -358,7 +385,7 @@ export async function handleShop(request, env, path, reply) {
     await env.ORDERS.put(`order:${number}`, JSON.stringify(order));
     await env.ORDERS.put(`open:${number}`, '1'); // قائمة الطلبيات المفتوحة لموظف الطلبيات
     // الموظف بيفتح الطلبية بعلي إكسبريس فوراً (وإذا ما زبط، بيرجع يحاول كل نص ساعة)
-    try { await placeNow(env, order); } catch { /* المكتب الأوتوماتيكي بيكمّل */ }
+    if (!order.hold) { try { await placeNow(env, order); } catch { /* المكتب الأوتوماتيكي بيكمّل */ } }
     return reply({ number, status: 'paid', total: order.total });
   }
 
@@ -466,12 +493,66 @@ export async function handleShop(request, env, path, reply) {
       const order = JSON.parse(await env.ORDERS.get(`order:${number}`) || 'null');
       if (!order) return reply({ error: 'order' }, 404);
       if (body?.status && STATUSES.includes(body.status)) order.status = body.status;
+      // موافقة صاحب المتجر على طلبية موقوفة → الموظف بيشتري فوراً
+      if (body?.approve === true && order.hold) { order.approved = true; order.approvedAt = new Date().toISOString(); }
       if (typeof body?.tracking === 'string') order.tracking = clean(body.tracking, 60);
       order.updatedAt = new Date().toISOString();
       await env.ORDERS.put(`order:${number}`, JSON.stringify(order));
       if (['paid', 'ordered', 'shipped'].includes(order.status)) await env.ORDERS.put(`open:${number}`, '1');
       else await env.ORDERS.delete(`open:${number}`);
+      if (body?.approve === true && order.status === 'paid') { try { return reply({ ok: true, order: await placeNow(env, order) }); } catch { /* المكتب بيكمّل */ } }
       return reply({ ok: true, order });
+    }
+
+    // زر الإيقاف للطلب الأوتوماتيكي
+    if (path === '/admin/desk') {
+      if (request.method === 'POST') {
+        const body = await request.json().catch(() => null);
+        if (body?.paused === true) await env.ORDERS.put('desk:paused', '1'); else await env.ORDERS.delete('desk:paused');
+      }
+      return reply({ paused: await deskPaused(env) });
+    }
+
+    // استرداد مصاري للزبون (من PayPal) — بس صاحب المتجر من المكتب
+    if (path === '/admin/refund' && request.method === 'POST') {
+      const body = await request.json().catch(() => null);
+      const number = clean(body?.number, 40);
+      const order = JSON.parse(await env.ORDERS.get(`order:${number}`) || 'null');
+      if (!order || !order.captureId) return reply({ error: 'order' }, 404);
+      const already = (order.refunds || []).reduce((x, r) => x + r.amount, 0);
+      const left = Number((order.total - already).toFixed(2));
+      const amount = body?.amount === 'all' ? left : Number(Number(body?.amount || 0).toFixed(2));
+      if (!(amount > 0) || amount > left) return reply({ error: 'amount', left }, 400);
+      const tok = await paypalToken(env);
+      const res = await fetch(`${paypalBase(env)}/v2/payments/captures/${encodeURIComponent(order.captureId)}/refund`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${tok}`, 'Content-Type': 'application/json', 'PayPal-Request-Id': `ref-${number}-${(order.refunds || []).length}-${amount}` },
+        body: JSON.stringify({ amount: { value: amount.toFixed(2), currency_code: order.currency || 'ILS' }, note_to_payer: 'Lumi refund' })
+      });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok || !['COMPLETED', 'PENDING'].includes(d.status)) return reply({ error: 'paypal', detail: clean(d?.details?.[0]?.issue || d?.name || res.status, 80) }, 502);
+      order.refunds = [...(order.refunds || []), { amount, at: new Date().toISOString(), id: clean(d.id, 40), status: d.status }];
+      if (amount >= left - 0.01) { order.status = 'refunded'; await env.ORDERS.delete(`open:${number}`); }
+      order.updatedAt = new Date().toISOString();
+      await env.ORDERS.put(`order:${number}`, JSON.stringify(order));
+      return reply({ ok: true, order });
+    }
+
+    // رسائل الزباين (من صفحة المساعدة)
+    if (path === '/admin/messages' && request.method === 'GET') {
+      const page = await env.ORDERS.list({ prefix: 'msg:', limit: 200 });
+      const out = [];
+      for (const k of page.keys.slice(-100)) { const m = JSON.parse(await env.ORDERS.get(k.name) || 'null'); if (m) out.push({ id: k.name.slice(4), ...m }); }
+      return reply({ messages: out.sort((a, b) => (b.at || '').localeCompare(a.at || '')) });
+    }
+    if (path === '/admin/message' && request.method === 'POST') {
+      const body = await request.json().catch(() => null);
+      const id = clean(body?.id, 60);
+      const m = JSON.parse(await env.ORDERS.get(`msg:${id}`) || 'null');
+      if (!m) return reply({ error: 'message' }, 404);
+      m.done = Boolean(body?.done);
+      await env.ORDERS.put(`msg:${id}`, JSON.stringify(m), { expirationTtl: 60 * 60 * 24 * 180 });
+      return reply({ ok: true });
     }
   }
   return reply({ error: 'not found' }, 404);

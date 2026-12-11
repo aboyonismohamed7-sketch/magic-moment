@@ -11,6 +11,11 @@ http.createServer((req,res)=>{
     if(u.pathname==='/spin'){res.end(JSON.stringify({prize:'p5',expires:Date.now()+86400000,nonce:'x',sig:'y'}));return;}
     if(u.pathname==='/checkout'){let b='';req.on('data',c=>b+=c);req.on('end',()=>{console.error('checkout',b.slice(0,300));res.end(JSON.stringify({approveUrl:'http://localhost:8088/#paid',number:'LM-TEST-1'}))});return;}
     const tok=(id)=>({token:'eyJ'+id+'.sig',prize:id,exp:Date.now()+7*864e5});
+    if(u.pathname==='/contact'){let b='';req.on('data',c=>b+=c);req.on('end',()=>{console.error('contact',b.slice(0,300));res.end(JSON.stringify({ok:true}));});return;}
+    if(u.pathname==='/admin/orders'){const base={createdAt:new Date().toISOString(),total:59.9,customer:{name:'Dana',email:'d@x.co',phone:'0501234567',address:'Herzl 1',city:'Haifa',country:'IL'},items:[{id:'1',name:'Lamp',qty:1,unit:59.9,cost:30}],captureId:'CAP1'};res.end(JSON.stringify({orders:[{...base,number:'LM-A',status:'paid',hold:'fraud'},{...base,number:'LM-B',status:'paid',hold:'price',holdInfo:{now:40,then:30,net:12}},{...base,number:'LM-C',status:'ordered',late:'noShip',aeOrders:['8001'],aePaid:true}]}));return;}
+    if(u.pathname==='/admin/desk'){res.end(JSON.stringify({paused:req.method==='POST'}));return;}
+    if(u.pathname==='/admin/messages'){res.end(JSON.stringify({messages:[{id:'m1',at:new Date().toISOString(),kind:'return',email:'a@b.co',order:'LM-A',message:'המוצר הגיע שבור',done:false}]}));return;}
+    if(u.pathname==='/admin/refund'||u.pathname==='/admin/order'||u.pathname==='/admin/message'){let b='';req.on('data',c=>b+=c);req.on('end',()=>{console.error('admin',u.pathname,b);const j=JSON.parse(b||'{}');res.end(JSON.stringify({ok:true,order:{number:j.number,status:u.pathname==='/admin/refund'?'refunded':'ordered',total:59.9,createdAt:new Date().toISOString(),items:[],refunds:u.pathname==='/admin/refund'?[{amount:59.9}]:[],customer:{}}}));});return;}
     if(u.pathname==='/checkin'){res.end(JSON.stringify({d:new Date().toISOString().slice(0,10),n:'n'+Date.now(),s:'s'}));return;}
     if(u.pathname==='/checkin/claim'){res.end(JSON.stringify(tok('w7')));return;}
     if(u.pathname==='/ref/me'){res.end(JSON.stringify({code:'ABCDEFGH123456',earned:1,ready:0,coupons:[]}));return;}

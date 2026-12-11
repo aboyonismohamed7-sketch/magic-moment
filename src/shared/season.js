@@ -15,3 +15,15 @@ export function seasonOf(date = new Date()) {
 }
 
 export const seasonIcon = (s = seasonOf()) => (s ? `./icons/season/${s}-512.png` : './icons/logo.svg');
+
+// رأس السنة الصينية: المصانع بتسكّر تقريباً أسبوعين لشهر والشحن بيتأخر.
+// بنعرض تنبيه من 3 أسابيع قبل لحد أسبوعين بعد.
+const CNY = ['2027-02-06', '2028-01-26', '2029-02-13', '2030-02-03', '2031-01-23', '2032-02-11'];
+export function cnyNotice(date = new Date()) {
+  const t = date.getTime();
+  for (const d of CNY) {
+    const day = Date.parse(`${d}T00:00:00Z`);
+    if (t >= day - 21 * 864e5 && t <= day + 14 * 864e5) return { date: d };
+  }
+  return null;
+}

@@ -76,6 +76,8 @@ export const CURRENCY = 'ILS';
 export const QUALITY = {
   minPositiveRate: 90,      // أقل نسبة تقييم إيجابي (%)
   minSales: 100,            // أقل عدد مبيعات
+  premiumPositiveRate: 94,  // "مميز": تقييم ~4.7 نجوم وفوق
+  premiumSales: 500,        // و500 طلب وفوق — بينحطوا أول بكل قسم
   perCategory: 170,         // كم منتج نخلي من كل قسم
   maxTotal: 2000            // سقف المنتجات المحفوظة بالتطبيق (الباقي بييجي مباشرة من البحث)
 };

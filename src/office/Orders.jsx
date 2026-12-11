@@ -4,7 +4,7 @@
 // الرمز بيضل بالذاكرة بس، وبينطلب من جديد كل ما تفتح المكتب
 // =====================================================================
 import React, { useState, useEffect } from 'react';
-import { Package, Lock, ExternalLink, RefreshCw, Truck, Check, X } from 'lucide-react';
+import { Package, Lock, ExternalLink, RefreshCw, Truck, Check, X, PauseCircle, PlayCircle, Mail, Undo2, AlertTriangle } from 'lucide-react';
 
 const API_URL = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
 const STATUS_COLORS = {
@@ -28,6 +28,28 @@ export default function Orders({ t, fmtDate, locale, pin = '' }) {
   const [state, setState] = useState('idle');
   const [tracking, setTracking] = useState({});
   const [showUnpaid, setShowUnpaid] = useState(false);
+  const [desk, setDesk] = useState(null);       // زر إيقاف الطلب الأوتوماتيكي
+  const [messages, setMessages] = useState(null);
+  const [refund, setRefund] = useState({});     // {number: {amount, confirm}}
+  const api = (path, opts = {}) => fetch(`${API_URL}${path}`, { ...opts, headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', ...(opts.headers || {}) } }).then((r) => r.json().then((d) => (r.ok ? d : Promise.reject(d))));
+  useEffect(() => {
+    if (!token) return;
+    api('/admin/desk').then((d) => setDesk(Boolean(d.paused))).catch(() => {});
+    api('/admin/messages').then((d) => setMessages(d.messages || [])).catch(() => setMessages([]));
+  }, [token]); // eslint-disable-line react-hooks/exhaustive-deps
+  const togglePause = async () => { try { const d = await api('/admin/desk', { method: 'POST', body: JSON.stringify({ paused: !desk }) }); setDesk(Boolean(d.paused)); } catch { setState('error'); } };
+  const markMsg = async (id, done) => { try { await api('/admin/message', { method: 'POST', body: JSON.stringify({ id, done }) }); setMessages((l) => l.map((m) => (m.id === id ? { ...m, done } : m))); } catch { setState('error'); } };
+  const doRefund = async (o) => {
+    const r = refund[o.number] || {};
+    if (!r.confirm) { setRefund((x) => ({ ...x, [o.number]: { ...r, confirm: true } })); return; }
+    setState('saving');
+    try {
+      const d = await api('/admin/refund', { method: 'POST', body: JSON.stringify({ number: o.number, amount: r.amount ? Number(r.amount) : 'all' }) });
+      setOrders((list) => list.map((x) => (x.number === o.number ? d.order : x)));
+      setRefund((x) => ({ ...x, [o.number]: {} }));
+      setState('idle');
+    } catch (e) { setRefund((x) => ({ ...x, [o.number]: { ...r, confirm: false, error: e?.error || 'error' } })); setState('idle'); }
+  };
   const money = (n) => { try { return new Intl.NumberFormat(locale, { style: 'currency', currency: 'ILS' }).format(n); } catch { return `${n} ILS`; } };
 
   const load = async (tok = token) => {
@@ -110,6 +132,36 @@ export default function Orders({ t, fmtDate, locale, pin = '' }) {
         <button onClick={() => load()} className="p-2 rounded-xl border border-zinc-700 text-zinc-300" aria-label={t('orders.refresh')}><RefreshCw className={`w-4 h-4 ${state === 'loading' ? 'animate-spin' : ''}`} /></button>
       </div>
       <p className="text-xs text-zinc-400">{t('orders.active', { n: active.length })}</p>
+      {/* زر الإيقاف: الموظف ما بيشتري ولا طلبية لحد ما ترجّعه */}
+      {desk !== null && (
+        <button onClick={togglePause} className={`w-full rounded-2xl p-3 text-xs font-black flex items-center gap-2 border ${desk ? 'bg-rose-500/15 border-rose-500/40 text-rose-200' : 'bg-zinc-900 border-zinc-700 text-zinc-300'}`}>
+          {desk ? <PlayCircle className="w-5 h-5 text-emerald-300" /> : <PauseCircle className="w-5 h-5 text-amber-300" />}
+          <span className="flex-1 text-start">{desk ? t('orders.paused') : t('orders.running')}</span>
+          <span className="px-2.5 py-1 rounded-full bg-white/10">{desk ? t('orders.resume') : t('orders.pause')}</span>
+        </button>
+      )}
+      {all.filter((o) => o.hold && !o.approved && o.status === 'paid').length > 0 && <p className="text-xs font-black text-amber-300 flex gap-1.5"><AlertTriangle className="w-4 h-4" />{t('orders.heldCount', { n: all.filter((o) => o.hold && !o.approved && o.status === 'paid').length })}</p>}
+      {all.filter((o) => o.late).length > 0 && <p className="text-xs font-black text-rose-300 flex gap-1.5"><AlertTriangle className="w-4 h-4" />{t('orders.lateCount', { n: all.filter((o) => o.late).length })}</p>}
+      {/* رسائل الزباين */}
+      {messages && messages.length > 0 && (
+        <details className="rounded-2xl border border-sky-500/30 bg-sky-500/10 p-3" open={messages.some((m) => !m.done)}>
+          <summary className="cursor-pointer text-xs font-black text-sky-200 flex items-center gap-2"><Mail className="w-4 h-4" />{t('orders.messages', { n: messages.filter((m) => !m.done).length })}</summary>
+          <div className="mt-2 space-y-2">
+            {messages.map((m) => (
+              <div key={m.id} className={`rounded-xl p-2.5 text-xs space-y-1 ${m.done ? 'bg-black/20 text-zinc-500' : 'bg-black/40 text-zinc-200'}`}>
+                <p className="font-black">{t(`orders.msgKind.${m.kind}`)}{m.order ? <> · <bdi dir="ltr">{m.order}</bdi></> : null}</p>
+                <p><bdi dir="ltr">{m.email}</bdi></p>
+                <p className="text-[11px] text-zinc-400">{fmtDate(m.at)}{m.name ? ` · ${m.name}` : ''}</p>
+                <p className="whitespace-pre-wrap" dir="auto">{m.message}</p>
+                <div className="flex gap-2 pt-1">
+                  <a href={`mailto:${encodeURIComponent(m.email)}?subject=${encodeURIComponent(`Lumi ${m.order || ''}`.trim())}`} className="px-2.5 py-1 rounded-lg bg-sky-500 text-black font-black">{t('orders.reply')}</a>
+                  <button onClick={() => markMsg(m.id, !m.done)} className="px-2.5 py-1 rounded-lg border border-zinc-600 font-bold">{m.done ? t('orders.undone') : t('orders.done')}</button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </details>
+      )}
       {state === 'error' && <p className="text-xs text-rose-400">{t('orders.error')}</p>}
       {unpaid.length > 0 && (
         <button onClick={() => setShowUnpaid((v) => !v)} className="w-full py-2 rounded-xl border border-zinc-700 text-xs font-bold text-zinc-300">
@@ -147,6 +199,15 @@ export default function Orders({ t, fmtDate, locale, pin = '' }) {
             </a>
           )}
           {o.aeOrders?.length > 0 && o.aePaid && <p className="text-[11px] text-sky-300">✅ {t('orders.aePaid')} <span dir="ltr">#{o.aeOrders.join(', #')}</span></p>}
+          {/* موقوفة بتستنى موافقتك */}
+          {o.status === 'paid' && o.hold && !o.approved && (
+            <div className="rounded-xl bg-amber-500/15 border border-amber-500/40 p-2.5 space-y-2 text-xs text-amber-100">
+              <p className="font-black flex gap-1.5"><AlertTriangle className="w-4 h-4 shrink-0" />{t(`orders.hold.${o.hold}`, { now: o.holdInfo?.now ?? '', then: o.holdInfo?.then ?? '', net: o.holdInfo?.net ?? '' })}</p>
+              {o.hold !== 'paused' && <button onClick={() => update(o.number, { approve: true })} className="w-full py-2 rounded-xl bg-amber-400 text-black font-black">{t('orders.approve')}</button>}
+            </div>
+          )}
+          {o.late && <p className="text-[11px] font-black text-rose-300">⏰ {t(`orders.late.${o.late}`)}</p>}
+          {(o.refunds || []).length > 0 && <p className="text-[11px] text-zinc-400">↩️ {t('orders.refunded', { amount: money(o.refunds.reduce((x, r) => x + r.amount, 0)) })}</p>}
           {o.cjOrder?.id && <p className="text-[11px] text-sky-300">🤖 CJ #{o.cjOrder.id} · {o.cjOrder.status || '…'}{o.cjOrder.status === 'UNPAID' ? ' — اشحن رصيد CJ (Wallet)' : ''}</p>}
           {o.status === 'paid' && o.aeError && <p className="text-[11px] text-rose-300">⚠️ {t('orders.aeError')}: <span dir="ltr">{o.aeError}</span></p>}
           <p className="text-[11px] text-emerald-300">{t('orders.profit', { amount: money((o.items || []).reduce((s, i) => s + (i.unit - i.cost) * i.qty, 0)) })}</p>
@@ -155,6 +216,19 @@ export default function Orders({ t, fmtDate, locale, pin = '' }) {
               <input value={tracking[o.number] ?? o.tracking ?? ''} onChange={(e) => setTracking((x) => ({ ...x, [o.number]: e.target.value.slice(0, 60) }))} placeholder={t('orders.tracking')} dir="ltr"
                 className="flex-1 bg-black/40 border border-zinc-700 rounded-xl px-2.5 py-2 text-xs text-white outline-none focus:border-emerald-400" />
               <button onClick={() => update(o.number, { tracking: tracking[o.number] ?? o.tracking ?? '' })} className="px-3 rounded-xl border border-zinc-600 text-xs font-bold text-zinc-200"><Truck className="w-4 h-4" /></button>
+            </div>
+          )}
+          {/* استرداد مصاري للزبون (PayPal) */}
+          {o.captureId && o.status !== 'refunded' && (
+            <div className="rounded-xl border border-zinc-700 p-2 space-y-1.5">
+              <div className="flex gap-2">
+                <input value={refund[o.number]?.amount || ''} onChange={(e) => setRefund((x) => ({ ...x, [o.number]: { amount: e.target.value.replace(/[^\d.]/g, '').slice(0, 8) } }))} inputMode="decimal" placeholder={t('orders.refundAll')}
+                  className="flex-1 bg-black/40 border border-zinc-700 rounded-xl px-2.5 py-2 text-xs text-white outline-none" dir="ltr" />
+                <button onClick={() => doRefund(o)} className={`px-3 rounded-xl text-xs font-black flex items-center gap-1 ${refund[o.number]?.confirm ? 'bg-rose-500 text-white' : 'border border-rose-500/60 text-rose-300'}`}>
+                  <Undo2 className="w-4 h-4" />{refund[o.number]?.confirm ? t('orders.refundConfirm', { amount: refund[o.number]?.amount ? money(Number(refund[o.number].amount)) : t('orders.all') }) : t('orders.refund')}
+                </button>
+              </div>
+              {refund[o.number]?.error && <p className="text-[11px] text-rose-300">{t('orders.refundError')} <span dir="ltr">({refund[o.number].error})</span></p>}
             </div>
           )}
           <div className="flex gap-2">

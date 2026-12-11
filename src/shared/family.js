@@ -6,7 +6,12 @@ const BLOCK = [
   'lingerie', 'erotic', 'thong', 'g-string', 'bdsm', 'fetish', 'adult toy', 'sex toy', 'vibrator', 'dildo',
   'masturbat', 'nipple', 'bondage', 'see-through', 'see through', 'crotchless', 'porn', 'stripper', 'condom',
   'babydoll', 'garter belt', 'pasties', 'open crotch', 'cupless', 'micro bikini', 'sissy', 'body stocking',
-  'bodystocking', 'لانجري', 'לנז\'רי'
+  'bodystocking', 'لانجري', 'לנז\'רי',
+  // منتجات ممنوعة أو خطرة (أسلحة، أدوية، تدخين، تقليد ماركات) — زي ما بالتعليمات
+  'stun gun', 'taser', 'pepper spray', 'brass knuckle', 'knuckle duster', 'switchblade', 'butterfly knife', 'balisong',
+  'crossbow', 'airsoft gun', 'bb gun', 'ammunition', 'gun holster', 'e-cigarette', 'vape pen', 'vaporizer', 'nicotine',
+  'cbd oil', 'kratom', 'diet pill', 'weight loss pill', 'slimming pill', 'viagra', 'steroid', 'prescription',
+  'replica', '1:1 copy', 'counterfeit'
 ];
 const esc = (w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 // "sexy" لحاله عادي بالموضة، بس مع ملابس داخلية/نوم = مش للعيلة

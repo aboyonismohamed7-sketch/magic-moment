@@ -35,6 +35,7 @@ await step('checkout', async () => {
   await p.locator('button', { hasText: /לקנות עכשיו|اشتر|Buy now/ }).first().click(); await p.waitForTimeout(1200);
   await p.fill('input[autocomplete="name"]', 'Test Buyer'); await p.fill('input[autocomplete="email"]', 'test@example.com'); await p.fill('input[autocomplete="tel"]', '0500000000');
   await p.fill('input[autocomplete="street-address"]', 'Herzl 12'); await p.fill('input[autocomplete="address-level2"]', 'Haifa'); await p.fill('input[autocomplete="postal-code"]', '3100000');
+  await p.locator('#co-agree input').check();
   await p.locator('button:has(svg.lucide-lock)').last().click(); await p.waitForTimeout(2000);
   const log = fs.readFileSync('/tmp/lt/api.log', 'utf8'); if (!/checkout .*"sku":"113"/.test(log)) throw new Error('checkout not sent with sku');
 });

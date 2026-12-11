@@ -5,14 +5,14 @@ import {
   ExternalLink, ShieldCheck, Volume2, Pause, Lock, Users, Check, Globe, LogOut, Clock,
   TrendingUp, Package, Film, AlertTriangle, Loader2, Trash2, Search, X, Play, Percent,
   ShoppingCart, Smartphone, Download, Zap, LayoutGrid, Camera, Printer, Gem, Image as ImageIcon, Share2, RefreshCw, Flame, Home, User, Banknote, Truck, Bell,
-  CalendarCheck, UserPlus, Tag, Copy
+  CalendarCheck, UserPlus, Tag, Copy, ChevronDown, LifeBuoy
 } from 'lucide-react';
 import { LANGS, translate } from './i18n.js';
 import { sanitizeList, sanitizeProduct, sanitizeSeason } from './security.js';
 import { toShopProduct, PRICING } from './shared/pricing.js';
 import { CATEGORY_IDS } from './shared/categories.js';
 import { isFamilySafeProduct } from './shared/family.js';
-import { seasonIcon } from './shared/season.js';
+import { seasonIcon, cnyNotice } from './shared/season.js';
 // لوغو الموسم (أعياد، رمضان، صيف...) — بيتغيّر لحاله
 const SEASON_ICON = seasonIcon();
 import { REWARDS, REWARD_RULES, PRIZES, PRIZE_RULES, MAX_PRIZE, prizeById, discountFor, drawPrize } from './shared/prizes.js';
@@ -1606,6 +1606,12 @@ function StoreTab() {
         </div>
       )}
 
+      {!q && cnyNotice() && (
+        <div className="mx-3 rounded-2xl bg-red-50 border border-red-200 p-3 flex items-start gap-2.5 text-[12px] text-red-800">
+          <span className="text-lg leading-none">🏮</span><p><b>{t('cny.title')}</b> {t('pol.cny')}</p>
+        </div>
+      )}
+
       {!q && deals.length > 0 && (
         <div className="mx-3 rounded-2xl bg-gradient-to-br from-rose-600 via-orange-500 to-amber-400 p-3 text-white shadow-lg space-y-2.5">
           <div className="flex items-center justify-between gap-2">
@@ -1746,6 +1752,7 @@ function CheckoutTab() {
   const { t, lang, fmtNum, fmtPrice, boxItems, qtyOf, nameOf, go, pickCoupon, shipTo, profileName, cartProfit, gift, setGift } = useApp();
   const [form, setForm] = useState(() => ({ ...EMPTY_FORM, country: shipTo, name: profileName, ...(store.get('mm.address', {}) || {}) }));
   const [state, setState] = useState('idle'); // idle | sending | error | invalid
+  const [agree, setAgree] = useState(false);
   const regionName = useMemo(() => {
     try { const dn = new Intl.DisplayNames([LANGS[lang].locale], { type: 'region' }); return (c) => dn.of(c); } catch { return (c) => c; }
   }, [lang]);
@@ -1760,6 +1767,7 @@ function CheckoutTab() {
 
   const pay = async () => {
     if (!valid) { setState('invalid'); return; }
+    if (!agree) { setState('agree'); document.getElementById('co-agree')?.scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
     // العنوان بينحفظ على جهاز الزبون بس (بدون الملاحظات) عشان ما يكتبه كل مرة
     const { notes, ...remember } = form;
     store.set('mm.address', remember);
@@ -1837,6 +1845,18 @@ function CheckoutTab() {
         <p className="text-[11px] text-zinc-500">{t('shop.latinHint')}</p>
         <textarea className={field} rows={2} value={form.notes} onChange={set('notes')} placeholder={t('shop.notes')} />
         <p className="text-[11px] text-zinc-500 flex items-start gap-1.5"><Lock className="w-3.5 h-3.5 shrink-0 mt-0.5" />{t('shop.privacy')} <a href="./privacy.html" className="underline">{t('footer.privacy')}</a></p>
+      </section>
+
+      {/* قبل الدفع: مدة التوصيل، الجمارك، والموافقة على الشروط (حسب القانون) */}
+      <section className="rounded-2xl bg-amber-50 border border-amber-200 p-3 space-y-2 text-[12px] text-amber-900">
+        <p className="flex gap-2"><Truck className="w-4 h-4 shrink-0 mt-0.5" /><span>{t('pol.delivery')}</span></p>
+        <p className="flex gap-2"><Globe className="w-4 h-4 shrink-0 mt-0.5" /><span>{t('pol.customs')} <a href="./shipping.html" className="underline font-bold">{t('pol.shippingLink')}</a></span></p>
+        {cnyNotice() && <p className="flex gap-2 font-bold"><Clock className="w-4 h-4 shrink-0 mt-0.5" /><span>{t('pol.cny')}</span></p>}
+        <label id="co-agree" className={`flex gap-2 items-start rounded-xl p-2 ${state === 'agree' ? 'bg-rose-100 ring-2 ring-rose-400' : 'bg-white/70'}`}>
+          <input type="checkbox" checked={agree} onChange={(e) => { setAgree(e.target.checked); if (state === 'agree') setState('idle'); }} className="mt-0.5 w-4 h-4 accent-orange-600" />
+          <span>{t('pol.agree')} <a href="./terms.html" className="underline font-bold">{t('pol.terms')}</a> · <a href="./returns.html" className="underline font-bold">{t('pol.returns')}</a></span>
+        </label>
+        {state === 'agree' && <p className="text-rose-600 font-bold">{t('pol.mustAgree')}</p>}
       </section>
 
       {state === 'invalid' && <p className="text-xs font-bold text-rose-600 text-center">{t('shop.invalid')}</p>}
@@ -2140,6 +2160,68 @@ function DiscoverTab() {
   );
 }
 
+// =====================================================================
+// المساعدة والتواصل: أسئلة متكررة + رسالة لصاحب المتجر (بتوصل للمكتب)
+// =====================================================================
+const FAQ = ['delivery', 'track', 'customs', 'return', 'damaged', 'pay', 'data'];
+function HelpTab() {
+  const { t, lang, myOrders, go, BackIcon } = useApp();
+  const saved = store.get('mm.address', {}) || {};
+  const [form, setForm] = useState({ kind: 'question', name: saved.name || '', email: saved.email || '', order: myOrders[0]?.number || '', message: '' });
+  const [state, setState] = useState('idle');
+  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
+  const send = async (e) => {
+    e.preventDefault();
+    if (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(form.email.trim()) || form.message.trim().length < 5) { setState('invalid'); return; }
+    if (!SHOP_LIVE) { setState('sent'); return; }
+    setState('sending');
+    try { await postApi('/contact', { ...form, lang }); setState('sent'); } catch (err) { setState(err?.message === 'too many' ? 'many' : 'error'); }
+  };
+  const field = 'w-full rounded-xl border border-zinc-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-orange-400';
+  return (
+    <div className="py-3 space-y-3 animate-fadeIn" data-tab="help">
+      <div className="mx-3 rounded-2xl bg-gradient-to-br from-sky-600 to-indigo-600 p-4 text-white flex items-center gap-3">
+        <button onClick={() => go('account')} aria-label={t('product.back')} className="p-1.5 rounded-full bg-white/20"><BackIcon className="w-4 h-4" /></button>
+        <div><h2 className="text-xl font-black">{t('help.title')}</h2><p className="text-xs text-white/90">{t('help.sub')}</p></div>
+      </div>
+      <section className="mx-3 rounded-2xl bg-white border border-zinc-100 divide-y divide-zinc-100">
+        {FAQ.map((k) => (
+          <details key={k} className="group p-3">
+            <summary className="cursor-pointer list-none flex items-center justify-between gap-2 text-sm font-black text-zinc-900">{t(`faq.${k}.q`)}<ChevronDown className="w-4 h-4 shrink-0 transition group-open:rotate-180" /></summary>
+            <p className="mt-2 text-[13px] leading-relaxed text-zinc-600">{t(`faq.${k}.a`)}</p>
+          </details>
+        ))}
+      </section>
+      <div className="mx-3 grid grid-cols-2 gap-2 text-[12px] font-bold">
+        {[['./returns.html', 'pol.returns'], ['./shipping.html', 'pol.shippingLink'], ['./terms.html', 'pol.terms'], ['./privacy.html', 'footer.privacy']].map(([h, k]) => (
+          <a key={h} href={h} className="rounded-xl bg-white border border-zinc-100 px-3 py-2.5 text-zinc-700 flex items-center justify-between">{t(k)}<ExternalLink className="w-3.5 h-3.5" /></a>
+        ))}
+      </div>
+      <form onSubmit={send} className="mx-3 rounded-2xl bg-white border border-zinc-100 p-3 space-y-2.5" id="help-form">
+        <h3 className="text-sm font-black text-zinc-900">{t('help.contact')}</h3>
+        {state === 'sent' ? (
+          <p className="rounded-xl bg-emerald-50 border border-emerald-200 p-3 text-sm font-bold text-emerald-700 flex gap-2"><Check className="w-5 h-5 shrink-0" />{t('help.sent')}</p>
+        ) : (
+          <>
+            <select value={form.kind} onChange={set('kind')} className={field} aria-label={t('help.kind')}>
+              {['question', 'return', 'late', 'delete', 'other'].map((k) => <option key={k} value={k}>{t(`help.kind.${k}`)}</option>)}
+            </select>
+            <input value={form.name} onChange={set('name')} maxLength={80} placeholder={t('shop.name')} autoComplete="name" className={field} />
+            <input value={form.email} onChange={set('email')} maxLength={120} placeholder={t('shop.email')} type="email" autoComplete="email" dir="ltr" className={field} />
+            <input value={form.order} onChange={set('order')} maxLength={40} placeholder={t('help.order')} dir="ltr" className={field} />
+            <textarea value={form.message} onChange={set('message')} maxLength={1500} rows={4} placeholder={t('help.message')} className={field} />
+            {state === 'invalid' && <p className="text-xs font-bold text-rose-600">{t('help.invalid')}</p>}
+            {state === 'error' && <p className="text-xs font-bold text-rose-600">{t('shop.error')}</p>}
+            {state === 'many' && <p className="text-xs font-bold text-rose-600">{t('help.many')}</p>}
+            <button type="submit" disabled={state === 'sending'} className="w-full py-3 rounded-xl bg-gradient-to-r from-orange-600 to-rose-600 text-white font-black text-sm">{state === 'sending' ? '…' : t('help.send')}</button>
+            <p className="text-[11px] text-zinc-500">{t('help.ai')}</p>
+          </>
+        )}
+      </form>
+    </div>
+  );
+}
+
 function OrderDoneTab() {
   const { t, orderDone, go } = useApp();
   return (
@@ -2273,7 +2355,7 @@ function AccountTab() {
         <div className="grid grid-cols-4 gap-1">
           {tile(Wand2, t('nav.advisor'), () => go('advisor'), 0)}
           {tile(Globe, t('settings.language'), () => go('settings'), 0)}
-          {tile(Users, t('footer.about'), () => { location.href = './about.html'; }, 0)}
+          {tile(LifeBuoy, t('help.title'), () => go('help'), 0)}
           {tile(ShieldCheck, t('footer.privacy'), () => { location.href = './privacy.html'; }, 0)}
         </div>
       </section>
@@ -2778,6 +2860,10 @@ function SettingsTab() {
 
       {group(
         <React.Fragment key="sh">{row(t('set.share'), '', shareApp)}</React.Fragment>,
+        <React.Fragment key="hl">{row(t('help.title'), '', () => go('help'))}</React.Fragment>,
+        <React.Fragment key="rt">{row(t('pol.returns'), '', () => { location.href = './returns.html'; })}</React.Fragment>,
+        <React.Fragment key="sp">{row(t('pol.shippingLink'), '', () => { location.href = './shipping.html'; })}</React.Fragment>,
+        <React.Fragment key="tm">{row(t('pol.terms'), '', () => { location.href = './terms.html'; })}</React.Fragment>,
         <React.Fragment key="p">{row(t('footer.privacy'), '', () => { location.href = './privacy.html'; })}</React.Fragment>,
         <React.Fragment key="ab">{row(t('footer.about'), '', () => { location.href = './about.html'; })}</React.Fragment>,
         <React.Fragment key="v">{row(t('settings.version'), APP_VERSION, () => {}, { noArrow: true, ltr: true })}</React.Fragment>
@@ -2949,7 +3035,7 @@ export default function App() {
   const nameOf = (p) => p.names?.[lang] || p.names?.en || '';
 
   // --- الحالة ---
-  const [tab, setTab] = useState('store');
+  const [tab, setTab] = useState(() => { try { return new URLSearchParams(location.search).get('page') === 'help' ? 'help' : 'store'; } catch { return 'store'; } });
   const [category, setCategory] = useState('all');
   const [selected, setSelected] = useState(null);
   // المفضلة بتنحفظ كمنتجات كاملة (عشان منتجات البحث المباشر كمان تضل محفوظة)
@@ -3399,6 +3485,7 @@ export default function App() {
               {tab === 'rewards' && <RewardsTab />}
               {tab === 'under' && <UnderTab />}
               {tab === 'discover' && <DiscoverTab />}
+              {tab === 'help' && <HelpTab />}
               {tab === 'favorites' && <FavoritesTab />}
               {tab === 'settings' && <SettingsTab />}
               {tab === 'box' && <GiftBoxTab />}

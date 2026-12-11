@@ -3,10 +3,37 @@
 // paid    → بيفتح الطلبية بعلي إكسبريس → ordered (بتستنى دفعك بعلي إكسبريس)
 // ordered → بيتابع: دفعت؟ انشحنت؟ → shipped + رقم التتبع → delivered
 // =====================================================================
-import { placeSupplierOrder, supplierOrderStatus } from './supplier.js';
+import { placeSupplierOrder, supplierOrderStatus, lookupProduct } from './supplier.js';
 import { hasCJ, placeCJOrder, cjOrderStatus } from './cj.js';
 
 const MAX_TRIES = 6;
+const DAY = 86_400_000;
+export const BIG_ORDER = 1500;   // ₪ — طلبية أكبر من هيك بتستنى موافقتك
+const PRICE_JUMP = 0.15;         // سعر المورد طلع أكثر من 15%؟ بتستنى موافقتك
+const MIN_NET = 3;               // أقل ربح مقبول وقت الشراء (بعد عمولة PayPal)
+
+// زر الإيقاف: صاحب المتجر بيقدر يوقّف الطلب الأوتوماتيكي من المكتب
+export const deskPaused = async (env) => (await env.ORDERS.get('desk:paused')) === '1';
+
+// فحص الربح قبل الشراء: السعر عند علي إكسبريس هلأ مقابل اللي انحسب وقت الدفع
+async function priceCheck(env, order, aeItems) {
+  let now = 0; let then = 0;
+  for (const it of aeItems) {
+    let p;
+    try { p = await lookupProduct(env, String(it.id), order.customer?.country || 'IL'); }
+    catch { return { ok: true }; } // علي إكسبريس مش راد هلأ: ما منوقّف الطلبية بسبب خلل عندهم
+    if (!p) return { ok: true };
+    const sku = (p.skus || []).find((k) => String(k.id) === String(it.sku)) || (p.skus || [])[0];
+    if (!sku) return { ok: false, reason: 'gone' };            // المنتج انشال أو خلص
+    if (sku.stock !== undefined && sku.stock < it.qty) return { ok: false, reason: 'stock' };
+    now += sku.price * it.qty; then += (Number(it.cost) || sku.price) * it.qty;
+  }
+  const revenue = aeItems.reduce((x, i) => x + i.unit * i.qty, 0) - (order.discount || 0) * (aeItems.length / Math.max(1, order.items.length));
+  const net = revenue * (1 - 0.044) - 1.2 - now;
+  if (then > 0 && now > then * (1 + PRICE_JUMP)) return { ok: false, reason: 'price', now: Number(now.toFixed(2)), then: Number(then.toFixed(2)), net: Number(net.toFixed(2)) };
+  if (net < MIN_NET) return { ok: false, reason: 'loss', now: Number(now.toFixed(2)), then: Number(then.toFixed(2)), net: Number(net.toFixed(2)) };
+  return { ok: true };
+}
 
 async function save(env, order) {
   order.updatedAt = new Date().toISOString();
@@ -21,6 +48,14 @@ export async function placeNow(env, order) {
   const aeDone = !aeItems.length || order.aeOrders?.length;
   const cjDone = !cjItems.length || order.cjOrder?.id;
   if (order.status !== 'paid' || (aeDone && cjDone) || (order.aeTries || 0) >= MAX_TRIES) return order;
+  // طلبية موقوفة (احتيال محتمل، مبلغ كبير، سعر طلع) بتستنى موافقتك — ما منشتري
+  if (order.hold && !order.approved) return order;
+  if (await deskPaused(env)) { if (order.hold !== 'paused') { order.hold = 'paused'; await save(env, order); } return order; }
+  if (order.hold === 'paused') { delete order.hold; }
+  if (!aeDone && !order.approved) {
+    const check = await priceCheck(env, order, aeItems).catch(() => ({ ok: true }));
+    if (!check.ok) { order.hold = check.reason; order.holdInfo = check; await save(env, order); return order; }
+  }
   const errors = [];
   // علي إكسبريس: بتنفتح وبتستنى كبسة دفع منك
   if (!aeDone) {
@@ -66,6 +101,11 @@ async function follow(env, order) {
       if (order.aeState !== status) { order.aeState = status; changed = true; }
     } catch { /* المرة الجاية */ }
   }
+  // متأخرة: انطلبت وما انشحنت 10 أيام، أو انشحنت وما وصلت 35 يوم → تنبيه بالمكتب
+  const since = (iso) => (iso ? Date.now() - Date.parse(iso) : 0);
+  const late = order.status === 'ordered' && since(order.orderedAt) > 10 * DAY ? 'noShip'
+    : order.status === 'shipped' && since(order.shippedAt) > 35 * DAY ? 'slow' : '';
+  if ((order.late || '') !== late) { order.late = late; changed = true; }
   if (changed) await save(env, order);
 }
 
@@ -84,7 +124,7 @@ export async function runOrderDesk(env) {
     const order = JSON.parse(await env.ORDERS.get(`order:${number}`) || 'null');
     if (!order) { await env.ORDERS.delete(`open:${number}`); continue; }
     if (!['paid', 'ordered', 'shipped'].includes(order.status)) { await env.ORDERS.delete(`open:${number}`); continue; }
-    if (order.status === 'paid') await placeNow(env, order);
+    if (order.status === 'paid') { if (!order.hold || order.hold === 'paused' || order.approved) await placeNow(env, order); }
     else if (order.status === 'ordered' || order.status === 'shipped') await follow(env, order);
   }
 }

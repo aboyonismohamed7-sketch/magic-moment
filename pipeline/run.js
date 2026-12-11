@@ -254,7 +254,11 @@ async function main() {
     requested.push(...mine);
   }
   const requestedIds = new Set(requested.map((k) => k.id));
-  let kept = Object.values(byCat).flatMap((list) => list.filter((k) => !requestedIds.has(k.id)).sort((a, b) => b.sales - a.sales).slice(0, QUALITY.perCategory));
+  // الأفضل أولاً: تقييم عالي جداً ومبيعات كثيرة (زي التعليمات: ~4.7 نجوم و500 طلب) قبل الباقي
+  const premium = (k) => k.positive >= QUALITY.premiumPositiveRate && k.sales >= QUALITY.premiumSales;
+  let kept = Object.values(byCat).flatMap((list) => list.filter((k) => !requestedIds.has(k.id))
+    .sort((a, b) => (premium(b) - premium(a)) || (b.sales - a.sales)).slice(0, QUALITY.perCategory));
+  E.curator.log('premium', { count: kept.filter(premium).length });
   kept = [...requested, ...kept.sort((a, b) => b.sales - a.sales).slice(0, QUALITY.maxTotal)];
   E.curator.log('kept', { kept: kept.length, rejected });
   E.curator.done(kept.length);
