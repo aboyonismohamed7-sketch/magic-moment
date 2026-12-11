@@ -219,6 +219,9 @@ jobs:
           body=$(jq -n --arg id "$wid" --arg sku "$sku" '{items:[{id:$id, sku:$sku, qty:1}], customer:{name:"Test Buyer", email:"test@example.com", phone:"0500000000", country:"IL", city:"Haifa", address:"Test Street 1", zip:"3100000"}, lang:"en"}')
           co=$(curl -s -m 60 -X POST -H "Origin: https://aboyonismohamed7-sketch.github.io" -H "Content-Type: application/json" --data "$body" "https://magic-moment-api.lumi-shop.workers.dev/checkout")
           echo "::notice title=checkout-check::$(echo "$co" | jq -c '{error, number, paypal: ((.approveUrl // "") | test("sandbox.paypal.com"))}')"
+          # الطلبية التجريبية ما بتضل بالمكتب
+          cl=$(curl -s -m 60 -X POST -H "Authorization: Bearer $ORDERS_ADMIN_TOKEN" -H "Origin: https://aboyonismohamed7-sketch.github.io" "https://magic-moment-api.lumi-shop.workers.dev/admin/clean-tests")
+          echo "::notice title=clean-tests::$(echo "$cl" | jq -c .)"
           for w in %D8%B3%D8%A7%D8%B9%D8%A9 %D7%90%D7%95%D7%96%D7%A0%D7%99%D7%95%D7%AA; do
             n=$(curl -s -m 40 -H "Origin: https://aboyonismohamed7-sketch.github.io" "https://magic-moment-api.lumi-shop.workers.dev/products?q=$w&to=IL" | jq '.products | length' 2>/dev/null || echo "?")
             echo "::notice title=search-check::$(printf '%b' "${w//%/\\x}") -> products=$n"

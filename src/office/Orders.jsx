@@ -27,6 +27,7 @@ export default function Orders({ t, fmtDate, locale, pin = '' }) {
   const [orders, setOrders] = useState(null);
   const [state, setState] = useState('idle');
   const [tracking, setTracking] = useState({});
+  const [showUnpaid, setShowUnpaid] = useState(false);
   const money = (n) => { try { return new Intl.NumberFormat(locale, { style: 'currency', currency: 'ILS' }).format(n); } catch { return `${n} ILS`; } };
 
   const load = async (tok = token) => {
@@ -97,7 +98,10 @@ export default function Orders({ t, fmtDate, locale, pin = '' }) {
     );
   }
 
-  const list = orders || [];
+  // الطلبيات اللي ما اندفعت (زبون فتح الدفع وما كمّل، أو فحص تلقائي) مخفية إلا إذا طلبتها
+  const all = orders || [];
+  const unpaid = all.filter((o) => o.status === 'pending');
+  const list = showUnpaid ? all : all.filter((o) => o.status !== 'pending');
   const active = list.filter((o) => ['paid', 'ordered', 'shipped'].includes(o.status));
   return (
     <div className="space-y-3">
@@ -107,6 +111,11 @@ export default function Orders({ t, fmtDate, locale, pin = '' }) {
       </div>
       <p className="text-xs text-zinc-400">{t('orders.active', { n: active.length })}</p>
       {state === 'error' && <p className="text-xs text-rose-400">{t('orders.error')}</p>}
+      {unpaid.length > 0 && (
+        <button onClick={() => setShowUnpaid((v) => !v)} className="w-full py-2 rounded-xl border border-zinc-700 text-xs font-bold text-zinc-300">
+          {showUnpaid ? t('orders.hideUnpaid') : t('orders.showUnpaid', { n: unpaid.length })}
+        </button>
+      )}
       {list.length === 0 && <p className="text-sm text-zinc-400 text-center py-8">{t('orders.none')}</p>}
       {list.map((o) => (
         <article key={o.number} className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-3 space-y-2.5">

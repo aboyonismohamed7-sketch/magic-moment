@@ -443,6 +443,20 @@ export async function handleShop(request, env, path, reply) {
       return reply({ counts, late, noTracking, highValue, total: orders.length, revenue: Number(revenue.toFixed(2)), profit: Number(profit.toFixed(2)),
         monthOrders: thisMonth.length, monthRevenue: Number(thisMonth.reduce((x, o) => x + o.total, 0).toFixed(2)), ids: orders.map((o) => o.number) });
     }
+    // مسح طلبيات الفحص التلقائي (Test Buyer) — بس اللي لسا ما اندفعت
+    if (path === '/admin/clean-tests' && request.method === 'POST') {
+      let removed = 0; let cursor;
+      for (let i = 0; i < 10; i++) {
+        const page = await env.ORDERS.list({ prefix: 'order:', limit: 1000, cursor });
+        for (const k of page.keys) {
+          const o = JSON.parse(await env.ORDERS.get(k.name) || 'null');
+          if (o && o.status === 'pending' && o.customer?.email === 'test@example.com' && o.customer?.name === 'Test Buyer') { await env.ORDERS.delete(k.name); removed += 1; }
+        }
+        if (page.list_complete) break;
+        cursor = page.cursor;
+      }
+      return reply({ removed });
+    }
     if (path === '/admin/order' && request.method === 'POST') {
       const body = await request.json().catch(() => null);
       const number = clean(body?.number, 40);
