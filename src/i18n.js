@@ -22,6 +22,8 @@ export const LANGS = {
 
 export const STRINGS = {
   ar: {
+    'fy.title': "بنفكر فيك 💭",
+    'fy.because': "لأنك مهتم بـ: {x}",
     'cart.goesWith': "بيلبق معو 🧩",
     'shop.payCard': "ادفع ببطاقة ائتمان",
     'shop.cardsNote': "الدفع بالبطاقة آمن عبر PayPal — بدون ما تفتح حساب. فيزا، ماستركارد، أمريكان إكسبرس وغيرها.",
@@ -437,6 +439,8 @@ export const STRINGS = {
   },
 
   he: {
+    'fy.title': "חשבנו עליך 💭",
+    'fy.because': "כי התעניינת ב: {x}",
     'cart.goesWith': "מתאים לזה 🧩",
     'shop.payCard': "תשלום בכרטיס אשראי",
     'shop.cardsNote': "התשלום בכרטיס מאובטח דרך PayPal — בלי לפתוח חשבון. ויזה, מאסטרקארד, אמריקן אקספרס ועוד.",
@@ -852,6 +856,8 @@ export const STRINGS = {
   },
 
   en: {
+    'fy.title': "Picked for you 💭",
+    'fy.because': "Because you looked at: {x}",
     'cart.goesWith': "Goes well with it 🧩",
     'shop.payCard': "Pay with credit card",
     'shop.cardsNote': "Card payments are secured by PayPal — no account needed. Visa, Mastercard, American Express and more.",

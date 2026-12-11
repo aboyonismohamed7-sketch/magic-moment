@@ -360,6 +360,8 @@ function ProductDetail({ p }) {
   const boxed = inBox(p);
   const off = discountOf(p);
   const fav = favorites.includes(p.id);
+  // قعد على المنتج أكثر من 8 ثواني؟ يعني عاجبه — التطبيق بيتعلّم
+  useEffect(() => { const id = setTimeout(() => learn('dwell', p), 8000); return () => clearTimeout(id); }, [p.id]); // eslint-disable-line react-hooks/exhaustive-deps
   // البحث بيجيب صورة وحدة، فلما الزبون يفتح المنتج بنجيب كل صوره + ألوانه ومقاساته
   const baseId = String(p.pid || p.id);
   useEffect(() => {
@@ -807,14 +809,73 @@ function bestFirst(list, seed = 0.5, spread = 0.25) {
 // اهتمامات الزبون (بحثه، اللي فتحه، المفضلة والسلة) — كله على تلفونه بس
 const wordsOf = (t) => String(t || '').toLowerCase().replace(/[^\p{L}\p{N}\s-]/gu, ' ').split(/\s+/).filter((w) => w.length > 1 && !/^\d+$/.test(w));
 const shortName = (p, n = 3) => String(p?.names?.en || '').replace(/[^\w\s-]/g, ' ').split(/\s+/).filter((w) => w.length > 2 && !/^\d+$/.test(w)).slice(0, n).join(' ');
+// =====================================================================
+// "بيحس فيك": ملف ذوق الزبون (على تلفونه بس، ما بيطلع لأي سيرفر)
+// كل حركة إلها وزن: فتح منتج 1، قعد عليه أكثر من 8 ثواني 2، بحث 2، مفضلة 3، سلة 4، شراء 6
+// والوزن بيخفّ مع الوقت (نص قيمته كل أسبوع) — فالتطبيق بيلحق شو بيفكر فيه الزبون هلأ
+// =====================================================================
+const PROFILE_KEY = 'mm.profile';
+const HALF_LIFE = 7 * 864e5;
+const readProfile = () => { const p = store.get(PROFILE_KEY, null); return p && typeof p === 'object' && p.terms ? p : { terms: {}, cats: {}, prices: [] }; };
+const decayed = (e, now = Date.now()) => (e?.w || 0) * 0.5 ** ((now - (e?.t || now)) / HALF_LIFE);
+const profileListeners = new Set();
+// "نوع" المنتج من اسمه الإنجليزي: "Li-Ning Men's Running Shoes RED HARE" ← "running shoes"
+const PRODUCT_TYPES = /\b(shoes|sneakers|boots|sandals|slippers|watch|earbuds|earphones|headphones|headset|speaker|projector|drone|camera|lamp|light|lights|strip|bag|handbag|backpack|wallet|dress|skirt|blouse|shirt|t-shirt|hoodie|jacket|coat|sweater|pants|jeans|shorts|leggings|pajamas|necklace|bracelet|earrings|ring|perfume|palette|lipstick|brush|mirror|toy|toys|doll|blocks|puzzle|gamepad|controller|keyboard|mouse|tablet|phone case|case|charger|cable|holder|stand|organizer|bottle|mug|cup|knife|pan|pot|blanket|pillow|curtain|rug|sticker|stickers|mat|tent|chair|table|shelf|frame|printer|massager|humidifier|clock|vase|candle)\b/i;
+function typeOfProduct(en) {
+  const name = String(en || '');
+  if (!name || /[\u0590-\u06FF]/.test(name)) return '';
+  const m = name.match(PRODUCT_TYPES);
+  if (!m) return name.replace(/[^\w\s-]/g, ' ').split(/\s+/).filter((w) => w.length > 2 && /^[a-z]/.test(w)).slice(0, 2).join(' ').toLowerCase();
+  const before = name.slice(0, m.index).replace(/[^\w\s-]/g, ' ').trim().split(/\s+/).pop() || '';
+  const lead = /^[a-z]{3,}$/i.test(before) && !/^(for|with|and|men|women|mens|womens|kids|the|new|pcs)$/i.test(before) && before === before.toLowerCase() || /^(smart|running|wireless|mini|led|gaming|sports|winter|leather|baby|car|kitchen|makeup)$/i.test(before) ? `${before.toLowerCase()} ` : '';
+  return `${lead}${m[1].toLowerCase()}`;
+}
+function learn(kind, p, termOverride) {
+  const W = { view: 1, dwell: 2, search: 2, fav: 3, cart: 4, buy: 6 }[kind] || 1;
+  const prof = readProfile(); const now = Date.now();
+  const add = (bag, key, label, w) => {
+    if (!key || key.length < 3) return;
+    const k = key.toLowerCase().slice(0, 60);
+    bag[k] = { w: decayed(bag[k], now) + w, t: now, label: (label || bag[k]?.label || key).slice(0, 40) };
+  };
+  if (termOverride) add(prof.terms, termOverride, termOverride, W);
+  if (p) {
+    const key = p.term || typeOfProduct(p.names?.en);
+    const L = store.get('mm.lang', 'he');
+    // الاسم بلغة الزبون بدون الماركة (حروف لاتينية) — "נעלי ריצה" مش "Li-Ning"
+    const localWords = wordsOf(p.names?.[L] || '').filter((w) => L === 'en' || !/[a-z]/.test(w));
+    const label = (localWords.length ? localWords : wordsOf(key)).slice(0, 2).join(' ');
+    add(prof.terms, key, label, W);
+    if (p.category && p.category !== 'accessories') add(prof.cats, p.category, p.category, W);
+    if (p.price > 0 && kind !== 'search') prof.prices = [...(prof.prices || []), p.price].slice(-30);
+  }
+  // بنحتفظ بأقوى 40 اهتمام بس
+  prof.terms = Object.fromEntries(Object.entries(prof.terms).sort((a, b) => decayed(b[1], now) - decayed(a[1], now)).slice(0, 40));
+  store.set(PROFILE_KEY, prof);
+  profileListeners.forEach((f) => f());
+}
+function useProfile() {
+  const [v, setV] = useState(0);
+  useEffect(() => { const f = () => setV((x) => x + 1); profileListeners.add(f); return () => profileListeners.delete(f); }, []);
+  return useMemo(() => {
+    const prof = readProfile(); const now = Date.now();
+    const top = Object.entries(prof.terms).map(([k, e]) => ({ term: k, label: e.label, w: decayed(e, now) })).filter((x) => x.w > 0.4).sort((a, b) => b.w - a.w);
+    const prices = [...(prof.prices || [])].sort((a, b) => a - b);
+    const mid = prices.length >= 3 ? prices[Math.floor(prices.length / 2)] : 0;
+    const cats = Object.fromEntries(Object.entries(prof.cats || {}).map(([k, e]) => [k, decayed(e, now)]));
+    return { top, mid, cats };
+  }, [v]);
+}
+
 function useInterests(recentOverride) {
   const { history, favItems, boxItems } = useApp();
+  const profile = useProfile();
   return useMemo(() => {
     const recent = recentOverride || (store.get('mm.searches', []) || []).filter((x) => typeof x === 'string').slice(0, 5);
     const seen = new Set();
-    return [...recent, ...[...boxItems, ...favItems, ...history].slice(0, 12).map((p) => shortName(p))]
+    return [...profile.top.slice(0, 6).map((x) => x.term), ...recent, ...[...boxItems, ...favItems, ...history].slice(0, 12).map((p) => shortName(p))]
       .map((x) => x.trim()).filter((x) => x.length > 2 && !seen.has(x.toLowerCase()) && seen.add(x.toLowerCase())).slice(0, 10);
-  }, [recentOverride, history, favItems, boxItems]);
+  }, [recentOverride, history, favItems, boxItems, profile]);
 }
 const BEST_TERMS = ['best seller', 'hot sale', 'top rated', 'gift ideas'];
 const DEAL_TERMS = ['clearance sale', 'flash deal', 'big sale', 'discount gadgets', 'sale women', 'sale men'];
@@ -972,6 +1033,44 @@ function MoreToLove({ exclude = [] }) {
   const local = useMemo(() => bestFirst(products, seed, 0.5), [products, seed]);
   const terms = useMemo(() => [...interests.slice(0, 5), ...HOT_TERMS], [interests]);
   return <EndlessGrid title={t('home.moreToLove')} local={local} terms={terms} exclude={exclude} />;
+}
+
+// "بنفكر فيك": شريط بأول الصفحة الرئيسية — منتجات حسب شو الزبون عم يفكر فيه هلأ (مع السبب)
+function ForYou() {
+  const { t, products, openProduct, nameOf, fmtPrice } = useApp();
+  const profile = useProfile();
+  const top = profile.top.slice(0, 3);
+  const terms = useMemo(() => top.map((x) => x.term), [top.map((x) => x.term).join('|')]); // eslint-disable-line react-hooks/exhaustive-deps
+  const local = useMemo(() => {
+    if (!terms.length) return [];
+    const scoreOf = (p) => {
+      const n = `${p.names?.en || ''} ${nameOf(p)}`.toLowerCase();
+      let sc = 0;
+      top.forEach((x, i) => { if (x.term.split(' ').every((w) => n.includes(w)) || (x.label && x.label.split(' ').every((w) => n.includes(w)))) sc += (3 - i) * x.w; });
+      sc += (profile.cats[p.category] || 0) * 0.3;
+      // ميزانيته: منتجات قريبة من الأسعار اللي بيتفرّج عليها
+      if (profile.mid && p.price > 0) sc *= p.price <= profile.mid * 2.2 && p.price >= profile.mid * 0.35 ? 1.25 : 0.8;
+      return sc;
+    };
+    return products.map((p) => [scoreOf(p), p]).filter(([sc]) => sc > 0).sort((a, b) => b[0] - a[0]).slice(0, 60).map((x) => x[1]);
+  }, [terms, products, profile]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!terms.length) return null;
+  return (
+    <section className="mx-3 rounded-2xl bg-gradient-to-br from-violet-50 to-rose-50 p-3 shadow-[0_1px_3px_rgba(0,0,0,.05)] space-y-2" data-foryou>
+      <div className="flex items-center gap-2">
+        <Sparkles className="w-5 h-5 text-violet-600" />
+        <h2 className="flex-1 text-base font-black text-zinc-900">{t('fy.title')}</h2>
+      </div>
+      <p className="text-[11px] font-bold text-violet-700 truncate">{t('fy.because', { x: top.map((x) => x.label).join(' · ') })}</p>
+      <EndlessRow className="-mx-1 px-1" local={local} terms={terms} sort="" resetKey={terms.join('|')} render={(p) => (
+        <button key={p.id} onClick={() => openProduct(p)} className="shrink-0 w-28 text-start">
+          <span className="block aspect-square rounded-xl overflow-hidden bg-white"><ProductImage product={p} alt={nameOf(p)} className="w-full h-full !rounded-none" /></span>
+          <span className="block text-[13px] font-black text-rose-600 mt-1">{fmtPrice(p.price, p.currency)}</span>
+          <span className="block text-[10px] text-zinc-500 truncate">{nameOf(p)}</span>
+        </button>
+      )} />
+    </section>
+  );
 }
 
 // عرض المنتجات بعمودين متدرّجين (زي "More to love" بعلي إكسبريس)
@@ -1500,11 +1599,12 @@ function StoreTab() {
 
   // الصفحة الرئيسية بتمتلي لحالها بمنتجات زي اللي بيفكر فيها الزبون، بدون أقسام أو عناوين
   const interests = useInterests(recent);
+  const profile = useProfile();
   const likedCats = useMemo(() => {
-    const c = {};
+    const c = { ...profile.cats };
     for (const p of [...boxItems, ...favItems, ...history].slice(0, 30)) c[p.category] = (c[p.category] || 0) + 1;
     return c;
-  }, [history, favItems, boxItems]);
+  }, [history, favItems, boxItems, profile]);
   const localMatches = useMemo(() => {
     // البحث بيروح لعلي إكسبريس (نتايج حسب الصلة زي موقعهم). بدون اتصال: بحث محلي بكلمات كاملة
     if (q && API_URL) return [];
@@ -1695,6 +1795,7 @@ function StoreTab() {
           </span>
         </div>
       )}
+      {!q && category === 'all' && <ForYou />}
       {!q && category === 'all' && bestToday.length > 0 && (
         <section className="mx-3 rounded-2xl bg-white p-3 shadow-[0_1px_3px_rgba(0,0,0,.05)] space-y-2">
           <div className="flex items-center gap-2">
@@ -3355,7 +3456,7 @@ export default function App() {
   const searchInput = useRef(null);
   // شاشة البحث بتتسكّر لحالها لما الزبون يروح لصفحة ثانية أو يفتح منتج
   useEffect(() => { if (tab !== 'store' || selected) setSearchOpen(false); }, [tab, selected]);
-  const runSearch = (v) => { const term = String(v || '').trim().slice(0, 80); setQueryInput(term); setQuery(term); saveSearch(term); setSearchOpen(false); searchInput.current?.blur(); go('store'); };
+  const runSearch = (v) => { const term = String(v || '').trim().slice(0, 80); if (term.length > 2) learn('search', null, term); setQueryInput(term); setQuery(term); saveSearch(term); setSearchOpen(false); searchInput.current?.blur(); go('store'); };
   const [installEvent, setInstallEvent] = useState(null);
   const [toast, setToast] = useState(null);
   const [uploadedImage, setUploadedImage] = useState(null);
@@ -3397,6 +3498,7 @@ export default function App() {
 
   const toggleFavorite = (product) => {
     const has = favorites.includes(product.id);
+    if (!has) learn('fav', product);
     showToast(t(has ? 'toast.removed' : 'toast.saved'));
     setFavItems((prev) => has ? prev.filter((x) => x.id !== product.id) : [...prev, product].slice(-200));
   };
@@ -3408,6 +3510,7 @@ export default function App() {
     if (boxItems.length >= BOX_MAX) { showToast(t('box.full')); return; }
     const safe = sanitizeProduct(p);
     if (!safe) return;
+    learn('cart', p);
     setBoxItems((prev) => [...prev, safe]);
     showToast(t('box.added'));
   };
@@ -3425,6 +3528,7 @@ export default function App() {
     if (boxItems.length >= BOX_MAX) { showToast(t('box.full')); return; }
     const safe = sanitizeProduct(p);
     if (!safe) return;
+    learn('cart', p);
     setBoxItems((prev) => [...prev, safe]);
     if (!quiet) showToast(t('shop.added'));
   };
@@ -3486,6 +3590,7 @@ export default function App() {
   const clearHistory = () => setHistory([]);
   const openProduct = (p) => {
     setSelected(p);
+    learn('view', p);
     const safe = sanitizeProduct(p);
     if (safe) setHistory((h) => [safe, ...h.filter((x) => x.id !== safe.id)].slice(0, 40));
     window.scrollTo?.({ top: 0 });
