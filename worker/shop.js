@@ -387,6 +387,30 @@ export async function handleShop(request, env, path, reply) {
       await new Promise((r) => setTimeout(r, 800));
       return reply({ error: 'unauthorized' }, 401);
     }
+    // صور سينمائية بالذكاء الاصطناعي لإعلانات لومي (للمكتب والفريق بس)
+    if (path === '/admin/ai-image' && request.method === 'POST') {
+      const body = await request.json().catch(() => null);
+      const prompt = clean(body?.prompt || '', 1500);
+      const MODELS = ['@cf/leonardo/lucid-origin', '@cf/leonardo/phoenix-1.0', '@cf/black-forest-labs/flux-1-schnell'];
+      const model = MODELS.includes(body?.model) ? body.model : MODELS[0];
+      if (!prompt || !env.AI) return reply({ error: 'prompt' }, 400);
+      const w = Math.min(1920, Math.max(512, Number(body?.width) || 1088));
+      const h = Math.min(1920, Math.max(512, Number(body?.height) || 1920));
+      const input = model.includes('flux-1-schnell') ? { prompt, steps: 8 }
+        : model.includes('phoenix') ? { prompt, width: w, height: h, num_steps: 25 }
+          : { prompt, width: w, height: h, steps: 30, guidance: 4.5 };
+      try {
+        const out = await env.AI.run(model, input);
+        if (out?.image) return reply({ model, image: out.image });
+        const buf = out instanceof ReadableStream ? await new Response(out).arrayBuffer() : out instanceof ArrayBuffer ? out : null;
+        if (!buf) return reply({ error: 'empty', model }, 502);
+        let bin = ''; const u = new Uint8Array(buf);
+        for (let i = 0; i < u.length; i += 0x8000) bin += String.fromCharCode(...u.subarray(i, i + 0x8000));
+        return reply({ model, image: btoa(bin) });
+      } catch (e) {
+        return reply({ error: String(e?.message || e).slice(0, 200), model }, 502);
+      }
+    }
     if (path === '/admin/orders' && request.method === 'GET') {
       // الأحدث أولاً (بنقرأ كل الأسماء وبناخد آخر 200)
       const names = [];

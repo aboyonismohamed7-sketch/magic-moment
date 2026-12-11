@@ -7,37 +7,25 @@ permissions:
 jobs:
   images:
     runs-on: ubuntu-latest
-    env:
-      CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      ACC: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || '43875978fcd2224bfaf1b878ee12a4af' }}
     steps:
       - uses: actions/checkout@v4
-      - name: generate
+      - name: generate (through the Lumi worker's AI)
+        env:
+          OWN: ${{ secrets.ORDERS_ADMIN_TOKEN }}
+          ADMIN_PIN: ${{ secrets.NEW_ADMIN_PIN || secrets.ADMIN_PIN }}
         run: |
+          if [ -n "$OWN" ]; then tok="$OWN"; else tok=$(node -e "process.stdout.write(require('crypto').pbkdf2Sync(process.env.ADMIN_PIN, 'lumi-orders-v2', 300000, 32, 'sha256').toString('hex'))"); fi
+          echo "::add-mask::$tok"
           mkdir -p out
-          api="https://api.cloudflare.com/client/v4/accounts/$ACC/ai/run"
+          A="https://magic-moment-api.lumi-shop.workers.dev/admin/ai-image"
           jq -c '.[]' media/prompts.json | while read -r row; do
             id=$(echo "$row" | jq -r .id); prompt=$(echo "$row" | jq -r .prompt)
-            ok=0
-            # 1) Leonardo Lucid Origin (طولي 9:16)
-            body=$(jq -nc --arg p "$prompt" '{prompt:$p, width:1088, height:1920, steps:30, guidance:4.5}')
-            code=$(curl -s -o r.bin -w '%{http_code}' -X POST -H "Authorization: Bearer $CF_TOKEN" -H "Content-Type: application/json" --data "$body" "$api/@cf/leonardo/lucid-origin")
-            if [ "$code" = 200 ]; then
-              if jq -e .result.image r.bin >/dev/null 2>&1; then jq -r .result.image r.bin | base64 -d > "out/$id.jpg"; ok=1; fi
-            fi
-            echo "::notice title=$id::lucid-origin http=$code ok=$ok $(head -c 200 r.bin | tr -d '\n' | grep -o '"message":"[^"]*"' | head -1)"
-            # 2) Phoenix
-            if [ $ok = 0 ]; then
-              code=$(curl -s -o r.bin -w '%{http_code}' -X POST -H "Authorization: Bearer $CF_TOKEN" -H "Content-Type: application/json" --data "$(jq -nc --arg p "$prompt" '{prompt:$p, width:1088, height:1920, num_steps:25}')" "$api/@cf/leonardo/phoenix-1.0")
-              if [ "$code" = 200 ] && file r.bin | grep -qiE 'image|JPEG|PNG'; then cp r.bin "out/$id.jpg"; ok=1; fi
-              echo "::notice title=$id::phoenix http=$code ok=$ok"
-            fi
-            # 3) FLUX schnell (مربّع)
-            if [ $ok = 0 ]; then
-              code=$(curl -s -o r.bin -w '%{http_code}' -X POST -H "Authorization: Bearer $CF_TOKEN" -H "Content-Type: application/json" --data "$(jq -nc --arg p "$prompt" '{prompt:$p, steps:8}')" "$api/@cf/black-forest-labs/flux-1-schnell")
-              if [ "$code" = 200 ] && jq -e .result.image r.bin >/dev/null 2>&1; then jq -r .result.image r.bin | base64 -d > "out/$id.jpg"; ok=1; fi
-              echo "::notice title=$id::flux http=$code ok=$ok $(head -c 200 r.bin | tr -d '\n' | grep -o '"message":"[^"]*"' | head -1)"
-            fi
+            for model in @cf/leonardo/lucid-origin @cf/leonardo/phoenix-1.0 @cf/black-forest-labs/flux-1-schnell; do
+              code=$(curl -s -m 120 -o r.json -w '%{http_code}' -X POST -H "Authorization: Bearer $tok" -H "Origin: https://aboyonismohamed7-sketch.github.io" -H "Content-Type: application/json" \
+                --data "$(jq -nc --arg p "$prompt" --arg m "$model" '{prompt:$p, model:$m, width:1088, height:1920}')" "$A")
+              echo "::notice title=$id::$model http=$code $(jq -c '{error}' r.json 2>/dev/null)"
+              if [ "$code" = 200 ] && jq -e .image r.json >/dev/null 2>&1; then jq -r .image r.json | base64 -d > "out/$id.jpg"; break; fi
+            done
           done
           ls -la out
       - uses: actions/upload-artifact@v4
