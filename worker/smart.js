@@ -117,7 +117,8 @@ export async function keepRelevant(env, q, items, titleOf, words = '') {
     const top = Math.max(...sims);
     // قريب كفاية من الطلب، ونسبةً لأحسن نتيجة بنفس الصفحة
     const floor = Math.max(0.42, top - 0.14);
-    return items.filter((_, i) => sims[i] >= floor);
+    // وبعد فلتر الذكاء: الشي نفسه قبل إكسسواراته ("מחשב נייד" قبل "תיק מחשב נייד")
+    return lexicalRank(q, words, items.filter((_, i) => sims[i] >= floor), titleOf);
   } catch (err) { await noteAiError(err); return lexicalRank(q, words, items, titleOf); }
 }
 
