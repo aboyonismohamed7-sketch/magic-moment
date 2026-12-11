@@ -2260,6 +2260,8 @@ function HelpTab() {
 // شاشة البحث زي علي إكسبريس: سجل البحث (محفوظ على التلفون) + "اكتشف أكثر"
 // =====================================================================
 const MAX_HISTORY = 20;
+// اقتراح ما بيخلص بكلمة ربط ("lamp for" / "כיסוי של")
+const SUGGEST_STOP = new Set(['for', 'with', 'and', 'to', 'of', 'in', 'on', 'the', 'a', 'an', 'from', 'by', 'من', 'في', 'مع', 'على', 'عن', 'إلى', 'الى', 'و', 'של', 'עם', 'על', 'את', 'עבור', 'או', 'ו', 'ל']);
 const readHistory = () => (store.get('mm.searches', []) || []).filter((x) => typeof x === 'string' && x.trim()).slice(0, MAX_HISTORY);
 function saveSearch(v) {
   const term = String(v || '').trim().slice(0, 60);
@@ -2295,6 +2297,33 @@ function SearchOverlay({ top, typed, onPick, onClose }) {
     }
     return out;
   }, [hist, products, nameOf]);
+  // اقتراحات وإنت بتكتب (زي علي إكسبريس): من سجلّك + من أسماء منتجات حقيقية فيها نفس الكلمة
+  const suggestions = useMemo(() => {
+    if (typedLc.length < 2) return [];
+    const out = []; const seen = new Set();
+    const push = (v) => { const k = v.toLowerCase(); if (v && !seen.has(k) && out.length < 8) { seen.add(k); out.push(v); } };
+    hist.filter((x) => x.toLowerCase().startsWith(typedLc)).forEach(push);
+    // من أسماء المنتجات بلغة الزبون: الكلمة اللي كتبها + الكلمة أو الكلمتين اللي بعدها ("שעון" ← "שעון חכם לגברים")
+    const typedWords = typedLc.split(/\s+/).filter(Boolean);
+    const score = new Map();
+    for (const p of products) {
+      const toks = String(nameOf(p) || '').toLowerCase().replace(/[^\p{L}\p{N}\s-]/gu, ' ').split(/\s+/).filter(Boolean);
+      for (let i = 0; i + typedWords.length <= toks.length; i++) {
+        const ok = typedWords.every((w, j) => (j === typedWords.length - 1 ? toks[i + j].startsWith(w) : toks[i + j] === w));
+        if (!ok) continue;
+        const end = i + typedWords.length;
+        for (const extra of [1, 2]) {
+          const phrase = toks.slice(i, end + extra);
+          if (phrase.length < typedWords.length + extra || phrase.slice(typedWords.length).some((x) => /^\d+$/.test(x) || x.length < 2) || SUGGEST_STOP.has(phrase[phrase.length - 1])) continue;
+          const v = phrase.join(' ');
+          score.set(v, (score.get(v) || 0) + 1 + Math.log10(1 + (p.sales || 0)) / 4);
+        }
+        break;
+      }
+    }
+    [...score.entries()].sort((x, y) => y[1] - x[1]).forEach(([v]) => push(v));
+    return out;
+  }, [typedLc, hist, products, nameOf]);
   const clear = () => { store.set('mm.searches', []); setHist([]); };
   const Chip = ({ v }) => (
     <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => onPick(v)} className="max-w-full truncate px-3.5 py-2 rounded-full bg-zinc-100 text-[13px] font-bold text-zinc-800">{v}</button>
@@ -2302,6 +2331,18 @@ function SearchOverlay({ top, typed, onPick, onClose }) {
   return (
     <div className="fixed inset-x-0 bottom-0 z-30 bg-white overflow-y-auto animate-fadeIn" style={{ top }} data-search-overlay>
       <div className="max-w-2xl mx-auto p-3 space-y-4">
+        {suggestions.length > 0 && (
+          <ul className="-mx-3 divide-y divide-zinc-100 border-b border-zinc-100" data-suggest>
+            {suggestions.map((v) => (
+              <li key={v}>
+                <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => onPick(v)} className="w-full flex items-center gap-3 px-4 py-3 text-start">
+                  <Search className="w-4 h-4 text-zinc-400 shrink-0" />
+                  <span className="text-sm font-bold text-zinc-800 truncate" dir="auto">{v}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
         {shown.length > 0 && (
           <section>
             <div className="flex items-center justify-between mb-2">

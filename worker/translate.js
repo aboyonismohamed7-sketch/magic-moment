@@ -41,6 +41,11 @@ const DICT = {
   'עגלה': 'stroller', 'מוצץ': 'pacifier', 'בקבוק לתינוק': 'baby bottle', 'קולר': 'collar', 'רצועה': 'leash', 'מיטה לכלב': 'dog bed', 'אקווריום': 'aquarium',
   'לבן': 'white', 'שחור': 'black', 'אדום': 'red', 'כחול': 'blue', 'ירוק': 'green', 'ורוד': 'pink', 'צהוב': 'yellow', 'סגול': 'purple', 'זהב': 'gold', 'כסף': 'silver',
   'קטן': 'small', 'גדול': 'large', 'אלחוטי': 'wireless', 'חשמלי': 'electric', 'נייד': 'portable', 'חכם': 'smart', 'עמיד למים': 'waterproof', 'ילדה': 'girl', 'ילד': 'boy',
+  // أسماء أجهزة بالحروف العربية/العبرية
+  'ايفون': 'iphone', 'آيفون': 'iphone', 'ايباد': 'ipad', 'آيباد': 'ipad', 'سامسونج': 'samsung', 'سامسونغ': 'samsung', 'شاومي': 'xiaomi', 'هواوي': 'huawei', 'ريدمي': 'redmi',
+  'ماك بوك': 'macbook', 'ايربود': 'airpods case', 'ساعة ابل': 'apple watch band', 'بلايستيشن 5': 'ps5', 'اكس بوكس': 'xbox', 'نينتندو': 'nintendo switch',
+  'איפון': 'iphone', 'אייפון': 'iphone', 'אייפד': 'ipad', 'סמסונג': 'samsung', 'שיאומי': 'xiaomi', 'וואווי': 'huawei', 'מקבוק': 'macbook', 'איירפודס': 'airpods case',
+  'אפל ווטש': 'apple watch band', 'פלייסטיישן': 'ps5', 'אקסבוקס': 'xbox', 'נינטנדו': 'nintendo switch', 'גלקסי': 'galaxy',
   // عربي — كلمات زيادة
   'كرت': 'card', 'بطاقة': 'card', 'كرت ذاكرة': 'memory card', 'ذاكرة': 'memory', 'فلاشة': 'usb flash drive', 'هارد': 'hard drive', 'هارديسك': 'hard drive', 'شاشة': 'monitor',
   'تلفزيون': 'tv', 'ريموت': 'remote control', 'سبيكر': 'speaker', 'مايك': 'microphone', 'راوتر': 'router', 'لزقة شاشة': 'screen protector', 'بطارية': 'battery',

@@ -29,7 +29,11 @@ export async function understandQuery(env, q) {
   if (!env.AI) return null;
   // كلمات إنجليزية قصيرة وواضحة؟ بنستعملها زي ما هي
   if (/^[\x20-\x7E]+$/.test(q) && q.trim().split(/\s+/).length <= 4) return null;
-  return cached(`q4:${q.toLowerCase()}`, 7 * 86400, async () => {
+  // ذاكرة دائمة (KV): كل طلب انفهم مرة بيضل محفوظ 90 يوم بكل العالم —
+  // الذكاء ما بيتعب على نفس الكلمة مرتين، ورصيده اليومي بيكفّي أكثر، والبحث بيضل ذكي حتى لما يخلص الرصيد
+  const kvKey = `aiq:${q.toLowerCase().trim().slice(0, 100)}`;
+  if (env.ORDERS) { const saved = await env.ORDERS.get(kvKey).catch(() => null); if (saved) return saved; }
+  const out = await cached(`q4:${q.toLowerCase()}`, 7 * 86400, async () => {
     for (const model of LLMS) {
       try {
         const r = await env.AI.run(model, {
@@ -52,6 +56,8 @@ export async function understandQuery(env, q) {
     }
     return null;
   });
+  if (out && env.ORDERS) await env.ORDERS.put(kvKey, out, { expirationTtl: 90 * 86400 }).catch(() => {});
+  return out;
 }
 
 const dot = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += a[i] * b[i]; return s; };
