@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   Building2, FileText, BarChart3, Settings, Play, Pause, Lock, LogOut, Globe, Check, Clock,
-  AlertTriangle, Smartphone, Download, ExternalLink, Sparkles, Crown, MessageCircle, Send, Package
+  AlertTriangle, Smartphone, Download, ExternalLink, Sparkles, Crown, MessageCircle, Send, Package, Clapperboard, Copy
 } from 'lucide-react';
 import { LANGS } from '../i18n.js';
 import Orders from './Orders.jsx';
@@ -397,6 +397,65 @@ function Stats({ t, history, locale }) {
 }
 
 // --- الإعدادات ---
+// =====================================================================
+// استوديو السوشيال: منشورات اليوم (ريلز + كاروسيل + كابشن) ورابط الكتالوج
+// =====================================================================
+const SOCIAL_BASE = '../social/';
+function CopyBtn({ t, text }) {
+  const [ok, setOk] = useState(false);
+  const copy = async () => { try { await navigator.clipboard.writeText(text); setOk(true); setTimeout(() => setOk(false), 1600); } catch { /* تجاهل */ } };
+  return <button onClick={copy} className="shrink-0 px-3 py-1.5 rounded-xl bg-emerald-500 text-black text-xs font-black flex items-center gap-1"><Copy className="w-3.5 h-3.5" />{ok ? t('social.copied') : t('social.copy')}</button>;
+}
+export function SocialKit({ t, locale }) {
+  const [plan, setPlan] = useState(undefined);
+  useEffect(() => { fetch(`${SOCIAL_BASE}plan.json`, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then(setPlan).catch(() => setPlan(null)); }, []);
+  const feedUrl = useMemo(() => new URL(`${SOCIAL_BASE}feed.csv`, location.href).href, []);
+  const localTime = (hhmm) => {
+    try { const [h, m] = String(hhmm).split(':').map(Number); const d = new Date(); d.setUTCHours(h, m, 0, 0); return new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' }).format(d); } catch { return hhmm; }
+  };
+  const posts = Array.isArray(plan?.posts) ? plan.posts : [];
+  return (
+    <div className="space-y-4">
+      <div className="rounded-3xl bg-gradient-to-br from-rose-500/20 to-orange-500/10 border border-rose-500/30 p-4">
+        <h2 className="text-lg font-black text-white flex items-center gap-2"><Clapperboard className="w-5 h-5 text-rose-400" />{t('social.title')}</h2>
+        <p className="text-xs text-zinc-300 mt-1">{t('social.sub')}</p>
+        {plan?.date && <p className="text-[11px] text-zinc-400 mt-1">{plan.date} · {t('social.products', { count: plan.products || 0 })}</p>}
+      </div>
+      {plan?.bioLink && (
+        <div className="rounded-2xl bg-zinc-900 border border-zinc-800 p-3 space-y-2">
+          <p className="text-xs font-bold text-zinc-300">{t('social.bio')}</p>
+          <div className="flex items-center gap-2"><code className="flex-1 truncate text-[11px] text-emerald-300" dir="ltr">{plan.bioLink}</code><CopyBtn t={t} text={plan.bioLink} /></div>
+          <p className="text-xs font-bold text-zinc-300 pt-1">{t('social.feed')}</p>
+          <div className="flex items-center gap-2"><code className="flex-1 truncate text-[11px] text-emerald-300" dir="ltr">{feedUrl}</code><CopyBtn t={t} text={feedUrl} /></div>
+          <p className="text-[11px] text-zinc-400">{t('social.how')}</p>
+        </div>
+      )}
+      {plan === undefined ? null : !posts.length ? <p className="text-sm text-zinc-400 text-center py-6">{t('social.none')}</p> : posts.map((post, i) => (
+        <div key={i} className="rounded-2xl bg-zinc-900 border border-zinc-800 overflow-hidden">
+          <div className="px-3 pt-3 flex items-center justify-between text-xs">
+            <span className="font-black text-white">{post.type === 'reel' ? t('social.reel') : t('social.carousel')} · <span className="text-zinc-400" dir="ltr">{(post.platforms || []).join(' + ')}</span></span>
+            <span className="text-amber-300 font-bold flex items-center gap-1"><Clock className="w-3.5 h-3.5" />{t('social.postAt', { time: localTime(post.postAtUtc) })}</span>
+          </div>
+          <div className="p-3">
+            {post.type === 'reel' ? (
+              <video src={`${SOCIAL_BASE}${post.files[0]}#t=1.5`} controls playsInline preload="metadata" className="w-full max-w-[260px] mx-auto rounded-xl bg-black aspect-[9/16]" />
+            ) : (
+              <div className="flex gap-2 overflow-x-auto">{post.files.map((f) => <img key={f} src={`${SOCIAL_BASE}${f}`} alt="" className="h-56 rounded-xl" loading="lazy" />)}</div>
+            )}
+          </div>
+          <div className="px-3 pb-3 space-y-2">
+            <div className="flex items-center justify-between"><span className="text-xs font-bold text-zinc-300">{t('social.caption')}</span><CopyBtn t={t} text={post.caption} /></div>
+            <pre className="whitespace-pre-wrap text-[12px] text-zinc-200 bg-black/40 rounded-xl p-2.5 font-sans" dir="ltr">{post.caption}</pre>
+            <div className="flex flex-wrap gap-2">{post.files.map((f) => (
+              <a key={f} href={`${SOCIAL_BASE}${f}`} download className="px-3 py-1.5 rounded-xl bg-zinc-800 text-zinc-100 text-xs font-bold flex items-center gap-1"><Download className="w-3.5 h-3.5" />{t('social.download')} <span dir="ltr">{f}</span></a>
+            ))}</div>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function OfficeSettings({ t, lang, setLang, logout, canInstall, install }) {
   return (
     <div className="space-y-4">
@@ -719,7 +778,7 @@ export default function OfficeApp() {
     return <div dir={dir} lang={lang} className={`bg-[#0B1012] text-zinc-100 ${font}`}><Gate t={t} onEnter={enter} lang={lang} setLang={setLang} /></div>;
   }
 
-  const tabs = [['office', Building2], ['orders', Package], ['chat', MessageCircle], ['reports', FileText], ['stats', BarChart3], ['settings', Settings]];
+  const tabs = [['office', Building2], ['orders', Package], ['social', Clapperboard], ['chat', MessageCircle], ['reports', FileText], ['stats', BarChart3], ['settings', Settings]];
   return (
     <div dir={dir} lang={lang} className={`min-h-screen bg-[#0B1012] text-zinc-100 flex justify-center ${font}`}>
       <div className="w-full max-w-md md:max-w-3xl lg:max-w-6xl min-h-screen border-x border-zinc-800/80 pb-24">
@@ -733,13 +792,14 @@ export default function OfficeApp() {
         <main className="p-4">
           {tab === 'office' && <OfficeFloor t={t} status={status} fmtDate={fmtDate} earnings={earnings} />}
           {tab === 'orders' && <Orders t={t} fmtDate={fmtDate} locale={locale} />}
+          {tab === 'social' && <SocialKit t={t} locale={locale} />}
           {tab === 'chat' && <Chat t={t} status={status} products={products} fmtDate={fmtDate} fmtMoney={fmtMoney} lang={lang} earnings={earnings} />}
           {tab === 'reports' && <Reports t={t} status={status} />}
           {tab === 'stats' && <Stats t={t} history={history} locale={locale} />}
           {tab === 'settings' && <OfficeSettings t={t} lang={lang} setLang={setLang} logout={logout} canInstall={Boolean(installEvent)} install={install} />}
         </main>
         <nav className="fixed bottom-0 inset-x-0 mx-auto w-full max-w-md md:max-w-3xl lg:max-w-6xl bg-[#0B1012]/95 backdrop-blur-xl border-t border-zinc-800 px-2 py-2 z-30">
-          <div className="grid grid-cols-6 gap-1">
+          <div className="grid grid-cols-7 gap-1">
             {tabs.map(([id, Icon]) => (
               <button key={id} onClick={() => { setTab(id); window.scrollTo({ top: 0 }); }}
                 className={`flex flex-col items-center py-1.5 rounded-2xl ${tab === id ? 'text-emerald-400 bg-emerald-500/10' : 'text-zinc-400'}`}>

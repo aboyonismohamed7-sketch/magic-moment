@@ -3130,6 +3130,17 @@ export default function App() {
     if (safe) setHistory((h) => [safe, ...h.filter((x) => x.id !== safe.id)].slice(0, 40));
     window.scrollTo?.({ top: 0 });
   };
+  // رابط منتج من إعلان أو منشور (?p=ID): بيفتح المنتج مباشرة
+  const deepPid = useRef((() => { try { return (new URLSearchParams(location.search).get('p') || '').slice(0, 40); } catch { return ''; } })());
+  useEffect(() => {
+    const id = deepPid.current;
+    if (!id || !products.length) return;
+    const hit = products.find((x) => String(x.id) === id);
+    if (!hit) { if (moreParts) loadNextPart(); else deepPid.current = ''; return; } // بيدوّر بباقي أجزاء الكتالوج
+    deepPid.current = '';
+    try { history.replaceState(null, '', location.pathname); } catch { /* تجاهل */ }
+    openProduct(hit);
+  }, [products, moreParts]); // eslint-disable-line react-hooks/exhaustive-deps
   // طلبياتي (البيع المباشر): الأرقام محفوظة على الجهاز، والحالة بتنجاب من السيرفر
   const [myOrders, setMyOrders] = useState(() => (store.get('mm.orders', []) || []).filter((o) => o && typeof o.number === 'string').slice(0, 50));
   useEffect(() => store.set('mm.orders', myOrders), [myOrders]);

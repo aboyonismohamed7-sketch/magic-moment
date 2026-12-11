@@ -125,7 +125,28 @@ const C = [
   ['dailyReporter', 'management', false, ['#0F766E', '#151515', '#D9A074'],
     ['سامر', 'كاتب التقرير اليومي', 'يجمع شغل كل الفريق في ملخص واحد لك آخر الدوام.', 'أكتب ملخص اليوم...'],
     ['סאמר', 'כותב הדוח היומי', 'מרכז את העבודה של כל הצוות לסיכום אחד בשבילך בסוף היום.', 'כותב את סיכום היום...'],
-    ['Samer', 'Daily reporter', "Gathers the whole team's work into one summary for you at the end of the day.", "Writing today's summary..."]]
+    ['Samer', 'Daily reporter', "Gathers the whole team's work into one summary for you at the end of the day.", "Writing today's summary..."]],
+  // ---------- استوديو السوشيال (بالإنجليزي للعالم): pipeline/social.mjs ----------
+  ['creativeDirector', 'marketing', true, ['#F43F5E', '#1A1A1A', '#E8B48A'],
+    ['ريم', 'المديرة الإبداعية', 'تختار كل يوم تشكيلة المنتجات للمنشورات: الأكثر مبيعاً، تحت 10$، وعرض اليوم.', 'أختار منتجات منشورات اليوم...'],
+    ['רים', 'מנהלת קריאייטיב', 'בוחרת כל יום את המוצרים לפוסטים: רבי-המכר, עד 10$, ומבצע היום.', 'בוחרת את המוצרים לפוסטים של היום...'],
+    ['Reem', 'Creative director', "Picks each day's line-up for posts: best sellers, under $10 and the deal of the day.", "Picking today's products..."]],
+  ['reelMaker', 'marketing', false, ['#7C3AED', '#151515', '#C98E62'],
+    ['زياد', 'صانع الريلز', 'يعمل كل يوم 3 ريلز بالإنجليزي لإنستغرام وتيك توك، على طريقة إعلانات تيمو وعلي إكسبريس.', 'أعمل ريلز اليوم...'],
+    ['זיאד', 'יוצר רילס', 'מכין כל יום 3 רילס באנגלית לאינסטגרם ולטיקטוק, בסגנון המודעות של טמו ועלי אקספרס.', 'מכין את הרילס של היום...'],
+    ['Ziad', 'Reel maker', 'Makes 3 English reels a day for Instagram and TikTok, in the style of Temu and AliExpress ads.', "Making today's reels..."]],
+  ['carouselDesigner', 'marketing', true, ['#0EA5E9', '#2A160A', '#F1C9A5'],
+    ['نور', 'مصممة الكاروسيل', 'تصمم كل يوم منشور صور (غلاف + 4 منتجات) لقسم مختلف.', 'أصمم صور الكاروسيل...'],
+    ['נור', 'מעצבת קרוסלות', 'מעצבת כל יום פוסט תמונות (שער + 4 מוצרים) לקטגוריה אחרת.', 'מעצבת את הקרוסלה...'],
+    ['Nour', 'Carousel designer', 'Designs a daily photo post (cover + 4 products) for a different category.', 'Designing the carousel...']],
+  ['catalogManager', 'marketing', false, ['#16A34A', '#1A1A1A', '#B98060'],
+    ['وسيم', 'مدير كتالوج الإعلانات', 'يجهّز ملف كل المنتجات بالدولار لإعلانات الكتالوج بميتا وتيك توك، وكل منتج برابطه.', 'أحدّث كتالوج الإعلانات...'],
+    ['וסים', 'מנהל קטלוג מודעות', 'מכין קובץ של כל המוצרים בדולרים למודעות קטלוג במטא ובטיקטוק, כל מוצר עם הקישור שלו.', 'מעדכן את קטלוג המודעות...'],
+    ['Wasim', 'Ads catalog manager', 'Prepares a USD file of all products for Meta and TikTok catalog ads, each with its own link.', 'Updating the ads catalog...']],
+  ['postPlanner', 'marketing', true, ['#EA580C', '#151515', '#EFC49C'],
+    ['دانة', 'مخططة النشر', 'ترتّب منشورات اليوم مع الكابشن وأحسن وقت نشر لجمهور أمريكا وأوروبا.', 'أرتّب جدول النشر...'],
+    ['דנה', 'מתכננת פרסומים', 'מסדרת את הפוסטים של היום עם הכיתוב והשעה הכי טובה לקהל בארה״ב ובאירופה.', 'מסדרת את לוח הפרסומים...'],
+    ['Dana', 'Post planner', "Lines up today's posts with captions and the best time for US and European audiences.", 'Planning the schedule...']]
 ];
 
 export const CREW_STAFF = C.map(([id, dept, female, [shirt, hair, skin]]) => ({ id, dept, female, look: { shirt, hair, skin } }));
@@ -133,6 +154,13 @@ export const CREW_DEPARTMENTS = ['marketing', 'customers', 'ops'];
 
 const LOGS = {
   ar: {
+    'log.social.lineup': "اخترت تشكيلة اليوم من {count} منتج، وقسم الكاروسيل: {cat}",
+    'log.social.reels': "جهّزت {count} ريلز بالإنجليزي ✅",
+    'log.social.noFfmpeg': "برنامج الفيديو مش موجود اليوم",
+    'log.social.slides': "صممت {count} صور كاروسيل ✅",
+    'log.social.captions': "كتبت {count} كابشن بالإنجليزي ✅",
+    'log.social.feed': "الكتالوج فيه {count} منتج بالدولار ✅",
+    'log.social.plan': "خطة النشر جاهزة: {count} منشورات ✅",
     'dept.marketing': 'قسم التسويق', 'dept.customers': 'قسم تجربة الزبون', 'dept.ops': 'قسم التقنية والتشغيل',
     'log.crew.posts': 'جاهز: {count} أفكار منشورات لأفضل المنتجات ✍️',
     'log.crew.hashtags': 'جاهز: هاشتاغات لـ {count} أقسام',
@@ -183,6 +211,13 @@ const LOGS = {
     'log.crew.report': 'ملخص اليوم: {done} من {total} موظفين أنهوا شغلهم'
   },
   he: {
+    'log.social.lineup': "בחרתי את המבחר של היום מתוך {count} מוצרים, קטגוריית הקרוסלה: {cat}",
+    'log.social.reels': "הכנתי {count} רילס באנגלית ✅",
+    'log.social.noFfmpeg': "תוכנת הווידאו לא זמינה היום",
+    'log.social.slides': "עיצבתי {count} תמונות קרוסלה ✅",
+    'log.social.captions': "כתבתי {count} כיתובים באנגלית ✅",
+    'log.social.feed': "בקטלוג {count} מוצרים בדולרים ✅",
+    'log.social.plan': "תוכנית הפרסום מוכנה: {count} פוסטים ✅",
     'dept.marketing': 'מחלקת שיווק', 'dept.customers': 'מחלקת חוויית לקוח', 'dept.ops': 'מחלקת טכנולוגיה ותפעול',
     'log.crew.posts': 'מוכנים: {count} רעיונות לפוסטים על המוצרים הכי טובים ✍️',
     'log.crew.hashtags': 'מוכנים: האשטגים ל-{count} קטגוריות',
@@ -233,6 +268,13 @@ const LOGS = {
     'log.crew.report': 'סיכום היום: {done} מתוך {total} עובדים סיימו את העבודה'
   },
   en: {
+    'log.social.lineup': "Picked today's line-up from {count} products; carousel category: {cat}",
+    'log.social.reels': "Made {count} English reels ✅",
+    'log.social.noFfmpeg': "The video tool is missing today",
+    'log.social.slides': "Designed {count} carousel images ✅",
+    'log.social.captions': "Wrote {count} English captions ✅",
+    'log.social.feed': "The catalog has {count} products in USD ✅",
+    'log.social.plan': "Posting plan ready: {count} posts ✅",
     'dept.marketing': 'Marketing', 'dept.customers': 'Customer experience', 'dept.ops': 'Tech & operations',
     'log.crew.posts': 'Ready: {count} post ideas for the best products ✍️',
     'log.crew.hashtags': 'Ready: hashtags for {count} categories',

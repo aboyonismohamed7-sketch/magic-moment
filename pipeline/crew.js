@@ -44,8 +44,7 @@ async function main() {
   const files = await walk(DIST);
 
   // ---------- التسويق ----------
-  await job('socialWriter', (me) => { const n = Math.min(3, list.length); me.log('crew.posts', { count: n }); return { count: n }; });
-  await job('hashtagExpert', (me) => { const n = CATS.filter((c) => byCat[c].length).length; me.log('crew.hashtags', { count: n }); return { count: n }; });
+  // ياسمين (الكابشن) ومجد (الهاشتاغات) صاروا بفريق استوديو السوشيال: pipeline/social.mjs
   await job('whatsappMarketer', (me) => { me.log('crew.whatsapp', { off: best ? off(best) : 0 }); });
   await job('videoScripter', (me) => { const n = Math.min(3, list.length); me.log('crew.scripts', { count: n }); return { count: n }; });
   await job('adsPlanner', (me) => { me.log('crew.ads', { cat: topCat }); });

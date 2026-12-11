@@ -158,6 +158,12 @@ jobs:
         run: node pipeline/crew.js
         continue-on-error: true
 
+      - name: Social studio (reels, carousels, captions, catalog feed - English)
+        run: |
+          which ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null)
+          node pipeline/social.mjs
+        continue-on-error: true
+
       - name: Lock the office vault (encrypt reports)
         env:
           ADMIN_PIN: ${{ secrets.NEW_ADMIN_PIN || secrets.ADMIN_PIN }}
