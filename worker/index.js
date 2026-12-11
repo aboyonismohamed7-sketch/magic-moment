@@ -243,6 +243,10 @@ export default {
       const smartWords = q ? await understandQuery(env, q) : null;
       const words = q ? (smartWords || (await toEnglish(env, q))) : '';
       // بدون الذكاء (خلص الحد اليومي) الترجمة أضعف: بنخزّن النتيجة 5 دقايق بس، عشان أول ما يرجع الذكاء تتحسّن
+      // CJ بيشتغل بالتوازي مع علي إكسبريس (مش وراه) — أسرع، ومحدود بـ3.5 ثواني
+      const cjP = q && dropship && hasCJ(env) && page <= 300
+        ? Promise.race([cjSearch(env, words, page, lang), new Promise((r) => setTimeout(() => r([]), 3500))]).catch(() => [])
+        : null;
       if (q && dropship) {
         // إذا ترتيب خلص قبل الـ 40 صفحة، بنقفز للترتيب اللي بعده
         // وبعد ما يخلص البحث نفسه، بنكمّل بأنواع قريبة منه (مثلاً: tools set، tools kit...)
@@ -286,10 +290,9 @@ export default {
         if (strong.length >= 8) products = [...strong].sort((a, b) => b.sales - a.sales);
       }
       // مصدر ثاني: منتجات CJdropshipping بتنخلط مع نتايج البحث (كل 3 من علي إكسبريس، 1 من CJ)
-      if (q && dropship && hasCJ(env) && page <= 300) {
+      if (cjP) {
         try {
-          // CJ بطيء أحياناً: ما منخلّي الزبون يستنّاه أكثر من 4 ثواني
-          let cj = (await Promise.race([cjSearch(env, words, page, lang), new Promise((r) => setTimeout(() => r([]), 4000))])).filter(isFamilySafeProduct);
+          let cj = (await cjP).filter(isFamilySafeProduct);
           cj = await keepRelevant(env, q, cj, (p) => p.names.en);
           const mixed = [];
           let k = 0;

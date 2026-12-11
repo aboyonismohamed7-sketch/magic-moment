@@ -1468,8 +1468,8 @@ function StoreTab() {
     const interestTurn = !q && category === 'all' && interests.length > 0 && Boolean(API_URL) && !loading && fails < 6 && tick.current % 3 === 2;
     if (!interestTurn) {
       if (localCount < localMatches.length) { tick.current += 1; setLocalCount((c) => c + PAGE_SIZE); return; }
-      // باقي الواجهة قبل البحث المباشر
-      if (moreParts) { await loadNextPart(); return; }
+      // بالتصفح: باقي الواجهة أولاً. بالبحث: لا — بنروح عالسيرفر فوراً (كان يستنّى 5 ملفات تنزل قبل أول نتيجة)
+      if (moreParts && !q) { await loadNextPart(); return; }
     }
     if (!API_URL || loading || (!interestTurn && !hasMore) || fails >= 6) return;
     tick.current += 1;

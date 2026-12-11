@@ -13,6 +13,15 @@ const EMBED = '@cf/baai/bge-m3'; // بيفهم كل اللغات (عربي، ع�
 
 const clean = (s) => String(s || '').replace(/["'`<>{}[\]\\]/g, ' ').replace(/\s+/g, ' ').trim();
 
+// لما رصيد الذكاء اليومي يخلص: بنعلّم "الذكاء طافي" 15 دقيقة، وما منضيّع وقت نجرّبه بكل بحث
+const AI_OFF = new Request('https://cache.local/ai/off');
+export const aiOff = async () => Boolean(await caches.default.match(AI_OFF));
+async function noteAiError(err) {
+  if (/4006|daily free allocation|neurons/i.test(String(err?.message || err))) {
+    await caches.default.put(AI_OFF, new Response('1', { headers: { 'Cache-Control': 'public, max-age=900' } })).catch(() => {});
+  }
+}
+
 async function cached(key, ttl, make) {
   const req = new Request(`https://cache.local/ai/${encodeURIComponent(key)}`);
   const hit = await caches.default.match(req);
@@ -34,6 +43,7 @@ export async function understandQuery(env, q) {
   const kvKey = `aiq:${q.toLowerCase().trim().slice(0, 100)}`;
   if (env.ORDERS) { const saved = await env.ORDERS.get(kvKey).catch(() => null); if (saved) return saved; }
   const out = await cached(`q4:${q.toLowerCase()}`, 7 * 86400, async () => {
+    if (await aiOff()) return null;
     for (const model of LLMS) {
       try {
         const r = await env.AI.run(model, {
@@ -52,7 +62,7 @@ export async function understandQuery(env, q) {
         });
         const words = clean(textOf(r)).split('\n')[0].replace(/^keywords?:\s*/i, '').slice(0, 60);
         if (/[a-z]/i.test(words)) return words;
-      } catch (err) { lastAiError = `${model}: ${String(err?.message || err).slice(0, 120)}`; }
+      } catch (err) { lastAiError = `${model}: ${String(err?.message || err).slice(0, 120)}`; await noteAiError(err); if (await aiOff()) return null; }
     }
     return null;
   });
@@ -65,7 +75,7 @@ const norm = (a) => Math.sqrt(dot(a, a)) || 1;
 
 // بيشيل المنتجات البعيدة عن طلب الزبون (بيحافظ على ترتيب علي إكسبريس)
 export async function keepRelevant(env, q, items, titleOf) {
-  if (!env.AI || items.length < 2) return items;
+  if (!env.AI || items.length < 2 || await aiOff()) return items;
   try {
     const texts = [q, ...items.map((it) => String(titleOf(it)).slice(0, 160))];
     const r = await env.AI.run(EMBED, { text: texts });
@@ -77,7 +87,7 @@ export async function keepRelevant(env, q, items, titleOf) {
     // قريب كفاية من الطلب، ونسبةً لأحسن نتيجة بنفس الصفحة
     const floor = Math.max(0.42, top - 0.14);
     return items.filter((_, i) => sims[i] >= floor);
-  } catch { return items; }
+  } catch (err) { await noteAiError(err); return items; }
 }
 
 // =====================================================================
