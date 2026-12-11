@@ -1522,7 +1522,10 @@ function StoreTab() {
   };
   const reels = mix([...products.filter((p) => p.videos?.length), ...products.filter((p) => !p.videos?.length)], 12, 80, 0.11);
   const flagged = products.filter((p) => p.deal);
-  const dealPool = (flagged.length ? flagged : products.filter((p) => discountOf(p) > 0)).sort((a, b) => discountOf(b) - discountOf(a));
+  // عروض الفريق أولاً، وبعدها كل المنتجات اللي عليها خصم (الشريط ما بيخلص)
+  const flaggedIds = new Set(flagged.map((p) => p.id));
+  const dealPool = [...flagged, ...products.filter((p) => !flaggedIds.has(p.id) && discountOf(p) > 0)].sort((a, b) => discountOf(b) - discountOf(a));
+  const dealRail = useMemo(() => bestFirst(dealPool.slice(0, 600), seed, 0.7), [products, seed]); // eslint-disable-line react-hooks/exhaustive-deps
   const deals = mix(dealPool, 12, 120, 0.37);
   const finished = !loading && !moreParts && (!API_URL || !hasMore) && localCount >= localMatches.length;
   const maxOff = dealPool.length ? discountOf(dealPool[0]) : 0;
@@ -1612,15 +1615,13 @@ function StoreTab() {
             </div>
             <span className="flex items-center gap-1 text-[11px] text-white/90"><Countdown /></span>
           </div>
-          <div className="grid grid-cols-4 gap-1.5">
-            {deals.slice(0, 4).map((p) => (
-              <button key={p.id} onClick={() => openProduct(p)} className="bg-white rounded-xl p-1 text-center">
-                <span className="block aspect-square rounded-lg overflow-hidden bg-white"><ProductImage product={p} alt={nameOf(p)} className="w-full h-full !rounded-none" /></span>
-                <span className="block text-[11px] font-black text-rose-600 mt-0.5 truncate">{fmtPrice(p.price, p.currency)}</span>
-                <span className="block text-[9.5px] font-bold text-zinc-500" dir="ltr">-{fmtNum(discountOf(p))}%</span>
-              </button>
-            ))}
-          </div>
+          <EndlessRow className="gap-1.5 -mx-1 px-1" local={dealRail} terms={DEAL_TERMS} keep={hasDiscount} resetKey={String(seed)} render={(p) => (
+            <button key={p.id} onClick={() => openProduct(p)} className="shrink-0 w-[23%] min-w-[76px] bg-white rounded-xl p-1 text-center">
+              <span className="block aspect-square rounded-lg overflow-hidden bg-white"><ProductImage product={p} alt={nameOf(p)} className="w-full h-full !rounded-none" /></span>
+              <span className="block text-[11px] font-black text-rose-600 mt-0.5 truncate">{fmtPrice(p.price, p.currency)}</span>
+              <span className="block text-[9.5px] font-bold text-zinc-500" dir="ltr">-{fmtNum(discountOf(p))}%</span>
+            </button>
+          )} />
           <button onClick={() => go('deals')} className="w-full py-2 rounded-full bg-white text-rose-600 text-sm font-black">{t('promo.shop')} ›</button>
         </div>
       )}
