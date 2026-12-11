@@ -241,7 +241,9 @@ export default {
       // الزبون بيكتب بالعربي أو العبري، وعلي إكسبريس بيدوّر بالإنجليزي
       // الذكاء بيفهم طلب الزبون وبيحوّله لكلمات بحث دقيقة (واحتياط: ترجمة عادية)
       const smartWords = q ? await understandQuery(env, q) : null;
-      const words = q ? (smartWords || (await toEnglish(env, q))) : '';
+      const rawWords = q ? (smartWords || (await toEnglish(env, q))) : '';
+      // كميات ومواصفات تعبئة ("1pcs-5pcs", "10 pcs", "set of 3") بتخرب البحث — بنشيلها
+      const words = rawWords.replace(/\b\d+\s*(pcs|pc)?\s*-\s*\d+\s*(pcs|pc)\b/gi, ' ').replace(/\b\d+\s*(pcs|pc|pieces?|packs?|sets?)\b/gi, ' ').replace(/\b(set|pack) of \d+\b/gi, ' ').replace(/\s+/g, ' ').trim() || rawWords;
       // بدون الذكاء (خلص الحد اليومي) الترجمة أضعف: بنخزّن النتيجة 5 دقايق بس، عشان أول ما يرجع الذكاء تتحسّن
       // CJ بيشتغل بالتوازي مع علي إكسبريس (مش وراه) — أسرع، ومحدود بـ3.5 ثواني
       const cjP = q && dropship && hasCJ(env) && page <= 300

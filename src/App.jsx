@@ -435,9 +435,9 @@ function ProductDetail({ p }) {
   // كلمات البحث عن "منتجات مشابهة": أول إشي الكلمة اللي الزبون لقى فيها المنتج (بالإنجليزي)،
   // بعدين الاسم الإنجليزي، بعدين أول كلمتين من الاسم بلغة الزبون (السيرفر بيترجمهم) — وآخر إشي الأكثر رواجاً عشان ما تخلص
   const relatedTerms = useMemo(() => {
-    const en = /[a-z]{3}/i.test(p.names?.en || '') && !/[\u0590-\u06FF]/.test(p.names?.en || '') ? shortName(p, 4) : '';
-    const local = wordsOf(nameOf(p)).slice(0, 2).join(' ');
-    return [...new Set([p.term, p.term, en, local, en && shortName(p, 2), ...HOT_TERMS.slice(0, 2)].filter((x) => x && x.length > 2))];
+    const en = typeOfProduct(p.names?.en);
+    const local = wordsOf(nameOf(p)).filter((w) => !/[0-9]/.test(w)).slice(0, 2).join(' ');
+    return [...new Set([p.term, p.term, en, local, ...HOT_TERMS.slice(0, 2)].filter((x) => x && x.length > 2))];
   }, [p]); // eslint-disable-line react-hooks/exhaustive-deps
   const notThis = useMemo(() => [p.id], [p.id]);
 
@@ -808,7 +808,6 @@ function bestFirst(list, seed = 0.5, spread = 0.25) {
 }
 // اهتمامات الزبون (بحثه، اللي فتحه، المفضلة والسلة) — كله على تلفونه بس
 const wordsOf = (t) => String(t || '').toLowerCase().replace(/[^\p{L}\p{N}\s-]/gu, ' ').split(/\s+/).filter((w) => w.length > 1 && !/^\d+$/.test(w));
-const shortName = (p, n = 3) => String(p?.names?.en || '').replace(/[^\w\s-]/g, ' ').split(/\s+/).filter((w) => w.length > 2 && !/^\d+$/.test(w)).slice(0, n).join(' ');
 // =====================================================================
 // "بيحس فيك": ملف ذوق الزبون (على تلفونه بس، ما بيطلع لأي سيرفر)
 // كل حركة إلها وزن: فتح منتج 1، قعد عليه أكثر من 8 ثواني 2، بحث 2، مفضلة 3، سلة 4، شراء 6
@@ -873,7 +872,7 @@ function useInterests(recentOverride) {
   return useMemo(() => {
     const recent = recentOverride || (store.get('mm.searches', []) || []).filter((x) => typeof x === 'string').slice(0, 5);
     const seen = new Set();
-    return [...profile.top.slice(0, 6).map((x) => x.term), ...recent, ...[...boxItems, ...favItems, ...history].slice(0, 12).map((p) => shortName(p))]
+    return [...profile.top.slice(0, 6).map((x) => x.term), ...recent, ...[...boxItems, ...favItems, ...history].slice(0, 12).map((p) => typeOfProduct(p.names?.en))]
       .map((x) => x.trim()).filter((x) => x.length > 2 && !seen.has(x.toLowerCase()) && seen.add(x.toLowerCase())).slice(0, 10);
   }, [recentOverride, history, favItems, boxItems, profile]);
 }
@@ -1726,7 +1725,7 @@ function StoreTab() {
     const qn = q.toLowerCase().trim();
     const count = new Map();
     for (const p of grid.slice(0, 60)) {
-      const w = wordsOf(nameOf(p)).filter((x) => !SUGGEST_STOP.has(x));
+      const w = wordsOf(nameOf(p)).filter((x) => !SUGGEST_STOP.has(x) && !/[0-9]/.test(x));
       for (const n of [2, 3]) { const v = w.slice(0, n).join(' '); if (w.length >= n && v !== qn && v.length > 3) count.set(v, (count.get(v) || 0) + 1); }
     }
     return [...count.entries()].filter(([, c]) => c >= 2).sort((a, b) => b[1] - a[1]).map(([v]) => v).filter((v, i, arr) => !arr.slice(0, i).some((x) => v.startsWith(x))).slice(0, 8);
@@ -2477,23 +2476,25 @@ function SearchOverlay({ top, typed, onPick, onClose }) {
   // "اكتشف أكثر": منتجات زي اللي بحثت عنه، وبعدها الأكثر مبيعاً — كل كرت بصورة وسعر حقيقي
   const discover = useMemo(() => {
     const out = []; const used = new Set();
-    const add = (term, list) => {
+    const add = (term, list, label) => {
       const key = term.toLowerCase();
       if (!list.length || used.has(key) || out.length >= 10) return;
       used.add(key);
-      out.push({ term, image: list[0], from: Math.min(...list.map((p) => p.price)), currency: list[0].currency });
+      out.push({ term, label: label || term, image: list[0], from: Math.min(...list.map((p) => p.price)), currency: list[0].currency });
     };
     for (const h of hist.slice(0, 6)) {
       const words = h.toLowerCase().split(/\s+/).filter((w) => w.length > 1);
       const hits = products.filter((p) => { const n = `${p.names?.en || ''} ${nameOf(p)}`.toLowerCase(); return words.every((w) => n.includes(w)); }).sort((a, b) => (b.sales || 0) - (a.sales || 0));
       add(h, hits.slice(0, 20));
     }
-    const top = [...products].sort((a, b) => (b.sales || 0) - (a.sales || 0)).slice(0, 120);
+    const top = products.filter((p) => appealOf(p) >= 0).sort((a, b) => (b.sales || 0) - (a.sales || 0)).slice(0, 120);
     for (const p of top) {
-      const term = shortName(p, 2);
+      // نوع المنتج ("running shoes") مش أول كلمتين من اسمه ("1pcs-5pcs 60W" كان يجيب ترانزستورات)
+      const term = typeOfProduct(p.names?.en);
       if (term.length < 4) continue;
       const lc = term.toLowerCase();
-      add(term, products.filter((x) => (x.names?.en || '').toLowerCase().includes(lc)).slice(0, 20));
+      const label = wordsOf(nameOf(p)).filter((w) => !/[a-z0-9]/.test(w) && !SUGGEST_STOP.has(w)).slice(0, 2).join(' ');
+      add(term, products.filter((x) => term.split(' ').every((w) => (x.names?.en || '').toLowerCase().includes(w))).slice(0, 20), label.length > 2 ? label : term);
     }
     return out;
   }, [hist, products, nameOf]);
@@ -2514,7 +2515,7 @@ function SearchOverlay({ top, typed, onPick, onClose }) {
         const end = i + typedWords.length;
         for (const extra of [1, 2]) {
           const phrase = toks.slice(i, end + extra);
-          if (phrase.length < typedWords.length + extra || phrase.slice(typedWords.length).some((x) => /^\d+$/.test(x) || x.length < 2) || SUGGEST_STOP.has(phrase[phrase.length - 1])) continue;
+          if (phrase.length < typedWords.length + extra || phrase.slice(typedWords.length).some((x) => /[0-9]/.test(x) || x.length < 2) || SUGGEST_STOP.has(phrase[phrase.length - 1])) continue;
           const v = phrase.join(' ');
           score.set(v, (score.get(v) || 0) + 1 + Math.log10(1 + (p.sales || 0)) / 4);
         }
@@ -2567,7 +2568,7 @@ function SearchOverlay({ top, typed, onPick, onClose }) {
                 <button type="button" key={d.term} onMouseDown={(e) => e.preventDefault()} onClick={() => onPick(d.term)} className="flex items-center gap-2 rounded-xl bg-zinc-50 p-2 text-start">
                   <span className="w-14 h-14 shrink-0 rounded-lg overflow-hidden bg-white"><ProductImage product={d.image} alt="" className="w-full h-full !rounded-none" /></span>
                   <span className="min-w-0">
-                    <span className="block text-[13px] font-black text-zinc-900 line-clamp-2 leading-tight">{d.term}</span>
+                    <span className="block text-[13px] font-black text-zinc-900 line-clamp-2 leading-tight">{d.label}</span>
                     <span className="block text-[11px] text-zinc-500 mt-0.5">{t('search.from', { price: fmtPrice(d.from, d.currency) })}</span>
                   </span>
                 </button>
