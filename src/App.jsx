@@ -1410,7 +1410,8 @@ function StoreTab() {
   useEffect(() => {
     const v = (q || '').trim().slice(0, 60);
     if (v.length < 2) return;
-    setRecent((list) => { const next = [v, ...list.filter((x) => x.toLowerCase() !== v.toLowerCase())].slice(0, 5); store.set('mm.searches', next); return next; });
+    saveSearch(v);
+    setRecent(readHistory().slice(0, 5));
   }, [q]);
 
   // الصفحة الرئيسية بتمتلي لحالها بمنتجات زي اللي بيفكر فيها الزبون، بدون أقسام أو عناوين
@@ -2218,6 +2219,90 @@ function HelpTab() {
           </>
         )}
       </form>
+    </div>
+  );
+}
+
+// =====================================================================
+// شاشة البحث زي علي إكسبريس: سجل البحث (محفوظ على التلفون) + "اكتشف أكثر"
+// =====================================================================
+const MAX_HISTORY = 20;
+const readHistory = () => (store.get('mm.searches', []) || []).filter((x) => typeof x === 'string' && x.trim()).slice(0, MAX_HISTORY);
+function saveSearch(v) {
+  const term = String(v || '').trim().slice(0, 60);
+  if (term.length < 2) return;
+  store.set('mm.searches', [term, ...readHistory().filter((x) => x.toLowerCase() !== term.toLowerCase())].slice(0, MAX_HISTORY));
+}
+function SearchOverlay({ top, typed, onPick, onClose }) {
+  const { t, products, nameOf, fmtPrice } = useApp();
+  const [hist, setHist] = useState(readHistory);
+  const [more, setMore] = useState(false);
+  const typedLc = typed.trim().toLowerCase();
+  const shown = (typedLc ? hist.filter((x) => x.toLowerCase().includes(typedLc)) : hist);
+  // "اكتشف أكثر": منتجات زي اللي بحثت عنه، وبعدها الأكثر مبيعاً — كل كرت بصورة وسعر حقيقي
+  const discover = useMemo(() => {
+    const out = []; const used = new Set();
+    const add = (term, list) => {
+      const key = term.toLowerCase();
+      if (!list.length || used.has(key) || out.length >= 10) return;
+      used.add(key);
+      out.push({ term, image: list[0], from: Math.min(...list.map((p) => p.price)), currency: list[0].currency });
+    };
+    for (const h of hist.slice(0, 6)) {
+      const words = h.toLowerCase().split(/\s+/).filter((w) => w.length > 1);
+      const hits = products.filter((p) => { const n = `${p.names?.en || ''} ${nameOf(p)}`.toLowerCase(); return words.every((w) => n.includes(w)); }).sort((a, b) => (b.sales || 0) - (a.sales || 0));
+      add(h, hits.slice(0, 20));
+    }
+    const top = [...products].sort((a, b) => (b.sales || 0) - (a.sales || 0)).slice(0, 120);
+    for (const p of top) {
+      const term = shortName(p, 2);
+      if (term.length < 4) continue;
+      const lc = term.toLowerCase();
+      add(term, products.filter((x) => (x.names?.en || '').toLowerCase().includes(lc)).slice(0, 20));
+    }
+    return out;
+  }, [hist, products, nameOf]);
+  const clear = () => { store.set('mm.searches', []); setHist([]); };
+  const Chip = ({ v }) => (
+    <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => onPick(v)} className="max-w-full truncate px-3.5 py-2 rounded-full bg-zinc-100 text-[13px] font-bold text-zinc-800">{v}</button>
+  );
+  return (
+    <div className="fixed inset-x-0 bottom-0 z-30 bg-white overflow-y-auto animate-fadeIn" style={{ top }} data-search-overlay>
+      <div className="max-w-2xl mx-auto p-3 space-y-4">
+        {shown.length > 0 && (
+          <section>
+            <div className="flex items-center justify-between mb-2">
+              <h2 className="text-[15px] font-black text-zinc-900">{t('search.history')}</h2>
+              <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={clear} aria-label={t('search.clearHistory')} className="p-1.5 text-zinc-400"><Trash2 className="w-5 h-5" /></button>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {(more ? shown : shown.slice(0, 8)).map((v) => <Chip key={v} v={v} />)}
+              {shown.length > 8 && (
+                <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => setMore((x) => !x)} aria-label={t('search.more')} className="px-3 py-2 rounded-full bg-zinc-100 text-zinc-500">
+                  <ChevronDown className={`w-4 h-4 transition ${more ? 'rotate-180' : ''}`} />
+                </button>
+              )}
+            </div>
+          </section>
+        )}
+        {discover.length > 0 && (
+          <section>
+            <h2 className="text-[15px] font-black text-zinc-900 mb-2">{t('search.discover')}</h2>
+            <div className="grid grid-cols-2 gap-2">
+              {discover.map((d) => (
+                <button type="button" key={d.term} onMouseDown={(e) => e.preventDefault()} onClick={() => onPick(d.term)} className="flex items-center gap-2 rounded-xl bg-zinc-50 p-2 text-start">
+                  <span className="w-14 h-14 shrink-0 rounded-lg overflow-hidden bg-white"><ProductImage product={d.image} alt="" className="w-full h-full !rounded-none" /></span>
+                  <span className="min-w-0">
+                    <span className="block text-[13px] font-black text-zinc-900 line-clamp-2 leading-tight">{d.term}</span>
+                    <span className="block text-[11px] text-zinc-500 mt-0.5">{t('search.from', { price: fmtPrice(d.from, d.currency) })}</span>
+                  </span>
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
+        <button type="button" onClick={onClose} className="w-full py-2.5 text-xs font-bold text-zinc-400">{t('search.close')}</button>
+      </div>
     </div>
   );
 }
@@ -3082,6 +3167,10 @@ export default function App() {
   }, [welcome]);
   const closeNudge = () => { store.set('mm.nudgeAt', Date.now()); setNudge(false); };
   const [queryInput, setQueryInput] = useState('');
+  const [searchOpen, setSearchOpen] = useState(false);
+  const headerRef = useRef(null);
+  const searchInput = useRef(null);
+  const runSearch = (v) => { const term = String(v || '').trim().slice(0, 80); setQueryInput(term); setQuery(term); saveSearch(term); setSearchOpen(false); searchInput.current?.blur(); go('store'); };
   const [installEvent, setInstallEvent] = useState(null);
   const [toast, setToast] = useState(null);
   const [uploadedImage, setUploadedImage] = useState(null);
@@ -3376,7 +3465,7 @@ export default function App() {
           </div>
         )}
 
-        {!selected && tab !== 'settings' && <header className="sticky top-0 z-40 bg-gradient-to-r from-orange-700 via-red-600 to-rose-700 px-3 pt-3 pb-3 space-y-2.5 shadow-md">
+        {!selected && tab !== 'settings' && <header ref={headerRef} className="sticky top-0 z-40 bg-gradient-to-r from-orange-700 via-red-600 to-rose-700 px-3 pt-3 pb-3 space-y-2.5 shadow-md">
           <div className="flex items-center justify-between gap-2">
             <button className="flex items-center gap-2" onClick={() => { setQueryInput(''); go('store'); }}>
               <img src={SEASON_ICON} alt="" className="w-9 h-9 rounded-xl shadow" />
@@ -3399,7 +3488,7 @@ export default function App() {
             </div>
           </div>
           {/* شريط البحث */}
-          <form role="search" onSubmit={(e) => { e.preventDefault(); setQuery(queryInput.trim().slice(0, 80)); go('store'); }}
+          <form role="search" onSubmit={(e) => { e.preventDefault(); runSearch(queryInput); }}
             className="flex items-center gap-1 bg-white rounded-full p-1 ps-3.5 shadow">
             <Search className="w-4 h-4 text-zinc-400 shrink-0" />
             <input
@@ -3407,7 +3496,8 @@ export default function App() {
               value={queryInput}
               maxLength={80}
               onChange={(e) => setQueryInput(e.target.value)}
-              onFocus={() => { if (selected || tab !== 'store') go('store'); }}
+              ref={searchInput}
+              onFocus={() => { if (selected || tab !== 'store') go('store'); setSearchOpen(true); }}
               placeholder={t('search.placeholder')}
               aria-label={t('search.placeholder')}
               enterKeyHint="search"
@@ -3438,6 +3528,9 @@ export default function App() {
             ))}
           </div>
         </header>}
+        {searchOpen && !selected && tab === 'store' && (
+          <SearchOverlay top={(headerRef.current?.getBoundingClientRect().bottom || 120)} typed={queryInput} onPick={runSearch} onClose={() => { setSearchOpen(false); searchInput.current?.blur(); }} />
+        )}
 
         {welcome && (
           <div className="fixed inset-0 z-[70] bg-gradient-to-b from-orange-400 via-rose-500 to-fuchsia-700 flex flex-col items-center justify-center p-6 text-white text-center animate-fadeIn">

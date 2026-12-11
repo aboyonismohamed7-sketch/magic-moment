@@ -13,6 +13,12 @@ export const LANGS = {
 
 export const STRINGS = {
   ar: {
+    'search.history': "سجل البحث",
+    'search.clearHistory': "امسح سجل البحث",
+    'search.more': "عرض أكثر",
+    'search.discover': "اكتشف أكثر",
+    'search.from': "من {price}",
+    'search.close': "سكّر",
     'pol.delivery': "التوصيل المتوقع عادةً 7–22 يوم عمل (مكتوب بصفحة كل منتج). الطرد ممكن يوصل لنقطة استلام أو للبريد.",
     'pol.customs': "حسب قيمة الطلبية وقوانين بلدك، ممكن يُطلب منك دفع ضريبة أو جمرك عند الاستلام.",
     'pol.shippingLink': "الشحن والجمارك",
@@ -419,6 +425,12 @@ export const STRINGS = {
   },
 
   he: {
+    'search.history': "היסטוריית חיפוש",
+    'search.clearHistory': "מחיקת היסטוריית החיפוש",
+    'search.more': "עוד",
+    'search.discover': "גלה עוד",
+    'search.from': "החל מ-{price}",
+    'search.close': "סגירה",
     'pol.delivery': "זמן אספקה משוער בדרך כלל 7–22 ימי עסקים (מופיע בדף כל מוצר). החבילה עשויה להגיע לנקודת איסוף או לדואר.",
     'pol.customs': "בהתאם לשווי ההזמנה ולחוקי המדינה שלכם, ייתכן שתידרשו לשלם מע\"מ או מכס בקבלה.",
     'pol.shippingLink': "משלוחים ומכס",
@@ -825,6 +837,12 @@ export const STRINGS = {
   },
 
   en: {
+    'search.history': "Search history",
+    'search.clearHistory': "Clear search history",
+    'search.more': "More",
+    'search.discover': "Discover more",
+    'search.from': "from {price}",
+    'search.close': "Close",
     'pol.delivery': "Estimated delivery is usually 7–22 business days (shown on each product page). Parcels may arrive at a pickup point or post office.",
     'pol.customs': "Depending on the order value and your country's laws, you may need to pay VAT or customs on delivery.",
     'pol.shippingLink': "Shipping & customs",
