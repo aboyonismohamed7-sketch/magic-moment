@@ -158,6 +158,16 @@ jobs:
         run: node pipeline/crew.js
         continue-on-error: true
 
+      - name: AliExpress link card for the office (Ayman)
+        env:
+          ADMIN_PIN: ${{ secrets.NEW_ADMIN_PIN || secrets.ADMIN_PIN }}
+          ADMIN_PIN_OLD: ${{ secrets.ADMIN_PIN }}
+          ALIEXPRESS_APP_KEY: ${{ secrets.ALIEXPRESS_APP_KEY }}
+          ALIEXPRESS_APP_SECRET: ${{ secrets.ALIEXPRESS_APP_SECRET }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: node pipeline/ae-auth.js card
+        continue-on-error: true
+
       - name: Social studio (reels, carousels, captions, catalog feed - English)
         run: |
           which ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null)

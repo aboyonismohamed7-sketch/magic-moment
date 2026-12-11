@@ -173,7 +173,14 @@ async function main() {
     return;
   }
 
-  note('error', 'ae-token', 'usage: create <code> | refresh | current');
+  // بطاقة المكتب بس (بعد وردية الفريق اللي بتبدأ تقرير جديد) — بدون تجديد
+  if (cmd === 'card') {
+    const token = await load();
+    if (token) await officeCard(token);
+    return;
+  }
+
+  note('error', 'ae-token', 'usage: create <code> | refresh | current | card');
   process.exitCode = 1;
 }
 
