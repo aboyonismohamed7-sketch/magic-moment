@@ -154,10 +154,14 @@ async function main() {
     let token = await load();
     if (!token) { note('warning', 'ae-token', 'no AliExpress authorization yet — run the "aliexpress-authorize" workflow'); return; }
     const soon = Date.now() + 12 * 3_600_000; // بنجدد قبل بنص يوم عشان البحث المباشر ما يوقف
-    if (token.accessUntil < soon && token.refresh && token.refreshUntil > Date.now()) {
+    // كمان بنجدّد مرة وحدة إذا لسا ما بنعرف أي حساب مربوط (علي إكسبريس بيبعته مع التجديد)
+    if ((token.accessUntil < soon || !token.account) && token.refresh && token.refreshUntil > Date.now()) {
       try {
         token = pack(await rest('/auth/token/refresh', { refresh_token: token.refresh }), token);
         await save(token);
+        // بالسجل العام بس شكل مخفي للإيميل (للتأكد إنه الحساب الصحيح)
+        const masked = token.account ? token.account.replace(/^(.)(.*)(.@.*)$/, (_, a, mid, b) => `${a}${'*'.repeat(Math.min(mid.length, 6))}${b}`) : 'not sent by AliExpress';
+        note('notice', 'ae-token', `renewed — linked account: ${masked}`);
       } catch (err) { note('warning', 'ae-token', `refresh failed: ${err.message}`); }
     }
     if (token.accessUntil <= Date.now()) {
