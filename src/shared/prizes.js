@@ -19,9 +19,27 @@ export const PRIZE_RULES = {
   currency: 'ILS'
 };
 
+// =====================================================================
+// مكافآت (تبويب "مكافآت"): مش من العجلة — بتنكسب بالتسجيل اليومي ودعوة الأصحاب
+// نفس حماية الربح: الخصم ما بياكل أكثر من 40% من ربح الطلبية
+// =====================================================================
+export const REWARDS = [
+  { id: 'w7', type: 'amt', value: 20, min: 100, weight: 0, color: '#059669' },  // 7 أيام ورا بعض
+  { id: 'ref', type: 'amt', value: 15, min: 80, weight: 0, color: '#2563EB' }   // دعوة صاحب (للثنين)
+];
+export const REWARD_RULES = {
+  streakDays: 7,
+  validHours: 7 * 24,  // كوبونات المكافآت صالحة أسبوع
+  giftPrice: 0.9,      // هدية أول طلبية بـ 0.90
+  giftMaxCost: 12,     // بس منتجات تكلفتها 12₪ أو أقل
+  giftMinOrder: 60,    // لازم السلة (بدون الهدية) 60₪ أو أكثر
+  minNet: 10,          // وبعد كل إشي بيضلّك 10₪ ربح صافي على الأقل
+  under: 19.9          // صفحة "كل إشي تحت 20₪"
+};
+
 export const MAX_PRIZE = Math.max(...PRIZES.map((p) => (p.type === 'amt' ? p.value : PRIZE_RULES.pctCap)));
 
-export const prizeById = (id) => PRIZES.find((p) => p.id === id) || null;
+export const prizeById = (id) => PRIZES.find((p) => p.id === id) || REWARDS.find((p) => p.id === id) || null;
 
 // قيمة الخصم على سلة معيّنة (0 إذا السلة أقل من الحد الأدنى)
 // profit = ربحك الصافي من الطلبية: إذا معروف، الخصم ما بيتعدّى 40% منه

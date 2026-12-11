@@ -4,7 +4,8 @@ import {
   Sparkles, Gift, Heart, Star, Upload, Scan, Wand2, Settings, ChevronRight, ChevronLeft,
   ExternalLink, ShieldCheck, Volume2, Pause, Lock, Users, Check, Globe, LogOut, Clock,
   TrendingUp, Package, Film, AlertTriangle, Loader2, Trash2, Search, X, Play, Percent,
-  ShoppingCart, Smartphone, Download, Zap, LayoutGrid, Camera, Printer, Gem, Image as ImageIcon, Share2, RefreshCw, Flame, Home, User, Banknote, Truck, Bell
+  ShoppingCart, Smartphone, Download, Zap, LayoutGrid, Camera, Printer, Gem, Image as ImageIcon, Share2, RefreshCw, Flame, Home, User, Banknote, Truck, Bell,
+  CalendarCheck, UserPlus, Tag, Copy
 } from 'lucide-react';
 import { LANGS, translate } from './i18n.js';
 import { sanitizeList, sanitizeProduct, sanitizeSeason } from './security.js';
@@ -14,7 +15,7 @@ import { isFamilySafeProduct } from './shared/family.js';
 import { seasonIcon } from './shared/season.js';
 // لوغو الموسم (أعياد، رمضان، صيف...) — بيتغيّر لحاله
 const SEASON_ICON = seasonIcon();
-import { PRIZES, PRIZE_RULES, MAX_PRIZE, prizeById, discountFor, drawPrize } from './shared/prizes.js';
+import { REWARDS, REWARD_RULES, PRIZES, PRIZE_RULES, MAX_PRIZE, prizeById, discountFor, drawPrize } from './shared/prizes.js';
 
 // =====================================================================
 // إعدادات عامة
@@ -1290,9 +1291,27 @@ function PrizeCard() {
   );
 }
 
+// سطر هدية أول طلبية بالسلة والدفع
+function GiftLine({ subtotal }) {
+  const { t, fmtPrice, gift, nameOf, go } = useApp();
+  if (!SHOP || !gift?.product) return null;
+  const ok = subtotal >= REWARD_RULES.giftMinOrder;
+  return ok ? (
+    <div className="flex justify-between gap-2 text-sm font-black text-rose-600">
+      <span className="flex items-center gap-1.5 min-w-0"><Gift className="w-4 h-4 shrink-0" /><span className="truncate">{t('rw.giftLine', { name: nameOf(gift.product) })}{gift.label ? ` (${gift.label})` : ''}</span></span>
+      <span dir="ltr" className="shrink-0">{fmtPrice(REWARD_RULES.giftPrice, PRIZE_RULES.currency)}</span>
+    </div>
+  ) : (
+    <button onClick={() => go('rewards')} className="w-full rounded-xl bg-rose-50 border border-rose-200 px-3 py-2 text-xs font-black text-rose-700 text-start flex items-center gap-2">
+      <Gift className="w-4 h-4 shrink-0" />{t('rw.giftMore', { amount: fmtPrice(REWARD_RULES.giftMinOrder - subtotal, PRIZE_RULES.currency) })}
+    </button>
+  );
+}
+
 // سطر الكوبون بالسلة والدفع: الخصم، أو قديش ناقص عشان يستفيد
 function CouponLine({ subtotal }) {
-  const { t, fmtPrice, coupon, setPrizeOpen, cartProfit } = useApp();
+  const { t, fmtPrice, pickCoupon, setPrizeOpen, cartProfit } = useApp();
+  const coupon = pickCoupon(subtotal);
   if (!SHOP) return null;
   if (!couponValid(coupon)) {
     return (
@@ -1723,15 +1742,17 @@ function DealsTab() {
 }
 
 function CheckoutTab() {
-  const { t, lang, fmtNum, fmtPrice, boxItems, qtyOf, nameOf, go, coupon, shipTo, profileName, cartProfit } = useApp();
+  const { t, lang, fmtNum, fmtPrice, boxItems, qtyOf, nameOf, go, pickCoupon, shipTo, profileName, cartProfit, gift, setGift } = useApp();
   const [form, setForm] = useState(() => ({ ...EMPTY_FORM, country: shipTo, name: profileName, ...(store.get('mm.address', {}) || {}) }));
   const [state, setState] = useState('idle'); // idle | sending | error | invalid
   const regionName = useMemo(() => {
     try { const dn = new Intl.DisplayNames([LANGS[lang].locale], { type: 'region' }); return (c) => dn.of(c); } catch { return (c) => c; }
   }, [lang]);
   const subtotal = boxItems.reduce((s, p) => s + (p.price || 0) * qtyOf(p), 0);
+  const coupon = pickCoupon(subtotal);
   const couponOff = couponValid(coupon) ? discountFor(prizeById(coupon.prize), subtotal, cartProfit) : 0;
-  const total = subtotal - couponOff;
+  const withGift = Boolean(gift) && subtotal >= REWARD_RULES.giftMinOrder;
+  const total = subtotal - couponOff + (withGift ? REWARD_RULES.giftPrice : 0);
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value.slice(0, k === 'notes' ? 300 : 160) }));
   const valid = form.name.trim().length >= 2 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim()) && /^[+\d][\d\s-]{6,}$/.test(form.phone.trim())
     && SHIP_COUNTRIES.includes(form.country) && form.city.trim().length >= 2 && form.address.trim().length >= 4;
@@ -1747,9 +1768,12 @@ function CheckoutTab() {
       const res = await fetch(`${API_URL}/checkout`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ lang, customer: form, items: boxItems.map((p) => ({ id: p.pid || p.id, ...(p.sku ? { sku: p.sku } : {}), qty: qtyOf(p) })), ...(couponOff > 0 ? { coupon: coupon.token } : {}) })
+        body: JSON.stringify({ lang, customer: form, items: boxItems.map((p) => ({ id: p.pid || p.id, ...(p.sku ? { sku: p.sku } : {}), qty: qtyOf(p) })), ...(couponOff > 0 ? { coupon: coupon.token } : {}), ...(withGift ? { gift: { id: gift.id, ...(gift.sku ? { sku: gift.sku } : {}) } } : {}) })
       });
       const data = await res.json();
+      // الهدية ما انفعت (انستعملت قبل أو الطلبية صغيرة): منشيلها والزبون بيدفع بدونها
+      if (data?.error === 'gift' || data?.error === 'gift used') { if (data.error === 'gift used') store.set('mm.giftUsed', true); setGift(null); setState('giftOff'); return; }
+      store.set('mm.paying', { coupon: couponOff > 0 ? coupon.token : '', gift: withGift });
       // منتج بالسلة بدّه اختيار لون/مقاس، أو ما بينشحن لبلد الزبون
       if (data?.error === 'choose option') { setState('needOption'); return; }
       if (data?.error === 'unavailable') { setState('unavailable'); return; }
@@ -1791,6 +1815,7 @@ function CheckoutTab() {
         <div className="border-t border-zinc-100 pt-2 space-y-1 text-sm">
           <div className="flex justify-between text-zinc-600"><span>{t('shop.shipping')}</span><span className="font-bold text-emerald-700">{t('shop.free')}</span></div>
           <CouponLine subtotal={subtotal} />
+          <GiftLine subtotal={subtotal} />
           <div className="flex justify-between font-black text-zinc-900"><span>{t('shop.total')}</span><span className="text-rose-600 text-lg">{fmtPrice(total, PRICING.currency)}</span></div>
         </div>
       </section>
@@ -1817,12 +1842,299 @@ function CheckoutTab() {
       {state === 'error' && <p className="text-xs font-bold text-rose-600 text-center">{t('shop.error')}</p>}
       {state === 'needOption' && <p className="text-xs font-bold text-rose-600 text-center">{t('shop.needOption')}</p>}
       {state === 'unavailable' && <p className="text-xs font-bold text-rose-600 text-center">{t('pd.noShipping')}</p>}
+      {state === 'giftOff' && <p className="text-xs font-bold text-rose-600 text-center">{t('rw.giftOff')}</p>}
       {state === 'preview' && <p className="text-xs font-bold text-amber-700 text-center">{t('shop.preview')}</p>}
       <button onClick={pay} disabled={state === 'sending'}
         className="w-full py-4 rounded-2xl bg-[#FFC439] text-[#111] font-black text-base shadow flex items-center justify-center gap-2 disabled:opacity-70">
         <Lock className="w-4 h-4" />{state === 'sending' ? t('shop.paying') : t('shop.pay')}
       </button>
       <p className="text-[11px] text-zinc-500 text-center">{t('shop.track')}</p>
+    </div>
+  );
+}
+
+// =====================================================================
+// مكافآت (زي تيمو): تسجيل يومي، ادعِ صاحبك، هدية أول طلبية، عروض الساعة،
+// كل إشي تحت 20₪، وفيديوهات "اكتشف". كل خصم موقّع من السيرفر ومحمي الربح
+// =====================================================================
+const STREAK = REWARD_RULES.streakDays;
+const dayStr = (offset = 0) => new Date(Date.now() - offset * 864e5).toISOString().slice(0, 10);
+function streakOf(stamps) {
+  const days = new Set((stamps || []).map((x) => x?.d));
+  const end = days.has(dayStr(0)) ? 0 : 1;
+  let n = 0;
+  while (n < STREAK && days.has(dayStr(end + n))) n += 1;
+  return { n, today: days.has(dayStr(0)) };
+}
+function deviceIdOf() {
+  let id = store.get('mm.devId', '');
+  if (!/^[\w-]{16,40}$/.test(String(id))) {
+    const b = crypto.getRandomValues(new Uint8Array(16));
+    id = btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    store.set('mm.devId', id);
+  }
+  return id;
+}
+const postApi = async (path, body) => {
+  const r = await fetch(`${API_URL}${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(d?.error || 'api'), { info: d });
+  return d;
+};
+const hourSeed = () => Math.floor(Date.now() / 3_600_000);
+const underOk = (p) => p.price > 0 && p.price <= REWARD_RULES.under;
+const giftOk = (p) => SHOP && Number(p.cost) > 0 && Number(p.cost) <= REWARD_RULES.giftMaxCost * 0.85;
+const UNDER_TERMS = ['cheap gadgets', 'phone accessories cheap', 'cute stickers', 'hair accessories', 'kitchen gadgets small', 'earrings set', 'keychain', 'socks women'];
+
+function RewardCard({ icon: Icon, title, sub, tone = 'from-orange-600 to-rose-600', children, id }) {
+  return (
+    <section id={id} className="mx-3 rounded-2xl bg-white border border-zinc-100 shadow-sm overflow-hidden">
+      <div className={`bg-gradient-to-r ${tone} px-4 py-3 text-white flex items-center gap-2.5`}>
+        <Icon className="w-5 h-5 shrink-0" />
+        <div className="min-w-0"><h2 className="text-[15px] font-black leading-tight">{title}</h2>{sub && <p className="text-[11px] text-white/85">{sub}</p>}</div>
+      </div>
+      <div className="p-3 space-y-3">{children}</div>
+    </section>
+  );
+}
+
+function CheckinCard() {
+  const { t, fmtPrice, addCoupons, showToast } = useApp();
+  const [stamps, setStamps] = useState(() => (store.get('mm.stamps', []) || []).filter((x) => x && typeof x.d === 'string').slice(-14));
+  const [busy, setBusy] = useState(false);
+  const { n, today } = streakOf(stamps);
+  const save = (list) => { const l = list.slice(-14); store.set('mm.stamps', l); setStamps(l); };
+  const checkin = async () => {
+    if (busy || today) return;
+    setBusy(true);
+    try {
+      const stamp = SHOP_LIVE ? await postApi('/checkin') : { d: dayStr(0), n: 'demo', s: 'demo' };
+      save([...stamps.filter((x) => x.d !== stamp.d), stamp]);
+      showToast(t('rw.checked'));
+    } catch { showToast(t('rw.error')); } finally { setBusy(false); }
+  };
+  const claim = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const c = await postApi('/checkin/claim', { stamps });
+      addCoupons([c]);
+      save([]);
+      showToast(t('rw.claimed', { amount: fmtPrice(prizeById('w7').value, PRIZE_RULES.currency, true) }));
+    } catch { showToast(t('rw.error')); } finally { setBusy(false); }
+  };
+  const prize = prizeById('w7');
+  return (
+    <RewardCard id="rw-checkin" icon={CalendarCheck} title={t('rw.checkinTitle')} sub={t('rw.checkinSub', { days: STREAK, amount: fmtPrice(prize.value, PRIZE_RULES.currency, true), min: fmtPrice(prize.min, PRIZE_RULES.currency, true) })} tone="from-emerald-600 to-teal-600">
+      <div className="grid grid-cols-7 gap-1.5">
+        {Array.from({ length: STREAK }, (_, i) => {
+          const done = i < n;
+          const last = i === STREAK - 1;
+          return (
+            <div key={i} className={`aspect-square rounded-xl flex flex-col items-center justify-center text-[10px] font-black border ${done ? 'bg-emerald-500 border-emerald-500 text-white' : last ? 'bg-amber-50 border-amber-300 text-amber-700' : 'bg-zinc-50 border-zinc-200 text-zinc-400'}`}>
+              {done ? <Check className="w-4 h-4" /> : last ? <Gift className="w-4 h-4" /> : <span>{i + 1}</span>}
+            </div>
+          );
+        })}
+      </div>
+      {n >= STREAK ? (
+        <button onClick={claim} disabled={busy} className="w-full py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 text-white font-black text-sm">{t('rw.claim', { amount: fmtPrice(prize.value, PRIZE_RULES.currency, true) })}</button>
+      ) : (
+        <button onClick={checkin} disabled={busy || today} className={`w-full py-2.5 rounded-xl font-black text-sm ${today ? 'bg-zinc-100 text-zinc-500' : 'bg-emerald-600 text-white'}`}>
+          {busy ? <Loader2 className="w-4 h-4 animate-spin mx-auto" /> : today ? t('rw.comeBack', { left: STREAK - n }) : t('rw.checkin')}
+        </button>
+      )}
+    </RewardCard>
+  );
+}
+
+function InviteCard() {
+  const { t, fmtPrice, addCoupons, showToast } = useApp();
+  const [me, setMe] = useState(() => store.get('mm.refMe', null));
+  const [busy, setBusy] = useState(false);
+  const prize = prizeById('ref');
+  const load = useCallback(async (claim = false) => {
+    if (!SHOP_LIVE) return;
+    setBusy(true);
+    try {
+      const d = await postApi('/ref/me', { id: deviceIdOf(), claim });
+      if (Array.isArray(d.coupons) && d.coupons.length) { addCoupons(d.coupons); showToast(t('rw.claimed', { amount: fmtPrice(prize.value * d.coupons.length, PRIZE_RULES.currency, true) })); }
+      const m = { code: String(d.code || '').slice(0, 20), earned: Number(d.earned) || 0, ready: Number(d.ready) || 0 };
+      store.set('mm.refMe', m); setMe(m);
+    } catch { /* بيرجع يحاول */ } finally { setBusy(false); }
+  }, [addCoupons, showToast, t, fmtPrice, prize.value]);
+  useEffect(() => { load(false); }, []);
+  const link = me?.code ? `${location.origin}${location.pathname}?ref=${me.code}` : '';
+  const share = async () => {
+    if (!link) { load(false); return; }
+    const text = t('rw.shareText', { amount: fmtPrice(prize.value, PRIZE_RULES.currency, true) });
+    try {
+      if (navigator.share) await navigator.share({ title: t('app.name'), text, url: link });
+      else { await navigator.clipboard.writeText(`${text} ${link}`); showToast(t('rw.copied')); }
+    } catch { /* الزبون سكّر */ }
+  };
+  return (
+    <RewardCard id="rw-invite" icon={UserPlus} title={t('rw.inviteTitle')} sub={t('rw.inviteSub', { amount: fmtPrice(prize.value, PRIZE_RULES.currency, true), min: fmtPrice(prize.min, PRIZE_RULES.currency, true) })} tone="from-blue-600 to-indigo-600">
+      <div className="flex items-center gap-2">
+        <div className="flex-1 rounded-xl bg-zinc-50 border border-dashed border-zinc-300 px-3 py-2 text-center font-black tracking-wider text-zinc-800 text-sm" dir="ltr">{me?.code || '••••••'}</div>
+        <button onClick={share} className="px-4 py-2.5 rounded-xl bg-blue-600 text-white font-black text-sm flex items-center gap-1.5">{navigator.share ? <Share2 className="w-4 h-4" /> : <Copy className="w-4 h-4" />}{t('rw.share')}</button>
+      </div>
+      <div className="flex items-center justify-between text-xs font-bold text-zinc-600">
+        <span>{t('rw.friends', { n: me?.earned || 0 })}</span>
+        {me?.ready > 0 && <button onClick={() => load(true)} disabled={busy} className="px-3 py-1.5 rounded-full bg-amber-500 text-white font-black">{t('rw.claim', { amount: fmtPrice(prize.value * me.ready, PRIZE_RULES.currency, true) })}</button>}
+      </div>
+    </RewardCard>
+  );
+}
+
+function FirstGiftCard() {
+  const { t, fmtPrice, products, myOrders, gift, setGift, nameOf, showToast, lang, shipTo } = useApp();
+  const [opts, setOpts] = useState(null); // اختيار لون/مقاس للهدية
+  const list = useMemo(() => bestFirst(products.filter(giftOk), hourSeed() % 97, 0.6).slice(0, 12), [products]);
+  if (!SHOP || myOrders.length || store.get('mm.giftUsed', false) || !list.length) return null;
+  const pick = async (p) => {
+    if (!SHOP_LIVE) { setGift({ id: p.id, product: p }); showToast(t('rw.giftPicked')); return; }
+    try {
+      const r = await fetch(`${API_URL}/quote?${new URLSearchParams({ id: p.pid || p.id, lang, to: shipTo })}`);
+      const d = r.ok ? await r.json() : {};
+      const skus = (Array.isArray(d.skus) ? d.skus : []).filter((k) => k && k.stock > 0 && Array.isArray(k.props) && (!k.cost || k.cost <= REWARD_RULES.giftMaxCost));
+      if (d.noShipping || (Array.isArray(d.skus) && d.skus.length && !skus.length)) { showToast(t('pd.noShipping')); return; }
+      if (skus.length > 1) { setOpts({ p, skus: skus.slice(0, 24) }); return; }
+      setGift({ id: p.pid || p.id, sku: skus[0] ? String(skus[0].id) : '', label: skus[0] ? skus[0].props.map((x) => x.value).join(' / ') : '', product: p });
+      showToast(t('rw.giftPicked'));
+    } catch { showToast(t('rw.error')); }
+  };
+  return (
+    <RewardCard id="rw-gift" icon={Gift} title={t('rw.giftTitle', { price: fmtPrice(REWARD_RULES.giftPrice, PRIZE_RULES.currency) })} sub={t('rw.giftSub', { min: fmtPrice(REWARD_RULES.giftMinOrder, PRIZE_RULES.currency, true) })} tone="from-rose-600 to-pink-600">
+      {gift && <p className="rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 text-xs font-black text-emerald-700 flex items-center gap-2"><Check className="w-4 h-4 shrink-0" />{t('rw.giftChosen', { name: nameOf(gift.product) })}</p>}
+      <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-1 px-1">
+        {list.map((p) => (
+          <button key={p.id} onClick={() => pick(p)} className={`shrink-0 w-[104px] text-start rounded-xl p-1 ${gift?.product?.id === p.id ? 'ring-2 ring-rose-500' : ''}`}>
+            <div className="relative aspect-square bg-zinc-50 rounded-lg overflow-hidden">
+              <ProductImage product={p} alt={nameOf(p)} className="w-full h-full !rounded-none" />
+            </div>
+            <p className="mt-1 text-[14px] font-black text-rose-600 leading-tight">{fmtPrice(REWARD_RULES.giftPrice, PRIZE_RULES.currency)}</p>
+            <p className="text-[11px] text-zinc-400 line-through">{fmtPrice(p.price, p.currency)}</p>
+          </button>
+        ))}
+      </div>
+      {opts && (
+        <div className="rounded-xl bg-zinc-50 p-2.5 space-y-2">
+          <p className="text-xs font-black text-zinc-700">{t('pd.chooseFirst')}</p>
+          <div className="flex flex-wrap gap-1.5">
+            {opts.skus.map((k) => {
+              const label = k.props.map((x) => x.value).join(' / ');
+              return <button key={k.id} onClick={() => { setGift({ id: opts.p.pid || opts.p.id, sku: String(k.id), label, product: opts.p }); setOpts(null); showToast(t('rw.giftPicked')); }} className="px-2.5 py-1.5 rounded-lg bg-white border border-zinc-200 text-xs font-bold">{label.slice(0, 40)}</button>;
+            })}
+          </div>
+        </div>
+      )}
+    </RewardCard>
+  );
+}
+
+function HourlyDeals() {
+  const { t, products } = useApp();
+  const now = useNow(true);
+  const h = Math.floor(now / 3_600_000);
+  const list = useMemo(() => bestFirst(products.filter((p) => discountOf(p) >= 20), h % 997, 0.9).slice(0, 9), [products, h]);
+  if (!list.length) return null;
+  const left = 3_600_000 - (now % 3_600_000);
+  const mm = String(Math.floor(left / 60000)).padStart(2, '0'); const ss = String(Math.floor(left / 1000) % 60).padStart(2, '0');
+  return (
+    <RewardCard id="rw-hour" icon={Zap} title={t('rw.hourTitle')} sub={t('rw.hourSub')} tone="from-amber-500 to-orange-600">
+      <div className="flex items-center justify-center gap-2 text-xs font-black text-zinc-700"><Clock className="w-4 h-4 text-orange-600" />{t('rw.nextIn')} <bdi dir="ltr" className="font-mono text-sm text-orange-700">{mm}:{ss}</bdi></div>
+      <div className="grid grid-cols-3 gap-2">{list.map((p) => <DealCard key={p.id} p={p} wide />)}</div>
+    </RewardCard>
+  );
+}
+
+function RewardsTab() {
+  const { t, go } = useApp();
+  return (
+    <div className="py-3 space-y-3 animate-fadeIn" data-tab="rewards">
+      <div className="mx-3 rounded-2xl bg-gradient-to-br from-fuchsia-600 via-rose-600 to-orange-500 p-4 text-white">
+        <h2 className="text-xl font-black flex items-center gap-2"><Gift className="w-5 h-5" />{t('rw.title')}</h2>
+        <p className="text-xs text-white/90">{t('rw.subtitle')}</p>
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          <button onClick={() => go('discover')} className="rounded-xl bg-white/15 backdrop-blur px-3 py-2.5 text-start font-black text-sm flex items-center gap-2"><Film className="w-4 h-4" />{t('rw.discover')}</button>
+          <button onClick={() => go('under')} className="rounded-xl bg-white/15 backdrop-blur px-3 py-2.5 text-start font-black text-sm flex items-center gap-2"><Tag className="w-4 h-4" />{t('rw.under')}</button>
+        </div>
+      </div>
+      {SHOP && <CheckinCard />}
+      {SHOP && <FirstGiftCard />}
+      {SHOP && <InviteCard />}
+      <HourlyDeals />
+      <MoreToLove />
+    </div>
+  );
+}
+
+// كل إشي تحت 20₪ — بلا نهاية
+function UnderTab() {
+  const { t, products, go, BackIcon } = useApp();
+  const list = useMemo(() => bestFirst(products.filter(underOk), hourSeed() % 89, 0.5), [products]);
+  return (
+    <div className="py-3 space-y-3 animate-fadeIn" data-tab="under">
+      <div className="mx-3 rounded-2xl bg-gradient-to-br from-emerald-600 to-teal-500 p-4 text-white flex items-center gap-3">
+        <button onClick={() => go('rewards')} aria-label={t('product.back')} className="p-1.5 rounded-full bg-white/20"><BackIcon className="w-4 h-4" /></button>
+        <div><h2 className="text-xl font-black">{t('rw.underTitle')}</h2><p className="text-xs text-white/90">{t('rw.underSub')}</p></div>
+      </div>
+      <EndlessGrid local={list} terms={UNDER_TERMS} sort="orders,desc" keep={underOk} />
+    </div>
+  );
+}
+
+// "اكتشف": منتجات بفيديو/صور على كل الشاشة، بتسحب لفوق زي تيك توك
+function DiscoverSlide({ p }) {
+  const { t, fmtPrice, fmtNum, openProduct, nameOf, toggleFavorite, favorites } = useApp();
+  const video = p.videos?.[0];
+  const fav = favorites.includes(p.id);
+  return (
+    <div className="relative h-[calc(100dvh-8.5rem)] snap-start snap-always bg-black overflow-hidden">
+      {video ? <video src={`./${video}`} autoPlay muted loop playsInline preload="metadata" className="absolute inset-0 w-full h-full object-cover" />
+        : <div className="absolute inset-0 bg-white"><ProductImage product={p} alt={nameOf(p)} className="w-full h-full !rounded-none object-contain animate-kenburns" /></div>}
+      <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/0 to-black/10 pointer-events-none" />
+      <div className="absolute end-3 bottom-28 flex flex-col gap-3">
+        <button onClick={() => toggleFavorite(p)} aria-label={t('nav.favorites')} className="w-11 h-11 rounded-full bg-white/20 backdrop-blur flex items-center justify-center"><Heart className={`w-6 h-6 ${fav ? 'fill-rose-500 text-rose-500' : 'text-white'}`} /></button>
+        <button onClick={() => openProduct(p)} aria-label={t('shop.cart')} className="w-11 h-11 rounded-full bg-rose-600 flex items-center justify-center"><ShoppingCart className="w-5 h-5 text-white" /></button>
+      </div>
+      <button onClick={() => openProduct(p)} className="absolute bottom-0 inset-x-0 p-4 text-start space-y-1">
+        <p className="text-white font-black text-[15px] line-clamp-2 drop-shadow">{nameOf(p)}</p>
+        <p className="flex items-baseline gap-2"><span className="text-xl font-black text-white">{fmtPrice(p.price, p.currency)}</span>
+          {discountOf(p) > 0 && <span className="text-xs font-black bg-rose-600 text-white px-1.5 py-0.5 rounded"><bdi dir="ltr">-{fmtNum(discountOf(p))}%</bdi></span>}
+          {p.sales > 0 && <span className="text-[11px] text-white/80">{t('product.sold', { n: fmtNum(p.sales) })}</span>}</p>
+      </button>
+    </div>
+  );
+}
+function DiscoverTab() {
+  const { t, products, go, BackIcon } = useApp();
+  const interests = useInterests();
+  const [seed] = useState(() => Math.random());
+  const local = useMemo(() => {
+    const vids = products.filter((p) => p.videos?.length);
+    const ids = new Set(vids.map((p) => p.id));
+    return [...bestFirst(vids, seed, 0.8), ...bestFirst(products.filter((p) => !ids.has(p.id) && (p.images || []).length >= 3), seed, 0.8)];
+  }, [products, seed]);
+  const terms = useMemo(() => [...interests.slice(0, 4), ...HOT_TERMS], [interests]);
+  const { items, more, busy } = useEndless({ local, terms, step: 8 });
+  const end = useRef(null);
+  const box = useRef(null);
+  useEffect(() => {
+    const el = end.current;
+    if (!el || !box.current || typeof IntersectionObserver === 'undefined') return undefined;
+    const io = new IntersectionObserver((e) => { if (e[0].isIntersecting) more(); }, { root: box.current, rootMargin: '1600px 0px' });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [more]);
+  return (
+    <div className="relative" data-tab="discover">
+      <button onClick={() => go('rewards')} aria-label={t('product.back')} className="absolute top-3 start-3 z-10 p-2 rounded-full bg-black/40 text-white"><BackIcon className="w-5 h-5" /></button>
+      <div ref={box} className="h-[calc(100dvh-8.5rem)] overflow-y-auto snap-y snap-mandatory no-scrollbar">
+        {items.map((p) => <DiscoverSlide key={p.id} p={p} />)}
+        <div ref={end} className="h-10 flex items-center justify-center">{busy && <Loader2 className="w-5 h-5 animate-spin text-zinc-400" />}</div>
+      </div>
     </div>
   );
 }
@@ -2037,10 +2349,12 @@ function MyOrdersTab() {
 }
 
 function GiftBoxTab() {
-  const { t, fmtNum, fmtPrice, boxItems, removeFromBox, clearBox, buy, openProduct, nameOf, go, qtyOf, setQty, coupon, cartProfit } = useApp();
+  const { t, fmtNum, fmtPrice, boxItems, removeFromBox, clearBox, buy, openProduct, nameOf, go, qtyOf, setQty, pickCoupon, cartProfit, gift } = useApp();
   const total = boxItems.reduce((sum, p) => sum + (p.price || 0) * qtyOf(p), 0);
   const currency = boxItems[0]?.currency || 'ILS';
+  const coupon = pickCoupon(total);
   const couponOff = SHOP && couponValid(coupon) ? discountFor(prizeById(coupon.prize), total, cartProfit) : 0;
+  const giftAdd = SHOP && gift && total >= REWARD_RULES.giftMinOrder ? REWARD_RULES.giftPrice : 0;
 
   const share = () => {
     const site = `${location.origin}${location.pathname}`;
@@ -2085,11 +2399,12 @@ function GiftBoxTab() {
 
           <div className="bg-white rounded-2xl p-3 space-y-2">
             <CouponLine subtotal={total} />
+            <GiftLine subtotal={total} />
             <div className="flex items-center justify-between">
               <span className="text-sm font-bold text-zinc-700">{t('box.total')} · {t('box.items', { n: fmtNum(boxItems.length) })}</span>
               <span className="text-end">
                 {couponOff > 0 && <span className="block text-xs text-zinc-400 line-through">{fmtPrice(total, currency)}</span>}
-                <span className="text-xl font-black text-rose-600">{fmtPrice(total - couponOff, currency)}</span>
+                <span className="text-xl font-black text-rose-600">{fmtPrice(total - couponOff + giftAdd, currency)}</span>
               </span>
             </div>
           </div>
@@ -2752,6 +3067,17 @@ export default function App() {
     setBoxItems((prev) => [...prev, safe]);
     if (!quiet) showToast(t('shop.added'));
   };
+  // رابط دعوة من صاحب (?ref=…): بياخذ كوبون ترحيب
+  useEffect(() => {
+    let code = '';
+    try { code = new URLSearchParams(location.search).get('ref') || ''; } catch { return; }
+    if (!/^[\w-]{14}$/.test(code)) return;
+    try { history.replaceState(null, '', location.pathname); } catch { /* تجاهل */ }
+    if (!SHOP_LIVE) return;
+    postApi('/ref/welcome', { code, id: deviceIdOf() })
+      .then((c) => { addCoupons([c]); setTimeout(() => showToast(t('rw.welcomeGift', { amount: fmtPrice(prizeById('ref').value, PRIZE_RULES.currency, true) })), 1500); })
+      .catch(() => {});
+  }, []);
   // الرجوع من PayPal: بنأكد الدفع على السيرفر
   const [orderDone, setOrderDone] = useState(null);
   useEffect(() => {
@@ -2772,6 +3098,10 @@ export default function App() {
         setOrderDone({ number });
         setMyOrders((list) => [{ number, status: d.status, date: new Date().toISOString(), total: Number(d.total) || 0, email: store.get('mm.address', {})?.email || '' }, ...list.filter((o) => o.number !== number)].slice(0, 50));
         setBoxItems([]); setQtyMap({});
+        const paying = store.get('mm.paying', null);
+        if (paying?.coupon) dropCoupon(paying.coupon);
+        if (paying?.gift) { store.set('mm.giftUsed', true); setGift(null); }
+        store.set('mm.paying', null);
       })
       .catch(() => setOrderDone({ error: true }));
   }, []);
@@ -2886,6 +3216,27 @@ export default function App() {
   const cartProfit = boxItems.every((p) => p.cost > 0)
     ? boxItems.reduce((x, p) => x + (p.price * (1 - PRICING.paypalPct / 100) - p.cost) * qtyOf(p), 0) - PRICING.paypalFixed
     : undefined;
+  // محفظة كوبونات المكافآت (تسجيل يومي، دعوة صاحب) — الدفع بيختار أحسن كوبون لحاله
+  const [wallet, setWallet] = useState(() => (store.get('mm.wallet', []) || []).filter(couponValid).slice(-10));
+  const addCoupons = useCallback((list) => setWallet((w) => {
+    const have = new Set(w.map((c) => c.token));
+    const next = [...w, ...(list || []).filter((c) => couponValid(c) && !have.has(c.token))].filter(couponValid).slice(-10);
+    store.set('mm.wallet', next);
+    return next;
+  }), []);
+  const dropCoupon = useCallback((token) => {
+    setWallet((w) => { const next = w.filter((c) => c.token !== token); store.set('mm.wallet', next); return next; });
+    if (coupon?.token === token) saveCoupon(null);
+  }, [coupon]);
+  const pickCoupon = useCallback((subtotal) => {
+    const all = [coupon, ...wallet].filter(couponValid);
+    let best = null; let off = 0;
+    for (const c of all) { const o = discountFor(prizeById(c.prize), subtotal, cartProfit); if (o > off) { best = c; off = o; } }
+    return best || all.sort((a, b) => prizeById(a.prize).min - prizeById(b.prize).min)[0] || null;
+  }, [coupon, wallet, cartProfit]);
+  // هدية أول طلبية (بتنضاف للطلبية بـ 0.90 لما السلة توصل الحد الأدنى)
+  const [gift, setGiftState] = useState(() => { const g = store.get('mm.gift', null); return g && typeof g.id === 'string' && g.product ? { ...g, product: sanitizeProduct(g.product) } : null; });
+  const setGift = (g) => { store.set('mm.gift', g); setGiftState(g); };
   // البحث بالصورة: بنصغّر الصورة على التلفون (ما بتطلع الصورة الأصلية) والذكاء بيحكيلنا شو المنتج
   const [photoBusy, setPhotoBusy] = useState(false);
   const searchByPhoto = async (file) => {
@@ -2907,11 +3258,11 @@ export default function App() {
     finally { setPhotoBusy(false); }
   };
 
-  const ctx = { t, lang, dir, BackIcon, fmtNum, fmtPrice, fmtDate, catalog, products, isDemo, nameOf, category, setCategory, favorites, favItems, setLang, toggleFavorite, buy, openProduct, go, fileRef, uploadedImage, message, setMessage, shownMessage, visible, setSelected, showToast, query, canInstall, install, currency, setCurrency, availableCurrencies, boxItems, inBox, toggleBox, removeFromBox, clearBox, addManyToBox, advisorWho, setAdvisorWho, qtyOf, setQty, addToCart, orderDone, history, clearHistory, myOrders , coupon, saveCoupon, setPrizeOpen, shipTo, setShipTo, profileName, setProfileName, loadNextPart, moreParts, cartProfit, notes, setNotes, unread };
+  const ctx = { t, lang, dir, BackIcon, fmtNum, fmtPrice, fmtDate, catalog, products, isDemo, nameOf, category, setCategory, favorites, favItems, setLang, toggleFavorite, buy, openProduct, go, fileRef, uploadedImage, message, setMessage, shownMessage, visible, setSelected, showToast, query, canInstall, install, currency, setCurrency, availableCurrencies, boxItems, inBox, toggleBox, removeFromBox, clearBox, addManyToBox, advisorWho, setAdvisorWho, qtyOf, setQty, addToCart, orderDone, history, clearHistory, myOrders , coupon, saveCoupon, setPrizeOpen, shipTo, setShipTo, profileName, setProfileName, loadNextPart, moreParts, cartProfit, notes, setNotes, unread, wallet, addCoupons, pickCoupon, gift, setGift };
 
   const navItems = [
     { id: 'store', icon: Home },
-    { id: 'advisor', icon: Wand2 },
+    { id: SHOP ? 'rewards' : 'advisor', icon: SHOP ? Gift : Wand2 },
     { id: 'deals', icon: Flame, center: true },
     { id: 'box', icon: SHOP ? ShoppingCart : Gift, count: boxItems.length, label: SHOP ? 'shop.cart' : null },
     { id: 'account', icon: User }
@@ -3033,6 +3384,9 @@ export default function App() {
               {tab === 'deals' && <DealsTab />}
               {tab === 'account' && <AccountTab />}
               {tab === 'advisor' && <AdvisorTab />}
+              {tab === 'rewards' && <RewardsTab />}
+              {tab === 'under' && <UnderTab />}
+              {tab === 'discover' && <DiscoverTab />}
               {tab === 'favorites' && <FavoritesTab />}
               {tab === 'settings' && <SettingsTab />}
               {tab === 'box' && <GiftBoxTab />}

@@ -19,7 +19,7 @@ const check = async (name) => {
     const W = window.innerWidth;
     const wide = document.documentElement.scrollWidth > W + 2;
     const out = [...document.querySelectorAll('body *')].filter((el) => { const b = el.getBoundingClientRect(); const cs = getComputedStyle(el); return b.width > 0 && (b.right > W + 4 || b.left < -4) && cs.position !== 'fixed' && !el.closest('.overflow-x-auto,.no-scrollbar,[class*="overflow-x"]'); }).slice(0, 3).map((el) => el.tagName + '.' + String(el.className).slice(0, 40) + ' "' + (el.innerText || '').slice(0, 30) + '"');
-    const keys = (document.body.innerText.match(/\b[a-z]+\.[a-zA-Z]+(\.[a-zA-Z]+)?\b/g) || []).filter((k) => /^(home|pd|shop|sort|note|advisor|acct|prize|nav|search|product|promo|orders|set|wheel|deals|box|common)\./.test(k));
+    const keys = (document.body.innerText.match(/\b[a-z]+\.[a-zA-Z]+(\.[a-zA-Z]+)?\b/g) || []).filter((k) => /^(home|pd|shop|sort|note|advisor|rw|acct|prize|nav|search|product|promo|orders|set|wheel|deals|box|common)\./.test(k));
     return { wide, out, keys: [...new Set(keys)].slice(0, 5), text: document.body.innerText.length };
   });
   if (r.wide || r.out.length) issues.push(`${name}: overflow ${r.out.join(' | ')}`);

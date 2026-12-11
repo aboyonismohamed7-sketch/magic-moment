@@ -193,6 +193,13 @@ jobs:
           done
           sp=$(curl -s -m 30 -X POST -H "Origin: https://aboyonismohamed7-sketch.github.io" -H "Content-Type: application/json" --data '{}' "https://magic-moment-api.lumi-shop.workers.dev/spin")
           echo "::notice title=spin-check::$(echo "$sp" | jq -c '{prize, error, signed: (.sig != null)}')"
+          O="Origin: https://aboyonismohamed7-sketch.github.io"; A="https://magic-moment-api.lumi-shop.workers.dev"
+          ck=$(curl -s -m 30 -X POST -H "$O" -H "Content-Type: application/json" --data '{}' "$A/checkin")
+          echo "::notice title=checkin-check::$(echo "$ck" | jq -c '{day: .d, signed: (.s != null), error}')"
+          rf=$(curl -s -m 30 -X POST -H "$O" -H "Content-Type: application/json" --data '{"id":"health-check-device-0001"}' "$A/ref/me")
+          echo "::notice title=ref-check::$(echo "$rf" | jq -c '{code: (.code|length), earned, error}')"
+          rw=$(curl -s -m 30 -X POST -H "$O" -H "Content-Type: application/json" --data "{\"code\":\"$(echo "$rf" | jq -r .code)\",\"id\":\"health-check-device-0001\"}" "$A/ref/welcome")
+          echo "::notice title=ref-self-check::$(echo "$rw" | jq -c '{error}')"
           gi=$(curl -s -m 60 -H "Origin: https://aboyonismohamed7-sketch.github.io" "https://magic-moment-api.lumi-shop.workers.dev/gift-ideas?lang=ar&why=1&text=%D8%A7%D8%A8%D9%86%D9%8A%20%D8%B9%D9%85%D8%B1%D9%87%207%20%D9%88%D8%A8%D8%AD%D8%A8%20%D8%A7%D9%84%D8%AF%D9%8A%D9%86%D8%A7%D8%B5%D9%88%D8%B1%D8%A7%D8%AA")
           echo "::notice title=gift-check::$(echo "$gi" | jq -c '[.ideas[]? | .query] , .ai' | tr '\n' ' ' | head -c 400)"
           cjr=$(curl -s -m 60 -H "Origin: https://aboyonismohamed7-sketch.github.io" "https://magic-moment-api.lumi-shop.workers.dev/products?q=phone%20holder&to=IL&lang=en&page=1&why=1")

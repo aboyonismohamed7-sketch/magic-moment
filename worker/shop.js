@@ -10,7 +10,7 @@ import { lookupProduct } from './supplier.js';
 import { isCJ, cjProduct } from './cj.js';
 import { placeNow } from './orders-desk.js';
 import { bump, peek, remember, recall, hourKey, dayKey } from './guard.js';
-import { PRIZE_RULES, prizeById, discountFor, drawPrize } from '../src/shared/prizes.js';
+import { PRIZE_RULES, REWARD_RULES, prizeById, discountFor, drawPrize } from '../src/shared/prizes.js';
 
 const STATUSES = ['pending', 'paid', 'ordered', 'shipped', 'delivered', 'cancelled', 'refunded'];
 const clean = (v, max = 120) => String(v ?? '').replace(/[\u0000-\u001F\u007F<>`]/g, ' ').trim().slice(0, max);
@@ -59,8 +59,9 @@ async function couponKey(env) {
   if (!strongToken(env)) throw new Error('coupon secret missing');
   return crypto.subtle.importKey('raw', new TextEncoder().encode(`${env.ORDERS_ADMIN_TOKEN}:coupon`), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']);
 }
-async function makeCoupon(env, prize) {
-  const payload = { p: prize.id, exp: Date.now() + PRIZE_RULES.validHours * 3_600_000, n: b64u(crypto.getRandomValues(new Uint8Array(9))) };
+async function makeCoupon(env, prize, extra = {}) {
+  const hours = prize.weight === 0 ? REWARD_RULES.validHours : PRIZE_RULES.validHours;
+  const payload = { p: prize.id, exp: Date.now() + hours * 3_600_000, n: b64u(crypto.getRandomValues(new Uint8Array(9))), ...(extra.r ? { r: extra.r } : {}) };
   const body = b64u(new TextEncoder().encode(JSON.stringify(payload)));
   const sig = new Uint8Array(await crypto.subtle.sign('HMAC', await couponKey(env), new TextEncoder().encode(body)));
   return { token: `${body}.${b64u(sig)}`, prize: prize.id, exp: payload.exp };
@@ -76,7 +77,7 @@ async function readCoupon(env, token) {
     const prize = prizeById(data.p);
     if (!prize || !(data.exp > Date.now()) || typeof data.n !== 'string') return null;
     if (await env.ORDERS.get(`used:${data.n}`)) return null;
-    return { prize, nonce: data.n };
+    return { prize, nonce: data.n, r: typeof data.r === 'string' ? data.r.slice(0, 12) : '' };
   } catch { return null; }
 }
 
@@ -88,6 +89,25 @@ async function sameSecret(a, b) {
   for (let i = 0; i < u.length; i++) diff |= u[i] ^ w[i];
   return diff === 0;
 }
+
+// توقيع قصير (للطوابع اليومية وأكواد الدعوة) — نفس سر الكوبونات
+async function sign(env, text, len = 10) {
+  const sig = new Uint8Array(await crypto.subtle.sign('HMAC', await couponKey(env), new TextEncoder().encode(text)));
+  return b64u(sig).slice(0, len);
+}
+const ipOf = (request) => clean(request.headers.get('CF-Connecting-IP') || 'unknown', 64);
+const dayOf = (offset = 0) => new Date(Date.now() - offset * 864e5).toISOString().slice(0, 10);
+// كود الدعوة: رقم سري على جهاز الداعي (id) → كود عام ما بيكشفه
+async function refCodeOf(env, id) {
+  const pub = await sign(env, `ref-pub:${id}`, 8);
+  return `${pub}${await sign(env, `ref-sig:${pub}`, 6)}`;
+}
+async function refCodeOk(env, code) {
+  const c = String(code || '');
+  if (!/^[\w-]{14}$/.test(c)) return '';
+  return (await sign(env, `ref-sig:${c.slice(0, 8)}`, 6)) === c.slice(8) ? c.slice(0, 8) : '';
+}
+const deviceId = (v) => (/^[\w-]{16,40}$/.test(String(v || '')) ? String(v) : '');
 
 const orderNumber = () => `LM-${Date.now().toString(36).toUpperCase()}-${crypto.getRandomValues(new Uint32Array(1))[0].toString(36).slice(0, 4).toUpperCase()}`;
 
@@ -108,6 +128,77 @@ export async function handleShop(request, env, path, reply) {
     return reply(coupon);
   }
 
+  // ---------- مكافآت: طابع التسجيل اليومي (واحد باليوم لكل اتصال) ----------
+  if (path === '/checkin' && request.method === 'POST') {
+    if (!strongToken(env)) return reply({ error: 'unavailable' }, 503);
+    const key = `stamp:${ipOf(request)}:${dayKey()}`;
+    const earlier = await recall(key);
+    if (earlier?.s) return reply(earlier);
+    const d = dayKey();
+    const n = b64u(crypto.getRandomValues(new Uint8Array(6)));
+    const stamp = { d, n, s: await sign(env, `stamp:${d}:${n}`, 16) };
+    await remember(key, stamp, 26 * 3600);
+    return reply(stamp);
+  }
+
+  // ---------- مكافآت: 7 أيام ورا بعض → كوبون ----------
+  if (path === '/checkin/claim' && request.method === 'POST') {
+    if (!strongToken(env)) return reply({ error: 'unavailable' }, 503);
+    if (await bump(`claim:${ipOf(request)}:${dayKey()}`, 86400) > 5) return reply({ error: 'too many' }, 429);
+    const body = await request.json().catch(() => null);
+    const stamps = Array.isArray(body?.stamps) ? body.stamps.slice(-14) : [];
+    const days = new Map();
+    for (const x of stamps) {
+      if (!x || typeof x.d !== 'string' || typeof x.n !== 'string' || typeof x.s !== 'string') continue;
+      if (await sign(env, `stamp:${x.d}:${x.n}`, 16) === x.s) days.set(x.d, x.n);
+    }
+    // لازم آخر 7 أيام ورا بعض (لليوم أو لمبارح)
+    const end = days.has(dayOf(0)) ? 0 : 1;
+    const run = [];
+    for (let i = end; i < end + REWARD_RULES.streakDays; i++) { if (!days.has(dayOf(i))) break; run.push(days.get(dayOf(i))); }
+    if (run.length < REWARD_RULES.streakDays) return reply({ error: 'streak', have: run.length }, 400);
+    const mark = `streak:${run[run.length - 1]}`; // أول طابع بالسلسلة — ما بينصرف مرتين
+    if (await env.ORDERS.get(mark)) return reply({ error: 'claimed' }, 409);
+    await env.ORDERS.put(mark, '1', { expirationTtl: 60 * 60 * 24 * 30 });
+    return reply(await makeCoupon(env, prizeById('w7')));
+  }
+
+  // ---------- مكافآت: كود الدعوة تبع الزبون + كم صاحب اشترى ----------
+  if (path === '/ref/me' && request.method === 'POST') {
+    if (!strongToken(env)) return reply({ error: 'unavailable' }, 503);
+    if (await bump(`refme:${ipOf(request)}:${hourKey()}`, 3600) > 30) return reply({ error: 'too many' }, 429);
+    const body = await request.json().catch(() => null);
+    const id = deviceId(body?.id);
+    if (!id) return reply({ error: 'id' }, 400);
+    const code = await refCodeOf(env, id);
+    const pub = code.slice(0, 8);
+    const earned = parseInt(await env.ORDERS.get(`refn:${pub}`) || '0', 10) || 0;
+    const claimed = parseInt(await env.ORDERS.get(`refc:${pub}`) || '0', 10) || 0;
+    const coupons = [];
+    if (body?.claim && earned > claimed) {
+      const give = Math.min(3, earned - claimed);
+      await env.ORDERS.put(`refc:${pub}`, String(claimed + give));
+      for (let i = 0; i < give; i++) coupons.push(await makeCoupon(env, prizeById('ref')));
+    }
+    return reply({ code, earned, ready: Math.max(0, earned - claimed - coupons.length), coupons });
+  }
+
+  // ---------- مكافآت: صاحب جديد فتح رابط دعوة → كوبون إله ----------
+  if (path === '/ref/welcome' && request.method === 'POST') {
+    if (!strongToken(env)) return reply({ error: 'unavailable' }, 503);
+    const body = await request.json().catch(() => null);
+    const pub = await refCodeOk(env, body?.code);
+    if (!pub) return reply({ error: 'code' }, 400);
+    const id = deviceId(body?.id);
+    if (id && (await refCodeOf(env, id)).startsWith(pub)) return reply({ error: 'self' }, 400); // ما بتدعي حالك
+    const key = `refw:${ipOf(request)}`;
+    const earlier = await recall(key);
+    if (earlier?.token) return reply(earlier);
+    const coupon = await makeCoupon(env, prizeById('ref'), { r: pub });
+    await remember(key, coupon, 30 * 86400);
+    return reply(coupon);
+  }
+
   // ---------- الزبون: إنشاء طلبية ----------
   if (path === '/checkout' && request.method === 'POST') {
     // حد: 12 طلبية بالساعة لكل اتصال (بيمنع حدا يغرّق النظام بطلبيات وهمية)
@@ -118,8 +209,8 @@ export async function handleShop(request, env, path, reply) {
     if (!customer) return reply({ error: 'customer' }, 400);
     const wanted = Array.isArray(body?.items) ? body.items.slice(0, PRICING.maxItems) : [];
     const map = await catalog(env);
-    const items = [];
-    for (const it of wanted) {
+    // منتج واحد: السعر دايماً من المورد هلأ (مش من التلفون)
+    const priceOne = async (it) => {
       // منتج من CJdropshipping
       if (isCJ(it?.id)) {
         const qtyCj = Math.min(PRICING.maxQty, Math.max(1, parseInt(it?.qty, 10) || 1));
@@ -128,19 +219,18 @@ export async function handleShop(request, env, path, reply) {
         const skus = p?.skus || [];
         const want = String(it?.sku || '').replace(/[^A-Za-z0-9-]/g, '');
         const sku = skus.find((x) => x.id === want) || (skus.length === 1 ? skus[0] : null);
-        if (!skus.length) return reply({ error: 'unavailable', id: it.id }, 400);
-        if (!sku) return reply({ error: 'choose option', id: it.id }, 400);
+        if (!skus.length) return { err: reply({ error: 'unavailable', id: it.id }, 400) };
+        if (!sku) return { err: reply({ error: 'choose option', id: it.id }, 400) };
         const unit = sellPriceOf(sku.price);
-        if (!unit) continue;
-        items.push({
+        if (!unit) return null;
+        return ({
           id: String(it.id), source: 'cj', sku: sku.id, logistic: p.logistic || '', option: clean(sku.props.map((x) => x.value).join(', '), 120),
           name: clean(p.name, 120), qty: qtyCj, unit, cost: sku.price, supplierLink: `https://cjdropshipping.com/product/-p-${String(it.id).slice(3)}.html`
         });
-        continue;
       }
       const id = String(it?.id || '').replace(/\D/g, '').slice(0, 20);
       const qty = Math.min(PRICING.maxQty, Math.max(1, parseInt(it?.qty, 10) || 1));
-      if (!id) continue;
+      if (!id) return null;
       // السعر دايماً من علي إكسبريس هلأ (مش من التلفون) — أي منتج من البحث بينباع
       let live = null;
       try { live = await lookupProduct(env, id, customer.country); } catch { live = null; }
@@ -148,20 +238,35 @@ export async function handleShop(request, env, path, reply) {
       if (skus.length) {
         const wantSku = String(it?.sku || '').replace(/\D/g, '');
         const sku = skus.find((s) => s.id === wantSku) || (skus.length === 1 ? skus[0] : null);
-        if (!sku) return reply({ error: 'choose option', id }, 400);
+        if (!sku) return { err: reply({ error: 'choose option', id }, 400) };
         const unit = sellPriceOf(sku.price);
-        if (!unit) continue;
-        items.push({
+        if (!unit) return null;
+        return ({
           id, sku: sku.id, skuAttr: sku.attr, option: clean(sku.props.map((p) => `${p.name}: ${p.value}`).join(', '), 120),
           name: clean(live.name || map.get(id)?.names?.en, 120), qty, unit, cost: sku.price, supplierLink: `https://www.aliexpress.com/item/${id}.html`
         });
-        continue;
       }
       // احتياط: سعر الكتالوج المنشور
       const p = map.get(id);
       const unit = p ? sellPriceOf(p.price) : 0;
-      if (!p || !unit) continue;
-      items.push({ id, name: clean(p.names?.en || p.names?.ar, 120), qty, unit, cost: p.price, supplierLink: p.link });
+      if (!p || !unit) return null;
+      return ({ id, name: clean(p.names?.en || p.names?.ar, 120), qty, unit, cost: p.price, supplierLink: p.link });
+    };
+    const items = [];
+    for (const it of wanted) {
+      const x = await priceOne(it);
+      if (x?.err) return x.err;
+      if (x) items.push(x);
+    }
+    // هدية أول طلبية: منتج رخيص بـ 0.90 — بس إذا الطلبية بتضل مربحة
+    if (body?.gift?.id && items.length) {
+      const x = await priceOne({ id: body.gift.id, sku: body.gift.sku, qty: 1 });
+      if (x?.err) return x.err;
+      const before = items.reduce((t, i) => t + i.unit * i.qty, 0);
+      const marker = `gift:${ipOf(request)}`;
+      if (!x || x.cost > REWARD_RULES.giftMaxCost || before < REWARD_RULES.giftMinOrder) return reply({ error: 'gift' }, 400);
+      if (await env.ORDERS.get(marker)) return reply({ error: 'gift used' }, 409);
+      items.push({ ...x, qty: 1, unit: REWARD_RULES.giftPrice, gift: true, name: clean(`GIFT ${x.name}`, 120) });
     }
     if (!items.length) return reply({ error: 'items' }, 400);
     const subtotal = Number(items.reduce((s, i) => s + i.unit * i.qty, 0).toFixed(2));
@@ -171,6 +276,8 @@ export async function handleShop(request, env, path, reply) {
     const profit = items.reduce((x, i) => x + (i.unit * (1 - PRICING.paypalPct / 100) - i.cost) * i.qty, 0) - PRICING.paypalFixed;
     const discount = coupon ? discountFor(coupon.prize, subtotal, profit) : 0;
     const total = Number((subtotal - discount).toFixed(2));
+    // حماية الربح: بعد الهدية والخصم لازم يضلّك ربح صافي (ما في طلبية بخسارة)
+    if (items.some((i) => i.gift) && profit - discount < REWARD_RULES.minNet) return reply({ error: 'gift' }, 400);
     const number = orderNumber();
     const site = env.SITE_URL.replace(/\/?$/, '/');
 
@@ -202,7 +309,8 @@ export async function handleShop(request, env, path, reply) {
     if (!approve) return reply({ error: 'payment' }, 502);
     const order = {
       number, paypalId: pp.id, status: 'pending', createdAt: new Date().toISOString(), subtotal, discount, total, currency: PRICING.currency,
-      coupon: discount > 0 ? { prize: coupon.prize.id, nonce: coupon.nonce } : null, items, customer, tracking: '', lang: clean(body?.lang, 5)
+      coupon: discount > 0 ? { prize: coupon.prize.id, nonce: coupon.nonce, ...(coupon.r ? { r: coupon.r } : {}) } : null,
+      giftIp: items.some((i) => i.gift) ? ipOf(request) : '', items, customer, tracking: '', lang: clean(body?.lang, 5)
     };
     // طلبية ما انفعت بتنحذف لحالها بعد أسبوع (ما بتتراكم)
     await env.ORDERS.put(`order:${number}`, JSON.stringify(order), { expirationTtl: 60 * 60 * 24 * 7 });
@@ -238,7 +346,13 @@ export async function handleShop(request, env, path, reply) {
     order.paidAt = new Date().toISOString();
     // من هون الطلبية بتنحفظ بشكل دائم (الـ put تحت بدون مدة)
     // الكوبون بينحرق بس بعد ما الدفع ينجح (إذا الزبون ما كمّل، بيضل يقدر يستعمله)
-    if (order.coupon?.nonce) await env.ORDERS.put(`used:${order.coupon.nonce}`, number, { expirationTtl: 60 * 60 * 24 * 7 });
+    if (order.coupon?.nonce) await env.ORDERS.put(`used:${order.coupon.nonce}`, number, { expirationTtl: 60 * 60 * 24 * 8 });
+    // صاحب اشترى من رابط دعوة → الداعي بيكسب كوبون
+    if (order.coupon?.r) {
+      const n = parseInt(await env.ORDERS.get(`refn:${order.coupon.r}`) || '0', 10) || 0;
+      await env.ORDERS.put(`refn:${order.coupon.r}`, String(n + 1));
+    }
+    if (order.giftIp) await env.ORDERS.put(`gift:${order.giftIp}`, number); // هدية أول طلبية مرة وحدة
     await env.ORDERS.put(`order:${number}`, JSON.stringify(order));
     await env.ORDERS.put(`open:${number}`, '1'); // قائمة الطلبيات المفتوحة لموظف الطلبيات
     // الموظف بيفتح الطلبية بعلي إكسبريس فوراً (وإذا ما زبط، بيرجع يحاول كل نص ساعة)

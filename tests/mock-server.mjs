@@ -10,6 +10,11 @@ http.createServer((req,res)=>{
     if(u.pathname==='/quote'){res.end(JSON.stringify({images:['https://ae01.alicdn.com/kf/a.jpg','https://ae01.alicdn.com/kf/b.jpg'],skus:[{id:'111',price:30.9,cost:12,stock:5,props:[{name:'Color',value:'Red',image:'https://ae01.alicdn.com/kf/r.jpg'},{name:'Size',value:'M',image:''}]},{id:'112',price:31.9,cost:13,stock:0,props:[{name:'Color',value:'Blue',image:''},{name:'Size',value:'M',image:''}]},{id:'113',price:32.9,cost:13,stock:4,props:[{name:'Color',value:'Red',image:''},{name:'Size',value:'L',image:''}]}],specs:[{name:'Material',value:'Steel'}],about:'A nice product description that is long enough to be shown here.',rating:4.6,reviews:321,deliveryDays:9}));return;}
     if(u.pathname==='/spin'){res.end(JSON.stringify({prize:'p5',expires:Date.now()+86400000,nonce:'x',sig:'y'}));return;}
     if(u.pathname==='/checkout'){let b='';req.on('data',c=>b+=c);req.on('end',()=>{console.error('checkout',b.slice(0,300));res.end(JSON.stringify({approveUrl:'http://localhost:8088/#paid',number:'LM-TEST-1'}))});return;}
+    const tok=(id)=>({token:'eyJ'+id+'.sig',prize:id,exp:Date.now()+7*864e5});
+    if(u.pathname==='/checkin'){res.end(JSON.stringify({d:new Date().toISOString().slice(0,10),n:'n'+Date.now(),s:'s'}));return;}
+    if(u.pathname==='/checkin/claim'){res.end(JSON.stringify(tok('w7')));return;}
+    if(u.pathname==='/ref/me'){res.end(JSON.stringify({code:'ABCDEFGH123456',earned:1,ready:0,coupons:[]}));return;}
+    if(u.pathname==='/ref/welcome'){res.end(JSON.stringify(tok('ref')));return;}
     if(u.pathname==='/gift-ideas'){res.end(JSON.stringify({ideas:[{label:'ديناصورات',query:'dinosaur toy'},{label:'رسم',query:'kids drawing set'},{label:'علوم',query:'kids science kit'}]}));return;}
     if(u.pathname==='/image-search'){res.end(JSON.stringify({query:'red backpack'}));return;}
     res.end('{}');return;}
