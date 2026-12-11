@@ -1,0 +1,21 @@
+name: search-probe
+# فحص بحث يدوي: بيجرّب كلمة على السيرفر الحقيقي وبيطبع النتيجة (للتصليح)
+on:
+  workflow_dispatch:
+    inputs:
+      q:
+        description: search words
+        required: true
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Search
+        env:
+          Q: ${{ inputs.q }}
+        run: |
+          enc=$(jq -rn --arg q "$Q" '$q|@uri')
+          for p in 1 2; do
+            curl -s -m 90 -o out.json -w "page $p HTTP:%{http_code} time:%{time_total}s\n" -H "Origin: https://aboyonismohamed7-sketch.github.io" "https://magic-moment-api.lumi-shop.workers.dev/products?q=${enc}&to=IL&lang=he&cat=all&page=$p&why=1"
+            jq -c '{n:(.products|length), page, hasMore, understood, ai, error, first:[.products[:3][]?.names.en]}' out.json || head -c 400 out.json
+          done
