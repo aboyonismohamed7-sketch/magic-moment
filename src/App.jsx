@@ -1977,6 +1977,8 @@ function CheckoutTab() {
   const [form, setForm] = useState(() => ({ ...EMPTY_FORM, country: shipTo, name: profileName, ...(store.get('mm.address', {}) || {}) }));
   const [state, setState] = useState('idle'); // idle | sending | error | invalid
   const [agree, setAgree] = useState(false);
+  const [method, setMethod] = useState(() => (store.get('mm.payMethod', 'card') === 'paypal' ? 'paypal' : 'card'));
+  useEffect(() => store.set('mm.payMethod', method), [method]);
   const regionName = useMemo(() => {
     try { const dn = new Intl.DisplayNames([LANGS[lang].locale], { type: 'region' }); return (c) => dn.of(c); } catch { return (c) => c; }
   }, [lang]);
@@ -2089,21 +2091,44 @@ function CheckoutTab() {
       {state === 'unavailable' && <p className="text-xs font-bold text-rose-600 text-center">{t('pd.noShipping')}</p>}
       {state === 'giftOff' && <p className="text-xs font-bold text-rose-600 text-center">{t('rw.giftOff')}</p>}
       {state === 'preview' && <p className="text-xs font-bold text-amber-700 text-center">{t('shop.preview')}</p>}
-      {/* بطاقة ائتمان: نفس الدفع الآمن عبر PayPal، بس بيفتح فورم البطاقة مباشرة — بدون حساب PayPal */}
-      <button onClick={() => pay('card')} disabled={state === 'sending'} data-pay="card"
-        className="w-full py-4 rounded-2xl bg-zinc-900 text-white font-black text-base shadow flex items-center justify-center gap-2 disabled:opacity-70">
-        <CreditCard className="w-5 h-5" />{state === 'sending' ? t('shop.paying') : t('shop.payCard')}
+      {/* طرق الدفع (زي تيمو): بتختار وحدة، وزر واحد تحت بيكمّل بطريقتها */}
+      <section className="bg-white rounded-2xl shadow-[0_1px_3px_rgba(0,0,0,.06)] divide-y divide-zinc-100" data-paymethods>
+        <h3 className="px-3 pt-3 pb-2 text-[15px] font-black text-zinc-900">{t('pay.methods')}</h3>
+        {[
+          { id: 'card', title: t('pay.card'), icon: <CreditCard className="w-6 h-6 text-zinc-800" />, extra: <CardBrands />, note: t('pay.cardNote') },
+          { id: 'paypal', title: 'PayPal', icon: <span className="px-1.5 py-0.5 rounded bg-[#FFC439] text-[11px] font-black italic text-[#003087]" dir="ltr">PayPal</span>, note: t('pay.paypalNote') }
+        ].map((m) => (
+          <label key={m.id} data-pay={m.id} className="flex items-start gap-3 px-3 py-3 cursor-pointer">
+            <input type="radio" name="paymethod" checked={method === m.id} onChange={() => setMethod(m.id)} className="mt-1 w-5 h-5 accent-zinc-900" />
+            <span className="flex-1 min-w-0 space-y-1.5">
+              <span className="flex items-center gap-2 text-sm font-black text-zinc-900">{m.icon}{m.title}</span>
+              {m.extra}
+              {method === m.id && <span className="block text-[11px] text-emerald-700 font-bold flex items-center gap-1"><ShieldCheck className="w-3.5 h-3.5 shrink-0" />{m.note}</span>}
+            </span>
+          </label>
+        ))}
+      </section>
+      <button onClick={() => pay(method)} disabled={state === 'sending'} data-pay-submit
+        className="w-full py-4 rounded-2xl bg-gradient-to-r from-orange-500 to-orange-600 text-white font-black text-base shadow flex items-center justify-center gap-2 disabled:opacity-70">
+        <Lock className="w-4 h-4" />{state === 'sending' ? t('shop.paying') : t('pay.submit', { total: fmtPrice(total, boxItems[0]?.currency || 'ILS') })}
       </button>
-      <div className="flex items-center justify-center gap-1.5 -mt-1" dir="ltr">
-        {['VISA', 'Mastercard', 'AMEX', 'Discover'].map((b) => <span key={b} className="px-1.5 py-0.5 rounded border border-zinc-300 bg-white text-[9px] font-black text-zinc-600 tracking-wide">{b}</span>)}
-      </div>
-      <button onClick={() => pay('paypal')} disabled={state === 'sending'} data-pay="paypal"
-        className="w-full py-4 rounded-2xl bg-[#FFC439] text-[#111] font-black text-base shadow flex items-center justify-center gap-2 disabled:opacity-70">
-        <Lock className="w-4 h-4" />{state === 'sending' ? t('shop.paying') : t('shop.pay')}
-      </button>
-      <p className="text-[11px] text-zinc-500 text-center">{t('shop.cardsNote')}</p>
       <p className="text-[11px] text-zinc-500 text-center">{t('shop.track')}</p>
     </div>
+  );
+}
+
+// شعارات الكروت المقبولة (رسومات بسيطة بألوان الكروت)
+function CardBrands() {
+  const box = 'h-6 min-w-[38px] px-1 rounded border border-zinc-200 bg-white flex items-center justify-center text-[9px] font-black';
+  return (
+    <span className="flex flex-wrap gap-1.5" dir="ltr">
+      <span className={`${box} text-[#1A1F71] italic text-[11px]`}>VISA</span>
+      <span className={box}><svg width="26" height="16" viewBox="0 0 26 16"><circle cx="9" cy="8" r="7" fill="#EB001B" /><circle cx="17" cy="8" r="7" fill="#F79E1B" fillOpacity="0.9" /></svg></span>
+      <span className="h-6 min-w-[38px] px-1 rounded bg-[#2E77BC] text-white flex items-center justify-center text-[9px] font-black">AMEX</span>
+      <span className={`${box} text-zinc-700`}>Diners</span>
+      <span className={`${box} text-[#E55C20]`}>DISCOVER</span>
+      <span className={`${box} text-[#0B4EA2]`}>JCB</span>
+    </span>
   );
 }
 

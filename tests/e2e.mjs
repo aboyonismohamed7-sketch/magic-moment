@@ -36,7 +36,7 @@ await step('checkout', async () => {
   await p.fill('input[autocomplete="name"]', 'Test Buyer'); await p.fill('input[autocomplete="email"]', 'test@example.com'); await p.fill('input[autocomplete="tel"]', '0500000000');
   await p.fill('input[autocomplete="street-address"]', 'Herzl 12'); await p.fill('input[autocomplete="address-level2"]', 'Haifa'); await p.fill('input[autocomplete="postal-code"]', '3100000');
   await p.locator('#co-agree input').check();
-  await p.locator('button[data-pay="card"]').click(); await p.waitForTimeout(2000);
+  await p.locator('label[data-pay="card"] input').check(); await p.locator('button[data-pay-submit]').click(); await p.waitForTimeout(2000);
   const log = fs.readFileSync('/tmp/lt/api.log', 'utf8'); if (!/checkout .*"sku":"113"/.test(log)) throw new Error('checkout not sent with sku');
   if (!/checkout .*"method":"card"/.test(log)) throw new Error('card payment not requested');
 });
