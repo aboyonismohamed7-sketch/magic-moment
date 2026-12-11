@@ -1,0 +1,10 @@
+[
+  {"id": "s1-city", "prompt": "cinematic film still, aerial view of a glowing city at blue hour, warm windows, light trails on roads, anamorphic lens, teal and orange color grade, ultra detailed, no text"},
+  {"id": "s2-phone", "prompt": "cinematic film still, close-up of a young woman's hands holding a smartphone on a cozy sofa at night, the screen glow lights her face softly, shallow depth of field, warm bokeh lights, moody, 35mm film, no text, no logos"},
+  {"id": "s3-port", "prompt": "cinematic film still, giant cargo ship with colorful containers sailing at golden sunset, dramatic clouds, epic wide shot, volumetric light, anamorphic, no text"},
+  {"id": "s4-plane", "prompt": "cinematic film still, cargo airplane taking off at dusk, runway lights, motion, dramatic sky, orange glow, no text, no logos"},
+  {"id": "s5-door", "prompt": "cinematic film still, a cardboard delivery package with a red ribbon on a doorstep at sunrise, warm golden light rays, dust particles, shallow depth of field, no text, no logos"},
+  {"id": "s6-unbox", "prompt": "cinematic film still, hands opening a glowing gift box, magical golden light and sparkles coming out, dark background, volumetric light, macro, no text"},
+  {"id": "s7-products", "prompt": "cinematic product photography, wireless headphones, smart watch and sneakers floating in the air in a dark studio, dramatic rim light in orange and pink, smoke, reflections, no text, no logos, no brand"},
+  {"id": "s8-joy", "prompt": "cinematic film still, two happy friends laughing together looking at a phone in a warm cafe, golden hour window light, shallow depth of field, candid, 35mm film, no text, no logos"}
+]
