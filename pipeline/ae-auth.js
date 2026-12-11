@@ -120,10 +120,13 @@ async function exportForTeam(token) {
 // بطاقة "علي إكسبريس" بالمكتب: أي حساب مربوط وللمتى التصريح (بتنقفل مع تقارير المكتب المشفّرة)
 async function officeCard(token) {
   try {
-    const { makeEmployee } = await import('./office-store.js');
-    const me = makeEmployee('aeLink');
-    me.log('ae.link', { account: token.account || '', nick: token.nick || '', accessUntil: token.accessUntil, refreshUntil: token.refreshUntil, savedAt: token.savedAt || 0 });
-    await me.done(1, token.refreshUntil > Date.now() + 3 * 86_400_000 ? 'done' : 'warning');
+    // بدون طباعة بالسجل العام: بينكتب بس لتقرير المكتب اللي بينقفل مشفّر
+    const { appendEmployee } = await import('./office-store.js');
+    const at = new Date().toISOString();
+    await appendEmployee({
+      id: 'aeLink', status: token.refreshUntil > Date.now() + 3 * 86_400_000 ? 'done' : 'warning', processed: 1, startedAt: at, finishedAt: at,
+      log: [{ key: 'ae.link', params: { account: token.account || '', nick: token.nick || '', accessUntil: token.accessUntil, refreshUntil: token.refreshUntil, savedAt: token.savedAt || 0 }, at }]
+    });
   } catch (err) { note('warning', 'ae-token', `office card: ${err.message}`); }
 }
 
