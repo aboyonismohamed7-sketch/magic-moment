@@ -1417,6 +1417,8 @@ function StoreTab() {
   const [fails, setFails] = useState(0);
   const [localCount, setLocalCount] = useState(PAGE_SIZE);
   const emptyRun = useRef(0);
+  const searchGen = useRef(0);
+  const inflight = useRef(null);
   const sentinel = useRef(null);
   const q = query.trim();
   useEffect(() => {
@@ -1461,7 +1463,7 @@ function StoreTab() {
   // كل ما تغيّر البحث أو القسم أو اللغة، بنبلّش من الأول
   const tick = useRef(0);
   const interestPage = useRef(0);
-  useEffect(() => { tick.current = 0; interestPage.current = 0; setExtra([]); setPage(q ? 0 : browseStart(seed)); setHasMore(Boolean(API_URL)); setLocalCount(PAGE_SIZE); setPhase('main'); setFails(0); emptyRun.current = 0; }, [q, category, lang, shipTo, sortBy, seed]);
+  useEffect(() => { searchGen.current += 1; inflight.current?.abort(); setLoading(false); tick.current = 0; interestPage.current = 0; setExtra([]); setPage(q ? 0 : browseStart(seed)); setHasMore(Boolean(API_URL)); setLocalCount(PAGE_SIZE); setPhase('main'); setFails(0); emptyRun.current = 0; }, [q, category, lang, shipTo, sortBy, seed]);
 
   const loadMore = useCallback(async () => {
     // الصفحة الرئيسية: كل ثالث دفعة منتجات زي اللي بيفكر فيها الزبون (من أول القائمة، مش بس بالآخر)
@@ -1474,6 +1476,7 @@ function StoreTab() {
     if (!API_URL || loading || (!interestTurn && !hasMore) || fails >= 6) return;
     tick.current += 1;
     setLoading(true);
+    const gen = searchGen.current;
     try {
       const next = page + 1;
       const params = new URLSearchParams({ page: String(next), lang, cat: phase === 'more' ? 'all' : category, to: shipTo });
@@ -1487,6 +1490,7 @@ function StoreTab() {
       if (q && phase === 'main' && sortBy) params.set('sort', sortBy);
       // ما منستنّى السيرفر للأبد: بعد 25 ثانية بنلغي وبنرجع نحاول (بدل دوّارة عالقة)
       const ctrl = new AbortController();
+      inflight.current = ctrl;
       const timer = setTimeout(() => ctrl.abort(), 25000);
       let data;
       try {
@@ -1494,6 +1498,8 @@ function StoreTab() {
         if (!res.ok) throw new Error('api');
         data = await res.json();
       } finally { clearTimeout(timer); }
+      // الزبون غيّر البحث وهاد الطلب لسا ماشي؟ نتيجته قديمة — منرميها (كانت تخرب البحث الجديد وتعلّق الدوّارة)
+      if (gen !== searchGen.current) return;
       // كل دفعة بتنحط بمكانها الحالي بالقائمة (بعد آخر منتج ظاهر) — القائمة ما بتتنطط
       const at = localCount;
       const clean = shopify(sanitizeList(data.products)).map((p) => ({ ...p, at, ...(phase === 'more' && q ? { suggested: true } : {}) }));
@@ -1513,11 +1519,13 @@ function StoreTab() {
       else if (phase === 'main') { setPhase('more'); setPage(0); } // البحث خلص؟ بنكمّل بمنتجات مقترحة
       else setHasMore(false);
     } catch {
+      if (gen !== searchGen.current) return; // انلغى لأنه في بحث جديد — مش غلط
       // خطأ بالشبكة أو ضغط: بنستنى أكثر كل مرة (1.5، 3، 6... ثواني) وبنرجع نحاول لحالنا
       await new Promise((r) => setTimeout(r, Math.min(20000, 1500 * 2 ** fails)));
+      if (gen !== searchGen.current) return;
       setFails((f) => f + 1);
     } finally {
-      setLoading(false);
+      if (gen === searchGen.current) setLoading(false);
     }
   }, [localCount, localMatches.length, loading, hasMore, page, lang, category, q, products, shipTo, moreParts, loadNextPart, phase, fails, sortBy, interests, seed]);
 
@@ -3527,6 +3535,18 @@ export default function App() {
     finally { setPhotoBusy(false); }
   };
 
+  // سرعة صاروخ: وإنت لسا بتكتب، بنطلب أول صفحة نتايج بالخلفية (نفس الرابط بالضبط) —
+  // لما تكبس "חיפוש" النتيجة بتكون جاهزة بمخزن التلفون وبتطلع فوراً
+  useEffect(() => {
+    const v = queryInput.trim().slice(0, 80);
+    if (!API_URL || !searchOpen || v.length < 3) return undefined;
+    const id = setTimeout(() => {
+      const params = new URLSearchParams({ page: '1', lang, cat: category, to: shipTo });
+      params.set('q', v);
+      fetch(`${API_URL}/products?${params}`).catch(() => {});
+    }, 700);
+    return () => clearTimeout(id);
+  }, [queryInput, searchOpen, lang, category, shipTo]);
   const ctx = { t, lang, dir, BackIcon, fmtNum, fmtPrice, fmtDate, catalog, products, isDemo, nameOf, category, setCategory, favorites, favItems, setLang, toggleFavorite, buy, openProduct, go, fileRef, uploadedImage, message, setMessage, shownMessage, visible, setSelected, showToast, query, canInstall, install, currency, setCurrency, availableCurrencies, boxItems, inBox, toggleBox, removeFromBox, clearBox, addManyToBox, advisorWho, setAdvisorWho, qtyOf, setQty, addToCart, orderDone, history, clearHistory, myOrders , coupon, saveCoupon, setPrizeOpen, shipTo, setShipTo, profileName, setProfileName, loadNextPart, moreParts, cartProfit, notes, setNotes, unread, wallet, addCoupons, pickCoupon, gift, setGift };
 
   const navItems = [

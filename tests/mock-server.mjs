@@ -1,9 +1,10 @@
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path';
 const root=process.env.DIST||'/tmp/lt/dist'; let calls=0;
-http.createServer((req,res)=>{
+const srv=http.createServer((req,res)=>{
   const u=new URL(req.url,'http://x');
   if(u.port==='9999'||req.headers.host.endsWith(':9999')){
     res.setHeader('Access-Control-Allow-Origin','*');res.setHeader('Access-Control-Allow-Headers','Content-Type, Authorization');res.setHeader('Access-Control-Allow-Methods','GET, POST');if(req.method==='OPTIONS'){res.end();return;}
+    if(u.pathname==='/products'&&process.env.SLOW&&!u.searchParams.get('q')&&!req.slowed){req.slowed=1;setTimeout(()=>srv.emit('request',req,res),4000);return;}
     if(u.pathname==='/products'){calls++;const pg=+u.searchParams.get('page');
       const products=Array.from({length:20},(_,i)=>{const id=String(1005012799665589+pg*100+i);const n='סט כלים לניקוי רכב '+pg+'-'+i;return {id,category:'accessories',names:{ar:n,he:n,en:n},price:59.39,originalPrice:123.73,currency:'ILS',positiveRate:100,sales:5,images:['https://ae-pic-a1.aliexpress-media.com/kf/Sd11bba9fa8d2465cafc5d662191c4ef5r.jpg'],link:'https://www.aliexpress.com/item/'+id+'.html?skuId=12000059370513295&pdp_ext_f=%7B%22sku_id%22%3A%2212000059370513295%22%7D?appkey=56480',rating:0,videos:[]}});
       if((u.searchParams.get('q')||'')==='zzempty'){res.end(JSON.stringify({products:[],page:pg,hasMore:true}));console.error('api empty',pg);return;}
