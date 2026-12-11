@@ -141,6 +141,7 @@ export default function Orders({ t, fmtDate, locale, pin = '' }) {
         </button>
       )}
       {all.filter((o) => o.hold && !o.approved && o.status === 'paid').length > 0 && <p className="text-xs font-black text-amber-300 flex gap-1.5"><AlertTriangle className="w-4 h-4" />{t('orders.heldCount', { n: all.filter((o) => o.hold && !o.approved && o.status === 'paid').length })}</p>}
+      {all.filter((o) => o.status === 'paid' && o.cjWait).length > 0 && <p className="text-xs font-black text-sky-300 flex gap-1.5"><AlertTriangle className="w-4 h-4" />{t('orders.cjWaitCount', { n: all.filter((o) => o.status === 'paid' && o.cjWait).length })}</p>}
       {all.filter((o) => o.late).length > 0 && <p className="text-xs font-black text-rose-300 flex gap-1.5"><AlertTriangle className="w-4 h-4" />{t('orders.lateCount', { n: all.filter((o) => o.late).length })}</p>}
       {/* رسائل الزباين */}
       {messages && messages.length > 0 && (
@@ -206,6 +207,7 @@ export default function Orders({ t, fmtDate, locale, pin = '' }) {
               {o.hold !== 'paused' && <button onClick={() => update(o.number, { approve: true })} className="w-full py-2 rounded-xl bg-amber-400 text-black font-black">{t('orders.approve')}</button>}
             </div>
           )}
+          {o.status === 'paid' && o.cjWait && <p className="text-[11px] font-black text-sky-300">💳 {t('orders.cjWait', { need: o.cjWait.need, have: o.cjWait.have })}</p>}
           {o.late && <p className="text-[11px] font-black text-rose-300">⏰ {t(`orders.late.${o.late}`)}</p>}
           {(o.refunds || []).length > 0 && <p className="text-[11px] text-zinc-400">↩️ {t('orders.refunded', { amount: money(o.refunds.reduce((x, r) => x + r.amount, 0)) })}</p>}
           {o.cjOrder?.id && <p className="text-[11px] text-sky-300">🤖 CJ #{o.cjOrder.id} · {o.cjOrder.status || '…'}{o.cjOrder.status === 'UNPAID' ? ' — اشحن رصيد CJ (Wallet)' : ''}</p>}

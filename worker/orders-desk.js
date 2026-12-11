@@ -4,7 +4,7 @@
 // ordered → بيتابع: دفعت؟ انشحنت؟ → shipped + رقم التتبع → delivered
 // =====================================================================
 import { placeSupplierOrder, supplierOrderStatus, lookupProduct } from './supplier.js';
-import { hasCJ, placeCJOrder, cjOrderStatus } from './cj.js';
+import { hasCJ, placeCJOrder, cjOrderStatus, cjBalance, usdToIls } from './cj.js';
 
 const MAX_TRIES = 6;
 const DAY = 86_400_000;
@@ -62,14 +62,24 @@ export async function placeNow(env, order) {
     try { order.aeOrders = await placeSupplierOrder(env, { ...order, items: aeItems }); order.aePaid = false; }
     catch (err) { errors.push(`AliExpress: ${String(err.message || err).slice(0, 120)}`); }
   }
-  // CJ: بتنفتح وبتندفع لحالها من رصيدك عندهم
+  // CJ: بتنفتح وبتندفع لحالها من رصيدك عندهم.
+  // إذا المحفظة ما فيها كفاية: الطلبية بتستنى (بدون ما تنحسب محاولة فاشلة)، والمكتب بيقلّك قدّيش تشحن.
+  // أول ما تشحن، الموظف بيكمّلها لحالو بالدورة الجاية (كل نص ساعة)
   if (!cjDone && hasCJ(env)) {
-    try { order.cjOrder = await placeCJOrder(env, order, cjItems); }
-    catch (err) { errors.push(`CJ: ${String(err.message || err).slice(0, 120)}`); }
+    const rate = await usdToIls().catch(() => 3.75);
+    const need = Number((cjItems.reduce((x, i) => x + (Number(i.cost) || 0) * i.qty, 0) / rate * 1.1 + 1).toFixed(2));
+    const bal = await cjBalance(env, { fresh: Boolean(order.cjWait) }).catch(() => ({ ok: false, amount: 0 }));
+    if (bal.ok && bal.amount < need) {
+      order.cjWait = { need, have: Number((bal.amount || 0).toFixed(2)), since: order.cjWait?.since || new Date().toISOString() };
+    } else {
+      try { order.cjOrder = await placeCJOrder(env, order, cjItems); delete order.cjWait; }
+      catch (err) { errors.push(`CJ: ${String(err.message || err).slice(0, 120)}`); }
+    }
   }
   const allPlaced = (!aeItems.length || order.aeOrders?.length) && (!cjItems.length || order.cjOrder?.id);
   if (allPlaced) { order.status = 'ordered'; order.orderedAt = new Date().toISOString(); order.aeError = ''; }
-  else { order.aeTries = (order.aeTries || 0) + 1; order.aeError = errors.join(' | ').slice(0, 240); }
+  else if (errors.length) { order.aeTries = (order.aeTries || 0) + 1; order.aeError = errors.join(' | ').slice(0, 240); }
+  else order.aeError = '';
   await save(env, order);
   return order;
 }

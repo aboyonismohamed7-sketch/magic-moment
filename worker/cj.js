@@ -44,9 +44,9 @@ async function call(env, path, { method = 'GET', body } = {}) {
 
 // رصيد محفظة CJ: منتجات CJ بتنعرض وبتنباع بس لما يكون في رصيد يكفي (عشان ولا طلبية تعلق بدون دفع)
 export const CJ_MIN_BALANCE = 5; // دولار
-export async function cjBalance(env) {
+export async function cjBalance(env, { fresh = false } = {}) {
   const key = new Request('https://cache.local/cj/balance');
-  const hit = await caches.default.match(key);
+  const hit = fresh ? null : await caches.default.match(key);
   if (hit) return JSON.parse(await hit.text());
   const lastKey = new Request('https://cache.local/cj/balance-last');
   let out;

@@ -8,7 +8,7 @@ import { toEnglish } from './translate.js';
 import { isFamilySafeProduct, isFamilySafe } from '../src/shared/family.js';
 import { understandQuery, keepRelevant, lastAiError, describeImage, giftIdeas } from './smart.js';
 import { lookupProduct } from './supplier.js';
-import { hasCJ, isCJ, cjSearch, cjProduct, cjReady } from './cj.js';
+import { hasCJ, isCJ, cjSearch, cjProduct } from './cj.js';
 import { sellPriceOf } from '../src/shared/pricing.js';
 import { runOrderDesk } from './orders-desk.js';
 import { bump, dayKey } from './guard.js';
@@ -284,7 +284,7 @@ export default {
         if (strong.length >= 8) products = [...strong].sort((a, b) => b.sales - a.sales);
       }
       // مصدر ثاني: منتجات CJdropshipping بتنخلط مع نتايج البحث (كل 3 من علي إكسبريس، 1 من CJ)
-      if (q && dropship && hasCJ(env) && page <= 300 && await cjReady(env)) {
+      if (q && dropship && hasCJ(env) && page <= 300) {
         try {
           let cj = (await cjSearch(env, words, page, lang)).filter(isFamilySafeProduct);
           cj = await keepRelevant(env, q, cj, (p) => p.names.en);
