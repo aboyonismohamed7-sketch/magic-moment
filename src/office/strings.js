@@ -51,6 +51,11 @@ export const STAFF = [
 export const DEPARTMENTS = ['management', 'products', 'quality', 'content', 'money', 'growth', ...CREW3_DEPARTMENTS, ...CREW2_DEPARTMENTS, ...CREW_DEPARTMENTS];
 
 const ar = {
+  'ae.relinkTitle': "الربط مع علي إكسبريس لازم يتجدّد",
+  'ae.relink1': "اكبس الزر تحت، وفوت على علي إكسبريس بنفس حسابك ووافق.",
+  'ae.relink2': "بترجع على صفحة لومي فيها كود — اكبس «انسخ الكود».",
+  'ae.relink3': "اكبس «افتح GitHub» ← Run workflow ← الصق الكود ← Run.",
+  'ae.relinkBtn': "جدّد الربط مع علي إكسبريس",
   'notify.title': "رنّة على تلفونك لكل طلبية جديدة",
   'notify.why': "أول ما زبون يدفع، بتوصلك رنّة. بتكبس عليها بيفتح المكتب، وبتوافق على الدفع بعلي إكسبريس.",
   'notify.s1': "نزّل تطبيق ntfy المجاني (Google Play أو App Store).",
@@ -372,6 +377,11 @@ const ar = {
 };
 
 const he = {
+  'ae.relinkTitle': "צריך לחדש את החיבור ל-AliExpress",
+  'ae.relink1': "לחץ על הכפתור, היכנס ל-AliExpress עם אותו חשבון ואשר.",
+  'ae.relink2': "תחזור לעמוד של לומי עם קוד — לחץ «העתק קוד».",
+  'ae.relink3': "לחץ «פתח GitHub» ← Run workflow ← הדבק את הקוד ← Run.",
+  'ae.relinkBtn': "חידוש החיבור ל-AliExpress",
   'notify.title': "צלצול לטלפון על כל הזמנה חדשה",
   'notify.why': "ברגע שלקוח משלם תקבל צלצול. לחיצה פותחת את המשרד ומאשרים את התשלום ב-AliExpress.",
   'notify.s1': "התקן את אפליקציית ntfy החינמית (Google Play או App Store).",
@@ -693,6 +703,11 @@ const he = {
 };
 
 const en = {
+  'ae.relinkTitle': "The AliExpress link needs renewing",
+  'ae.relink1': "Tap the button, sign in to AliExpress with the same account and approve.",
+  'ae.relink2': "You return to a Lumi page with a code — tap \"Copy code\".",
+  'ae.relink3': "Tap \"Open GitHub\" → Run workflow → paste the code → Run.",
+  'ae.relinkBtn': "Renew the AliExpress link",
   'notify.title': "Phone alert for every new order",
   'notify.why': "As soon as a customer pays you get an alert. Tap it to open the office and approve the AliExpress payment.",
   'notify.s1': "Install the free ntfy app (Google Play or App Store).",

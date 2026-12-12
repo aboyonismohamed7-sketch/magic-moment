@@ -160,7 +160,8 @@ async function main() {
     const soon = Date.now() + 12 * 3_600_000; // بنجدد قبل بنص يوم عشان البحث المباشر ما يوقف
     // كمان بنجدّد مرة وحدة إذا لسا ما بنعرف أي حساب مربوط (علي إكسبريس بيبعته مع التجديد)
     // بنجرّب نجدّد حتى لو مفتاح التجديد شكله خلص (التاريخ اللي بيبعته علي إكسبريس مش دايماً دقيق) — هو بيرفض إذا فعلاً خلص
-    if ((token.accessUntil < soon || !token.account) && token.refresh) {
+    // بنجدّد كمان لما مفتاح التجديد نفسه قرب يخلص (عند علي إكسبريس بيخلص قبل التصريح) — هيك ما بيوقف أبداً
+    if ((token.accessUntil < soon || token.refreshUntil < soon || !token.account) && token.refresh) {
       try {
         token = pack(await rest('/auth/token/refresh', { refresh_token: token.refresh }), token);
         await save(token);

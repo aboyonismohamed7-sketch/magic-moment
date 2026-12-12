@@ -418,6 +418,14 @@ export function AePanel({ t, status, fmtDate }) {
           {state === 'connected' ? <Check className="w-3.5 h-3.5" /> : state === 'pending' ? <Clock className="w-3.5 h-3.5" /> : <AlertTriangle className="w-3.5 h-3.5" />}{t(`ae.${state}`)}
         </span>
       </div>
+      {/* تجديد الربط بكبستين: 1) موافقة عند علي إكسبريس 2) نسخ الكود وتشغيله بـGitHub (صفحة لومي بتوجّهك) */}
+      {(state === 'notLinked' || state === 'expiring') && import.meta.env.VITE_API_URL && (
+        <div className="rounded-2xl bg-rose-500/10 border border-rose-500/40 p-4 space-y-2" data-ae-relink>
+          <p className="text-sm font-black text-rose-100">{t('ae.relinkTitle')}</p>
+          <ol className="list-decimal ps-5 text-xs text-rose-50 space-y-1"><li>{t('ae.relink1')}</li><li>{t('ae.relink2')}</li><li>{t('ae.relink3')}</li></ol>
+          <a href={`${import.meta.env.VITE_API_URL}/ae/authorize`} target="_blank" rel="noopener noreferrer" className="block text-center py-3 rounded-xl bg-orange-500 text-black font-black text-sm">{t('ae.relinkBtn')}</a>
+        </div>
+      )}
       <div className="rounded-2xl bg-zinc-900 border border-zinc-800 p-4 space-y-3 text-sm">
         <div><p className="text-[11px] text-zinc-400">{t('ae.account')}</p><p className="font-black text-white break-all" dir="ltr">{info?.account || <span className="text-zinc-400 font-bold" dir="auto">{t('ae.accountSoon')}</span>}</p></div>
         {info?.nick && <div><p className="text-[11px] text-zinc-400">{t('ae.nick')}</p><p className="font-bold text-zinc-200" dir="ltr">{info.nick}</p></div>}

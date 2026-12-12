@@ -140,6 +140,15 @@ export default {
     const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
     if (rateLimited(ip)) return json({ error: 'slow down' }, 429, corsOrigin, { 'Retry-After': '60' });
 
+    // تصريح علي إكسبريس من جديد (كبسة من المكتب): بيحوّل لصفحة الموافقة عند علي إكسبريس،
+    // وبعد الموافقة علي إكسبريس بيرجّع على صفحة لومي مع الكود (state=lumi-ae)
+    if (url.pathname === '/ae/authorize' && request.method === 'GET') {
+      if (!env.ALIEXPRESS_APP_KEY) return json({ error: 'not configured' }, 503, corsOrigin);
+      const site = (env.SITE_URL || `${allowed}/magic-moment/`).replace(/\/?$/, '/');
+      const to = `https://api-sg.aliexpress.com/oauth/authorize?${new URLSearchParams({ response_type: 'code', force_auth: 'true', redirect_uri: site, client_id: env.ALIEXPRESS_APP_KEY, state: 'lumi-ae' })}`;
+      return new Response(null, { status: 302, headers: { Location: to, 'Cache-Control': 'no-store' } });
+    }
+
     // المتجر: الطلبيات والدفع
     if (['/spin', '/checkout', '/capture', '/order-status', '/checkin', '/checkin/claim', '/ref/me', '/ref/welcome', '/points/redeem', '/contact'].includes(url.pathname) || url.pathname.startsWith('/admin/')) {
       if (request.method === 'POST' && Number(request.headers.get('Content-Length') || 0) > 20_000) return json({ error: 'too big' }, 413, corsOrigin);
