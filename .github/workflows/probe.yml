@@ -19,3 +19,5 @@ jobs:
             curl -s -m 90 -o out.json -w "page $p HTTP:%{http_code} time:%{time_total}s\n" -H "Origin: https://aboyonismohamed7-sketch.github.io" "https://magic-moment-api.lumi-shop.workers.dev/products?q=${enc}&to=IL&lang=he&cat=all&page=$p&why=1"
             jq -c '{n:(.products|length), page, hasMore, understood, ai, error, first:[.products[:3][]?.names.en]}' out.json || head -c 400 out.json
           done
+          id=$(jq -r '.products[0].id' out.json)
+          curl -s -m 60 -H "Origin: https://aboyonismohamed7-sketch.github.io" "https://magic-moment-api.lumi-shop.workers.dev/quote?id=${id}&to=IL" | jq -c '{name, detailImages: (.detailImages|length), videos: (.videos|length), images: (.images|length)}'

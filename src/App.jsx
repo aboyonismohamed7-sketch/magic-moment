@@ -380,6 +380,9 @@ function ProductDetail({ p }) {
           reviews: Math.max(0, parseInt(d.reviews, 10) || 0),
           deliveryDays: Math.min(120, Math.max(0, parseInt(d.deliveryDays, 10) || 0)),
           noShipping: d.noShipping === true,
+          // اسم المنتج بالإنجليزي (للمنتجات المشابهة) + صور الوصف تبع البيّاع
+          nameEn: typeof d.name === 'string' ? d.name.slice(0, 200) : '',
+          detailImages: (Array.isArray(d.detailImages) ? d.detailImages : []).filter((u) => typeof u === 'string' && /^https:\/\/[\w.-]+\.(alicdn|aliexpress-media)\.com\//.test(u)).slice(0, 16),
           // فيديو حقيقي للمنتج من علي إكسبريس (بس روابط فيديو علي إكسبريس)
           videos: (Array.isArray(d.videos) ? d.videos : []).filter((v) => /^https:\/\/video\.aliexpress-media\.com\/[\w/.-]+\.mp4$/.test(String(v?.src || ''))).slice(0, 2).map((v) => ({ src: v.src, poster: /^https:\/\//.test(String(v.poster || '')) ? v.poster : '' }))
         });
@@ -421,7 +424,7 @@ function ProductDetail({ p }) {
 
   // منتجات زي هاد المنتج بالزبط (زي علي إكسبريس): أول إشي نفس النوع، بعدين نفس القسم — وبلا نهاية
   // الكلمات بأي لغة (عبري/عربي/إنجليزي) — منتجات البحث أسماؤها بلغة الزبون، مش بالإنجليزي
-  const nameWords = useMemo(() => new Set([...wordsOf(p.names?.en), ...wordsOf(nameOf(p))].filter((w) => w.length > 2)), [p]); // eslint-disable-line react-hooks/exhaustive-deps
+  const nameWords = useMemo(() => new Set([...wordsOf(p.names?.en), ...wordsOf(nameOf(p)), ...wordsOf(live.nameEn)].filter((w) => w.length > 2)), [p, live.nameEn]); // eslint-disable-line react-hooks/exhaustive-deps
   const productById = useMemo(() => new Map(products.map((x) => [x.id, x])), [products]);
   // أقرب 24 منتج محسوبين مسبقاً من فريق الموظفين (معنى + قسم + سعر) — بيطلعوا فوراً
   const sim = useSimilar();
@@ -443,10 +446,10 @@ function ProductDetail({ p }) {
   // كلمات البحث عن "منتجات مشابهة": أول إشي الكلمة اللي الزبون لقى فيها المنتج (بالإنجليزي)،
   // بعدين الاسم الإنجليزي، بعدين أول كلمتين من الاسم بلغة الزبون (السيرفر بيترجمهم) — وآخر إشي الأكثر رواجاً عشان ما تخلص
   const relatedTerms = useMemo(() => {
-    const en = typeOfProduct(p.names?.en);
+    const en = typeOfProduct(p.names?.en) || typeOfProduct(live.nameEn);
     const local = wordsOf(nameOf(p)).filter((w) => !/[0-9]/.test(w)).slice(0, 2).join(' ');
     return [...new Set([p.term, p.term, en, local, ...HOT_TERMS.slice(0, 2)].filter((x) => x && x.length > 2))];
-  }, [p]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [p, live.nameEn]); // eslint-disable-line react-hooks/exhaustive-deps
   const notThis = useMemo(() => [p.id], [p.id]);
 
   // التبويب الفعّال حسب مكان التمرير
@@ -656,11 +659,20 @@ function ProductDetail({ p }) {
           </dl>
           <p className="text-sm text-zinc-700 leading-relaxed">{nameOf(p)}</p>
           {live.about && live.about.length > 40 && <p className="text-xs text-zinc-600 leading-relaxed whitespace-pre-line" dir="auto">{live.about}</p>}
+          {/* صور الوصف (زي علي إكسبريس): صور طويلة بتشرح المنتج وهو بينستعمل */}
+          {live.detailImages?.length > 0 && (
+            <div className="-mx-3 space-y-0" data-detail-images>
+              {live.detailImages.map((src) => (
+                <img key={src} src={thumbOf(src, 960)} onError={(e) => { if (e.currentTarget.src !== src) e.currentTarget.src = src; else e.currentTarget.style.display = 'none'; }}
+                  alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" className="w-full h-auto block bg-zinc-50" />
+              ))}
+            </div>
+          )}
         </section>
 
         {/* منتجات زيه — بلا نهاية */}
         <section id="pd-recommended" className="pt-1">
-          <EndlessGrid key={p.id} title={t('pd.similar')} local={related} terms={relatedTerms} exclude={notThis} resetKey={p.id} />
+          <EndlessGrid key={p.id} title={t('pd.similar')} local={related} terms={relatedTerms} sort="" exclude={notThis} resetKey={`${p.id}|${relatedTerms[0] || ''}`} />
         </section>
       </div>
 

@@ -44,7 +44,7 @@ const txt = (v, max = 80) => String(v ?? '').replace(/[\u0000-\u001F<>`]/g, ' ')
 
 // تفاصيل منتج: الصور + الخيارات (لون/مقاس) + سعر كل خيار بالشيكل
 export async function lookupProduct(env, id, to = 'IL') {
-  const cacheKey = new Request(`https://cache.local/product4?id=${id}&to=${to}`);
+  const cacheKey = new Request(`https://cache.local/product5?id=${id}&to=${to}`);
   const hit = await caches.default.match(cacheKey);
   if (hit) return hit.json();
   const method = 'aliexpress.ds.product.get';
@@ -72,6 +72,10 @@ export async function lookupProduct(env, id, to = 'IL') {
   const specs = list(r?.ae_item_properties, 'ae_item_property')
     .map((a) => ({ name: txt(a.attr_name, 40), value: txt(a.attr_value, 80) }))
     .filter((a) => a.name && a.value && !/brand|model number|origin|certification|cn$/i.test(a.name)).slice(0, 16);
+  // صور الوصف اللي حاطها البيّاع (زي علي إكسبريس: "Application Scenarios"...) — بس صور علي إكسبريس
+  const detailImages = [...String(base.detail || r?.ae_item_base_info_dto?.mobile_detail || '').matchAll(/<img[^>]+src=["']([^"']+)["']/gi)]
+    .map((m) => https(m[1])).filter((u) => /^https:\/\/[\w.-]+\.(alicdn|aliexpress-media)\.com\/[^\s"'<>]+\.(jpe?g|png|webp)/i.test(u))
+    .filter((u, i, a) => a.indexOf(u) === i).slice(0, 16);
   const about = txt(String(base.detail || '').replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/&[a-z#0-9]+;/gi, ' '), 600);
   // فيديو المنتج الحقيقي من علي إكسبريس (لو البيّاع حاطط فيديو)
   const videos = list(r?.ae_multimedia_info_dto?.ae_video_dtos, 'ae_video_d_t_o')
@@ -79,7 +83,7 @@ export async function lookupProduct(env, id, to = 'IL') {
     .map((v) => ({ src: `https://video.aliexpress-media.com/play/u/ae_sg_item/${v.ali_member_id}/p/1/e/6/t/10301/${v.media_id}.mp4`, poster: https(v.poster_url) }))
     .slice(0, 2);
   const out = {
-    id: String(id), name: txt(base.subject, 200), images, skus, specs, about, videos,
+    id: String(id), name: txt(base.subject, 200), images, skus, specs, about, videos, detailImages,
     rating: Number(base.avg_evaluation_rating) || 0,
     reviews: Number(base.evaluation_count) || 0,
     deliveryDays: Number(r?.logistics_info_dto?.delivery_time) || 0
