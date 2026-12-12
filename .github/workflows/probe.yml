@@ -56,5 +56,6 @@ jobs:
         run: |
           for q in "מחשב" "ساعة رجالي" "fustan"; do
             enc=$(jq -rn --arg q "$q" '$q|@uri')
-            curl -s -m 30 -H "Origin: https://aboyonismohamed7-sketch.github.io" -w "  instant time:%{time_total}s\n" "https://magic-moment-api.lumi-shop.workers.dev/instant?q=${enc}&lang=he" | sed 's/^{/{/' | jq -Rr 'fromjson? | "\(.products|length) items: \([.products[:3][]?.names.en[0:40]] | join(" | "))" // .'
+            t=$(curl -s -m 30 -o r.json -H "Origin: https://aboyonismohamed7-sketch.github.io" -w "%{time_total}" "https://magic-moment-api.lumi-shop.workers.dev/instant?q=${enc}&lang=he")
+            echo "instant [$q] ${t}s: $(jq -c '[.products|length, [.products[:3][]?.names.en[0:40]]]' r.json 2>/dev/null || head -c 200 r.json)"
           done
