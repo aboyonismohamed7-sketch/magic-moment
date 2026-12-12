@@ -1,0 +1,29 @@
+name: meaning-search-reindex
+# تعبئة فهرس البحث بالمعنى يدوياً (بالعادة بيصير لحالو كل ساعة مع دوام الفريق)
+on:
+  workflow_dispatch: {}
+permissions:
+  contents: read
+jobs:
+  reindex:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fill the index
+        env:
+          ADMIN_PIN: ${{ secrets.NEW_ADMIN_PIN || secrets.ADMIN_PIN }}
+          OWN_TOKEN: ${{ secrets.ORDERS_ADMIN_TOKEN }}
+        run: |
+          API=https://magic-moment-api.lumi-shop.workers.dev
+          if [ -n "$OWN_TOKEN" ]; then TOK="$OWN_TOKEN"; else TOK=$(node -e "process.stdout.write(require('crypto').pbkdf2Sync(process.env.ADMIN_PIN || '', 'lumi-orders-v2', 300000, 32, 'sha256').toString('hex'))"); fi
+          echo "::add-mask::$TOK"
+          off=0; n=0
+          while [ -n "$off" ] && [ "$n" -lt 40 ]; do
+            res=$(curl -s -m 60 -X POST -H "Origin: https://lumi-office.lumi-shop.workers.dev" -H "Authorization: Bearer $TOK" -H "Content-Type: application/json" -d "{\"offset\":$off}" "$API/admin/reindex")
+            echo "$res" | jq -c '{done,total,error}'
+            off=$(echo "$res" | jq -r '.next // empty'); n=$((n+1))
+          done
+          sleep 20
+          for q in "إشي بدفّي بالشتا" "مطبخ" "hadiye la emmi" "מתנה לאמא"; do
+            enc=$(jq -rn --arg q "$q" '$q|@uri')
+            curl -s -m 60 -H "Origin: https://aboyonismohamed7-sketch.github.io" "$API/products?q=${enc}&to=IL&lang=ar&cat=all&page=1" | jq -c --arg q "$q" '{q:$q, understood, first:[.products[:5][]?.names.en[0:45]]}'
+          done
