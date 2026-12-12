@@ -86,6 +86,20 @@ function fromDict(q) {
   return out.join(' ');
 }
 
+// ترجمة فورية بالقاموس بس (بدون ذكاء): complete=true إذا كل كلمة انفهمت
+export function quickEnglish(q) {
+  if (!HEBREW.test(q) && !ARABIC.test(q)) return { words: q, complete: true };
+  const words = fromDict(q);
+  const parts = q.split(/\s+/);
+  let known = 0;
+  for (let i = 0; i < parts.length; i++) {
+    const two = i + 1 < parts.length ? `${parts[i]} ${parts[i + 1]}` : '';
+    if (two && variants(two).some((v) => DICT[v])) { known += 2; i++; continue; }
+    if (variants(parts[i]).some((v) => DICT[v]) || /^[\w-]+$/.test(parts[i])) known++;
+  }
+  return { words, complete: Boolean(DICT[q]) || (known === parts.length && Boolean(words)) };
+}
+
 const clean = (s) => String(s || '').replace(/[^\w\s-]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
 
 export async function toEnglish(env, q) {

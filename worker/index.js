@@ -4,7 +4,7 @@
 // =====================================================================
 import { CATEGORIES, LANGUAGES, SHIP_TO_COUNTRY, CURRENCY } from '../pipeline/config.js';
 import { handleShop } from './shop.js';
-import { toEnglish } from './translate.js';
+import { toEnglish, quickEnglish } from './translate.js';
 import { isFamilySafeProduct, isFamilySafe } from '../src/shared/family.js';
 import { understandQuery, keepRelevant, lexicalRank, lastAiError, describeImage, giftIdeas } from './smart.js';
 // سرعة: الذكاء ما بيأخّر الزبون — إذا ما ردّ بالوقت، بنكمّل بدونه (ونخلّيه يكمّل بالخلفية للمرة الجاية)
@@ -242,10 +242,13 @@ export default {
         : null);
       // الزبون بيكتب بالعربي أو العبري، وعلي إكسبريس بيدوّر بالإنجليزي
       // الذكاء بيفهم طلب الزبون وبيحوّله لكلمات بحث دقيقة (واحتياط: ترجمة عادية)
+      // سرعة: إذا القاموس فاهم كل الكلمات، بنبحث فوراً بدون ما نستنّى الذكاء (هو بيكمّل بالخلفية وبينحفظ للمرة الجاية).
+      // إذا في كلمة مش معروفة، بنعطي الذكاء لحد 1.3 ثانية
+      const quick = q ? quickEnglish(q) : { words: '', complete: true };
       const smartTask = q ? understandQuery(env, q).catch(() => null) : null;
-      const smartWords = q ? await within(smartTask, 1300, null) : null;
+      const smartWords = q ? await within(smartTask, quick.complete ? 250 : 1300, null) : null;
       if (q && !smartWords) ctx.waitUntil(smartTask); // بيخلص وبينحفظ بالذاكرة الدائمة — البحث الجاي بيكون ذكي وفوري
-      const rawWords = q ? (smartWords || (await toEnglish(env, q))) : '';
+      const rawWords = q ? (smartWords || (quick.complete ? quick.words : await within(toEnglish(env, q), 800, quick.words || q))) : '';
       // كميات ومواصفات تعبئة ("1pcs-5pcs", "10 pcs", "set of 3") بتخرب البحث — بنشيلها
       const words = rawWords.replace(/\b\d+\s*(pcs|pc)?\s*-\s*\d+\s*(pcs|pc)\b/gi, ' ').replace(/\b\d+\s*(pcs|pc|pieces?|packs?|sets?)\b/gi, ' ').replace(/\b(set|pack) of \d+\b/gi, ' ').replace(/\s+/g, ' ').trim() || rawWords;
       // بدون الذكاء (خلص الحد اليومي) الترجمة أضعف: بنخزّن النتيجة 5 دقايق بس، عشان أول ما يرجع الذكاء تتحسّن
@@ -272,7 +275,7 @@ export default {
         rawCount = items.length;
         // الذكاء بيشيل المنتجات اللي مش من نوع طلب الزبون
         const titleOf = (it) => it.product_title || '';
-        items = await within(keepRelevant(env, q, items, titleOf, words).catch(() => items), 900, lexicalRank(q, words, items, titleOf));
+        items = await within(keepRelevant(env, q, items, titleOf, words).catch(() => items), 500, lexicalRank(q, words, items, titleOf));
       } else if (q) {
         items = await callApi(env, 'aliexpress.affiliate.product.query', { ...common, keywords: words });
       } else {
