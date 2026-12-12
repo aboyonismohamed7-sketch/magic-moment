@@ -3,7 +3,7 @@ import {
   Building2, FileText, BarChart3, Settings, Play, Pause, Lock, LogOut, Globe, Check, Clock,
   AlertTriangle, Smartphone, Download, ExternalLink, Sparkles, Crown, MessageCircle, Send, Package, Clapperboard, Copy, ShoppingBag, Wallet } from 'lucide-react';
 import { LANGS } from '../i18n.js';
-import Orders, { CjPanel, StorefrontPanel } from './Orders.jsx';
+import Orders, { CjPanel, StorefrontPanel, tokenFromPin } from './Orders.jsx';
 // المكتب ثلاثي الأبعاد بينزل بس لما تفتحه (مكتبة three كبيرة)
 const Office3D = React.lazy(() => import('./Office3D.jsx'));
 // المكتب إلك إنت، فبيضل بالعربي والعبري والإنجليزي
@@ -711,18 +711,54 @@ function AddProduct({ t }) {
   );
 }
 
-function Chat({ t, status, products, fmtDate, fmtMoney, lang, earnings }) {
+// ملخّص المكتب للعقل الذكي (أرقام وحالات بس — بدون أي معلومة عن زباين)
+function brainContext({ t, status, products, lang, earnings }) {
+  const emps = status?.employees || [];
+  const nameOf = (p) => p.names?.en || p.names?.[lang] || '';
+  const cats = {}; for (const p of products) cats[p.category] = (cats[p.category] || 0) + 1;
+  const top = [...products].sort((a, b) => (b.sales || 0) - (a.sales || 0)).slice(0, 6).map((p) => `${nameOf(p).slice(0, 50)} (₪${p.price}, ${p.sales} sold)`);
+  const lineOf = (e) => { const l = e.log?.[e.log.length - 1]; if (!l) return ''; const key = `log.${l.key}`; const v = t(key, localParams(t, l.params)); return v === key ? l.key : v; };
+  const bad = emps.filter((e) => ['warning', 'error'].includes(e.status)).slice(0, 15).map((e) => `${t(`emp.${e.id}.name`)} (${e.id}, ${e.status}): ${lineOf(e)}`);
+  const ae = [...(emps.find((e) => e.id === 'aeLink')?.log || [])].reverse().find((l) => l.key === 'ae.link')?.params;
+  return [
+    `Team report time: ${status?.generatedAt || '-'}; mode ${status?.mode || '-'}; employees in report: ${emps.length} (done ${emps.filter((e) => e.status === 'done').length}, warnings ${emps.filter((e) => e.status === 'warning').length}, errors ${emps.filter((e) => e.status === 'error').length}).`,
+    `Catalog: ${products.length} products; by category ${JSON.stringify(cats)}.`,
+    `Best sellers: ${top.join('; ') || '-'}.`,
+    `Employees with warnings/errors: ${bad.join(' | ') || 'none'}.`,
+    `Affiliate earnings (30 days): ${earnings?.days30 ? `${earnings.days30.orders} orders, $${earnings.days30.amount}` : 'n/a'}.`,
+    `AliExpress link: ${ae?.refreshUntil ? `valid until ${new Date(ae.refreshUntil).toISOString().slice(0, 16)}` : 'unknown'}.`,
+    `Upcoming season: ${status?.totals?.season ? `${status.totals.season.id} in ${status.totals.season.days} days` : 'none soon'}.`
+  ].join('\n');
+}
+
+function Chat({ t, status, products, fmtDate, fmtMoney, lang, earnings, pin = '' }) {
   const [messages, setMessages] = useState(() => store.get('mmo.chat', []));
   const [input, setInput] = useState('');
+  const [thinking, setThinking] = useState(false);
+  const [token, setToken] = useState('');
   const endRef = React.useRef(null);
-  useEffect(() => { store.set('mmo.chat', messages.slice(-60)); endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }); }, [messages]);
+  useEffect(() => { store.set('mmo.chat', messages.slice(-60)); endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }); }, [messages, thinking]);
+  useEffect(() => { if (pin && import.meta.env.VITE_API_URL) tokenFromPin(pin).then(setToken).catch(() => {}); }, [pin]);
 
-  const send = (text) => {
-    const clean = String(text || '').trim().slice(0, 300);
-    if (!clean) return;
-    const reply = answer(clean, { t, status, products, fmtDate, fmtMoney, lang, earnings });
-    setMessages((m) => [...m, { me: true, text: clean }, { from: reply.from, text: reply.text, request: reply.request }]);
+  const send = async (text) => {
+    const clean = String(text || '').trim().slice(0, 1500);
+    if (!clean || thinking) return;
+    const rule = answer(clean.slice(0, 300), { t, status, products, fmtDate, fmtMoney, lang, earnings });
     setInput('');
+    // "ابحث عن..." بيضل طلب للفريق؛ كل إشي ثاني بيروح للعقل الذكي
+    if (rule.request || !token) { setMessages((m) => [...m, { me: true, text: clean }, { from: rule.from, text: rule.text, request: rule.request }]); return; }
+    const next = [...messages, { me: true, text: clean }];
+    setMessages(next); setThinking(true);
+    try {
+      const history = next.slice(-12).map((m) => ({ role: m.me ? 'user' : 'assistant', content: m.text }));
+      const res = await fetch(`${import.meta.env.VITE_API_URL.replace(/\/$/, '')}/admin/brain`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ messages: history, context: brainContext({ t, status, products, lang, earnings }) }) });
+      const d = await res.json().catch(() => ({}));
+      if (!d.reply) throw new Error(d.error || 'x');
+      setMessages((m) => [...m, { from: 'brain', text: String(d.reply).slice(0, 4000) }]);
+    } catch (e) {
+      const why = e?.message === 'quota' ? t('brain.quota') : t('brain.fail');
+      setMessages((m) => [...m, { from: rule.from, text: rule.text === t('chat.a.unknown') ? why : rule.text }]);
+    } finally { setThinking(false); }
   };
   const look = (id) => STAFF.find((m) => m.id === id)?.look || STAFF[0].look;
   const requests = status?.requests || [];
@@ -763,10 +799,11 @@ function Chat({ t, status, products, fmtDate, fmtMoney, lang, earnings }) {
           </div>
         ) : (
           <div key={i} className="flex items-end gap-2">
-            <span className="w-8 h-8 rounded-full shrink-0 flex items-center justify-center text-xs font-black text-white" style={{ background: look(m.from).shirt }}>{t(`emp.${m.from}.name`).slice(0, 1)}</span>
-            <div className="bg-zinc-800 rounded-2xl rounded-es-sm px-3 py-2 max-w-[80%] space-y-2">
-              <p className="text-[10px] font-bold text-emerald-300">{t(`emp.${m.from}.name`)} · {t(`emp.${m.from}.job`)}</p>
-              <p className="text-sm text-zinc-100 leading-relaxed">{m.text}</p>
+            {m.from === 'brain' ? <span className="w-8 h-8 rounded-full shrink-0 flex items-center justify-center text-base bg-gradient-to-br from-fuchsia-500 to-indigo-600">🧠</span>
+              : <span className="w-8 h-8 rounded-full shrink-0 flex items-center justify-center text-xs font-black text-white" style={{ background: look(m.from).shirt }}>{t(`emp.${m.from}.name`).slice(0, 1)}</span>}
+            <div className={`rounded-2xl rounded-es-sm px-3 py-2 max-w-[85%] space-y-2 ${m.from === 'brain' ? 'bg-indigo-950/70 border border-indigo-500/30' : 'bg-zinc-800'}`}>
+              <p className="text-[10px] font-bold text-emerald-300">{m.from === 'brain' ? t('brain.name') : `${t(`emp.${m.from}.name`)} · ${t(`emp.${m.from}.job`)}`}</p>
+              <p className="text-sm text-zinc-100 leading-relaxed whitespace-pre-wrap" dir="auto">{m.text}</p>
               {m.request && (
                 <div className="space-y-1">
                   <a href={requestUrl(m.request)} target="_blank" rel="noopener noreferrer"
@@ -779,6 +816,7 @@ function Chat({ t, status, products, fmtDate, fmtMoney, lang, earnings }) {
             </div>
           </div>
         ))}
+        {thinking && <p className="text-xs text-indigo-300 flex items-center gap-2"><span className="animate-pulse">🧠</span>{t('brain.thinking')}</p>}
         <div ref={endRef} />
       </div>
 
@@ -790,7 +828,7 @@ function Chat({ t, status, products, fmtDate, fmtMoney, lang, earnings }) {
       </div>
 
       <form onSubmit={(e) => { e.preventDefault(); send(input); }} className="flex gap-2 sticky bottom-20">
-        <input value={input} onChange={(e) => setInput(e.target.value)} maxLength={300} placeholder={t('chat.placeholder')} aria-label={t('chat.placeholder')}
+        <input value={input} onChange={(e) => setInput(e.target.value)} maxLength={1500} placeholder={t('chat.placeholder')} aria-label={t('chat.placeholder')}
           className="flex-1 min-w-0 bg-zinc-900 border border-zinc-700 focus:border-emerald-400 rounded-2xl px-4 py-3 text-sm text-white outline-none" />
         <button type="submit" aria-label={t('chat.send')} className="px-4 rounded-2xl bg-emerald-500 text-black font-black flex items-center justify-center">
           <Send className="w-4 h-4 rtl:-scale-x-100" />
@@ -892,7 +930,7 @@ export default function OfficeApp() {
           {tab === 'social' && <div className="space-y-4"><StorefrontPanel t={t} pin={pinRef.current} /><SocialKit t={t} locale={locale} /></div>}
           {tab === 'ae' && <AePanel t={t} status={status} fmtDate={fmtDate} />}
           {tab === 'cj' && <CjPanel t={t} fmtDate={fmtDate} locale={locale} pin={pinRef.current} />}
-          {tab === 'chat' && <Chat t={t} status={status} products={products} fmtDate={fmtDate} fmtMoney={fmtMoney} lang={lang} earnings={earnings} />}
+          {tab === 'chat' && <Chat t={t} status={status} products={products} fmtDate={fmtDate} fmtMoney={fmtMoney} lang={lang} earnings={earnings} pin={pinRef.current} />}
           {tab === 'reports' && <Reports t={t} status={status} />}
           {tab === 'stats' && <Stats t={t} history={history} locale={locale} />}
           {tab === 'settings' && <OfficeSettings t={t} lang={lang} setLang={setLang} logout={logout} canInstall={Boolean(installEvent)} install={install} />}

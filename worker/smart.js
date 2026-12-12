@@ -293,3 +293,30 @@ export async function supportReply(env, messages, lang, extra = '') {
   }
   return null;
 }
+
+// =====================================================================
+// العقل الذكي بالمكتب: صاحب المتجر بيحكي معه عن أي إشي (المتجر، الأرقام، أفكار، تسويق، أي سؤال)
+// بيعرف وضع لومي الحقيقي من أرقام المكتب والسيرفر، وما بيخترع أرقام
+// =====================================================================
+const BRAIN_LLMS = ['@cf/meta/llama-3.3-70b-instruct-fp8-fast', '@cf/meta/llama-4-scout-17b-16e-instruct', '@cf/google/gemma-3-12b-it', '@cf/meta/llama-3.1-8b-instruct-fast'];
+export async function officeBrain(env, messages, context) {
+  if (!env.AI) return null;
+  if (await aiOff()) return { error: 'quota' };
+  const history = messages.slice(-12).map((m) => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: String(m.content || '').replace(/[<>]/g, ' ').slice(0, 1500) })).filter((m) => m.content.trim());
+  if (!history.length || history[history.length - 1].role !== 'user') return null;
+  const sys = `You are "Lumi Brain", the smartest advisor in the Lumi office. You talk with the shop owner (Abo Yonis, Israel; Lumi is a dropshipping shopping app like Temu/AliExpress: products from AliExpress and CJ, paid with PayPal, an automated AI team of employees runs it every hour).
+Answer ANY question he has — about his shop, numbers, marketing, TikTok/Instagram, pricing, suppliers, taxes basics in Israel, ideas, life, anything — like a brilliant, honest friend and business expert.
+Rules: reply in the language and dialect he writes (usually Levantine/Palestinian Arabic — answer in simple spoken Levantine Arabic). Be concrete, practical and short (max ~8 short lines, use bullets when listing). For numbers about Lumi use ONLY the live data below; if something isn't in it, say you don't know it yet. Never invent sales or profits. Don't ask him for passwords, keys or card numbers. For legal/tax/financial decisions give facts and suggest an accountant/lawyer when it matters.
+LIVE LUMI DATA (${new Date().toISOString().slice(0, 16)} UTC):
+${String(context || '').slice(0, 6000)}`;
+  const errors = [];
+  for (const model of BRAIN_LLMS) {
+    try {
+      const r = await env.AI.run(model, { max_tokens: 900, temperature: 0.5, messages: [{ role: 'system', content: sys }, ...history] });
+      const text = String(textOf(r)).replace(/<[^>]*>/g, '').trim().slice(0, 4000);
+      if (text) return { reply: text, model: model.split('/').pop() };
+    } catch (err) { errors.push(`${model.split('/').pop()}: ${String(err?.message || err).slice(0, 80)}`); await noteAiError(err); if (await aiOff()) return { error: 'quota' }; }
+  }
+  lastAiError = errors.join(' | ');
+  return null;
+}

@@ -15,7 +15,7 @@ const NEXT = { paid: 'ordered', ordered: 'shipped', shipped: 'delivered' };
 const safeLink = (u) => { try { const x = new URL(u); return x.protocol === 'https:' && /(^|\.)aliexpress\.(com|us|ru)$/.test(x.hostname) ? x.href : ''; } catch { return ''; } };
 
 // رمز المكتب → رمز الطلبيات (نفس الاشتقاق اللي على السيرفر، PBKDF2 بطيء عن قصد ضد التخمين)
-async function tokenFromPin(v) {
+export async function tokenFromPin(v) {
   const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(v), 'PBKDF2', false, ['deriveBits']);
   const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: new TextEncoder().encode('lumi-orders-v2'), iterations: 300000, hash: 'SHA-256' }, key, 256);
   return [...new Uint8Array(bits)].map((b) => b.toString(16).padStart(2, '0')).join('');

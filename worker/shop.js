@@ -11,7 +11,7 @@ import { isCJ, cjProduct, cjBalance, hasCJ } from './cj.js';
 import { placeNow, deskPaused, BIG_ORDER } from './orders-desk.js';
 import { searchStats, cleanQuery } from './searchlog.js';
 import { bundleOff } from '../src/shared/bundles.js';
-import { understandQuery } from './smart.js';
+import { understandQuery, officeBrain } from './smart.js';
 import { bump, peek, remember, recall, hourKey, dayKey } from './guard.js';
 import { POINTS, PRIZE_RULES, REWARD_RULES, prizeById, discountFor, drawPrize } from '../src/shared/prizes.js';
 
@@ -614,6 +614,35 @@ export async function handleShop(request, env, path, reply) {
         return reply({ topic, sent: await notifyOwner(env, msg) });
       }
       return reply({ topic });
+    }
+
+    // العقل الذكي بالمكتب: شات مع صاحب المتجر عن أي إشي، مع أرقام لومي الحقيقية
+    if (path === '/admin/brain' && request.method === 'POST') {
+      if (await bump(`brain:${dayKey()}`, 26 * 3600) > 300) return reply({ error: 'limit' }, 429);
+      const b = await request.json().catch(() => null) || {};
+      const messages = Array.isArray(b.messages) ? b.messages.slice(-12) : [];
+      // أرقام السيرفر (بدون أي معلومة عن الزباين)
+      const facts = [];
+      try {
+        const list = await env.ORDERS.list({ prefix: 'order:', limit: 1000 });
+        const orders = (await Promise.all(list.keys.map((k) => env.ORDERS.get(k.name)))).filter(Boolean).map((x) => JSON.parse(x));
+        const live = orders.filter((o) => ['paid', 'ordered', 'shipped', 'delivered'].includes(o.status));
+        const profit = live.reduce((x, o) => x + o.items.reduce((y, i) => y + (i.unit - i.cost) * i.qty, 0) - (o.discount || 0), 0);
+        const counts = {}; for (const o of orders) counts[o.status] = (counts[o.status] || 0) + 1;
+        const month = new Date().toISOString().slice(0, 7);
+        facts.push(`Orders: total ${orders.length}, by status ${JSON.stringify(counts)}, paid revenue ₪${live.reduce((x, o) => x + o.total, 0).toFixed(2)}, estimated profit ₪${profit.toFixed(2)}, this month ${live.filter((o) => (o.paidAt || o.createdAt).startsWith(month)).length} orders, waiting for CJ balance ${orders.filter((o) => o.status === 'paid' && o.cjWait).length}, on hold ${orders.filter((o) => o.status === 'paid' && o.hold && !o.approved).length}.`);
+      } catch { facts.push('Orders: unavailable right now.'); }
+      try { const bal = await cjBalance(env); facts.push(`CJ wallet balance: $${Number(bal.amount || 0).toFixed(2)}${bal.ok ? '' : ' (last known)'}.`); } catch { /* */ }
+      try {
+        const st = await searchStats(env, 7);
+        facts.push(`Shopper searches last 7 days: ${st.searches} searches, ${st.clicks} product clicks; top: ${st.top.slice(0, 8).map((r) => `${r.q}(${r.s})`).join(', ') || '-'}; no results: ${st.zero.slice(0, 6).map((r) => r.q).join(', ') || '-'}.`);
+      } catch { /* */ }
+      try { const sf = await env.ORDERS.get('storefront', 'json'); facts.push(`WhatsApp order number set: ${sf?.whatsapp ? 'yes' : 'no'}; live show running: ${sf?.live?.on ? 'yes' : 'no'}.`); } catch { /* */ }
+      facts.push(`Pricing: margin tiers ≤₪20 +55%, ≤₪60 +40%, ≤₪150 +28%, above +21%, min profit ₪6; PayPal fee 4.4% + ₪1.2. Free shipping, delivery 7-22 business days.`);
+      const fromOffice = clean(b.context || '', 5000);
+      const out = await officeBrain(env, messages, `${facts.join('\n')}\n${fromOffice}`);
+      if (out?.error === 'quota') return reply({ error: 'quota' }, 503);
+      return out ? reply(out) : reply({ error: 'unavailable' }, 503);
     }
 
     // واجهة المتجر من المكتب: رقم واتساب للطلبات + بث مباشر (رابط + منتجات مثبّتة)
