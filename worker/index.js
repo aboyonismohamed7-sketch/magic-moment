@@ -199,7 +199,8 @@ export default {
         const buf = new Uint8Array(await request.arrayBuffer());
         // لازم يكون ملف صوت WAV حقيقي (RIFF....WAVE)
         if (buf.length < 1000 || buf.length > 900_000 || String.fromCharCode(...buf.subarray(0, 4)) !== 'RIFF' || String.fromCharCode(...buf.subarray(8, 12)) !== 'WAVE') return json({ error: 'audio' }, 400, corsOrigin);
-        const text = await transcribe(env, buf);
+        const hint = ['ar', 'he', 'en', 'es', 'pt', 'fr', 'ru', 'tr', 'de'].includes(url.searchParams.get('lang')) ? url.searchParams.get('lang') : '';
+        const text = await transcribe(env, buf, hint);
         const clean = String(text || '').replace(/[<>"'`;{}[\]\\]/g, ' ').replace(/[.!?،؟]+$/g, '').replace(/\s+/g, ' ').trim().slice(0, 80);
         return json(clean ? { text: clean } : { error: 'unclear' }, clean ? 200 : 422, corsOrigin, { 'Cache-Control': 'no-store' });
       } catch {

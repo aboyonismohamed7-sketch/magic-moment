@@ -87,7 +87,7 @@ async function recordVoice({ lang, onState, stopRef }) {
       stopRef.current = null;
       onState('busy');
       const wav = encodeWav(chunks, ctx.sampleRate);
-      const res = await fetch(`${API_URL}/voice-search`, { method: 'POST', headers: { 'Content-Type': 'audio/wav' }, body: wav });
+      const res = await fetch(`${API_URL}/voice-search?lang=${encodeURIComponent(lang)}`, { method: 'POST', headers: { 'Content-Type': 'audio/wav' }, body: wav });
       const d = await res.json().catch(() => ({}));
       return typeof d.text === 'string' ? d.text : (d.error === 'limit' ? Promise.reject(new Error('limit')) : '');
     } finally {

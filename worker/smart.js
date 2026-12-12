@@ -172,11 +172,18 @@ export async function describeImage(env, bytes) {
 // =====================================================================
 // البحث بالصوت: Whisper بيسمع أي لغة وبيكتبها (بيعرف اللغة لحالو)
 // =====================================================================
-export async function transcribe(env, wavBytes) {
+export async function transcribe(env, wavBytes, hint = '') {
   if (!env.AI) return null;
   const errors = [];
   try {
-    const r = await env.AI.run('@cf/openai/whisper-large-v3-turbo', { audio: toBase64(wavBytes), task: 'transcribe', vad_filter: true });
+    const audio = toBase64(wavBytes);
+    const r = await env.AI.run('@cf/openai/whisper-large-v3-turbo', { audio, task: 'transcribe', vad_filter: true });
+    // كلمتين قصار ممكن Whisper يغلط بلغتهم: إذا مش متأكد وهي مش لغة التطبيق، بنعيد بلغة التطبيق كتلميح
+    const info = r?.transcription_info || {};
+    if (hint && info.language && info.language !== hint && Number(info.language_probability ?? 1) < 0.8) {
+      const r2 = await env.AI.run('@cf/openai/whisper-large-v3-turbo', { audio, task: 'transcribe', vad_filter: true, language: hint }).catch(() => null);
+      if (r2?.text?.trim()) return r2.text.trim();
+    }
     if (r?.text?.trim()) return r.text.trim();
     errors.push('turbo: empty');
   } catch (err) { errors.push(`turbo: ${String(err?.message || err).slice(0, 90)}`); await noteAiError(err); }
