@@ -8,7 +8,7 @@ jobs:
   images:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: generate (through the Lumi worker's AI)
         env:
           OWN: ${{ secrets.ORDERS_ADMIN_TOKEN }}
