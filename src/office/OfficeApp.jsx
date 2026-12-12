@@ -16,6 +16,8 @@ import { STAFF, DEPARTMENTS, translateOffice } from './strings.js';
 // =====================================================================
 // تقارير المكتب مشفّرة بملف office.enc — الرمز هو مفتاح فك التشفير (مش موجود بالتطبيق أبداً)
 const VAULT_URL = '../data/office.enc';
+// المكتب صار على عنوان منفصل، فرابط المتجر لازم يكون كامل (مش "../")
+const STORE_URL = import.meta.env.VITE_STORE_URL || 'https://aboyonismohamed7-sketch.github.io/magic-moment/';
 const loadVault = () => fetch(VAULT_URL, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
 const MAX_TRIES = 5;
 const LOCK_MINUTES = 15;
@@ -559,7 +561,7 @@ function OfficeSettings({ t, lang, setLang, logout, canInstall, install }) {
           ? <button onClick={install} className="w-full py-2.5 rounded-xl bg-emerald-500 text-black font-black text-xs flex items-center justify-center gap-1.5"><Download className="w-4 h-4" />{t('install.button')}</button>
           : <p className="text-[11px] text-zinc-400 leading-relaxed">{t('install.hint')}</p>}
       </section>
-      <a href="../" className="w-full py-3 rounded-2xl bg-zinc-900 border border-zinc-700 text-zinc-200 font-bold text-sm flex items-center justify-center gap-2">
+      <a href={STORE_URL} target="_blank" rel="noopener noreferrer" className="w-full py-3 rounded-2xl bg-zinc-900 border border-zinc-700 text-zinc-200 font-bold text-sm flex items-center justify-center gap-2">
         <ExternalLink className="w-4 h-4" />{t('settings.openStore')}
       </a>
       <button onClick={logout} className="w-full py-3 rounded-2xl bg-rose-500/15 border border-rose-500/40 text-rose-300 font-bold text-sm flex items-center justify-center gap-2">
@@ -913,6 +915,7 @@ export default function OfficeApp() {
             <h1 className="text-base font-black text-white leading-tight">{t('app.name')}</h1>
             <p className="text-[10px] text-zinc-400">{t('app.tagline')}</p>
           </div>
+          <a href={STORE_URL} target="_blank" rel="noopener noreferrer" data-open-store className="ms-auto px-3 py-2 rounded-xl bg-orange-500 text-black text-xs font-black flex items-center gap-1.5"><ShoppingBag className="w-4 h-4" />{t('settings.openStore')}</a>
         </header>
         <main className="p-4">
           {tab === 'office' && (
