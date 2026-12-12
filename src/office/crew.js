@@ -199,7 +199,7 @@ const C = [
     ["طارق", "قائد فريق الأمان والسايبر", "كل ساعة (24/7) بيجمع فحوصات الفريق، وإذا في مشكلة خطيرة جديدة بيرنّ على تلفونك فوراً.", "أراقب أمان لومي..."],
     ["טארק", "ראש צוות אבטחה וסייבר", "כל שעה (24/7) מרכז את בדיקות הצוות, ואם יש בעיה חמורה חדשה — מצלצל לך לטלפון מיד.", "שומר על האבטחה של Lumi..."],
     ["Tarek", "Cyber security lead", "Every hour (24/7) gathers the team's checks and rings your phone right away if a new serious problem shows up.", "Watching Lumi's security..."]],
-  ["secretScanner", 'ops', false, ["#1F2937", "#1A1A1A", "#D49B70"],
+  ["secretHunter", 'ops', false, ["#1F2937", "#1A1A1A", "#D49B70"],
     ["لؤي", "كاشف الأسرار", "بيفحص كل ملف بالمستودع: ولا مفتاح ولا رمز ولا كلمة سر بتنكشف.", "أفحص الملفات..."],
     ["לואי", "גלאי סודות", "סורק כל קובץ במאגר: אף מפתח, טוקן או סיסמה לא נחשפים.", "סורק קבצים..."],
     ["Louay", "Secret scanner", "Scans every file in the repository so no key, token or password is ever exposed.", "Scanning files..."]],

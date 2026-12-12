@@ -45,7 +45,7 @@ const SECRET_PATTERNS = [
 
 async function main() {
   // 1) كاشف الأسرار
-  await job('secretScanner', async (me) => {
+  await job('secretHunter', async (me) => {
     const files = execFileSync('git', ['ls-files'], { cwd: ROOT, encoding: 'utf8' }).split('\n').filter((f) => f && !/\.(enc|png|jpe?g|webp|gif|mp4|mp3|woff2?|ico|zip)$/i.test(f) && !f.startsWith('node_modules/'));
     const hits = [];
     for (const f of files) {
