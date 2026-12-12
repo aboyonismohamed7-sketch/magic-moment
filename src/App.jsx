@@ -756,6 +756,7 @@ function ProductDetail({ p }) {
             </div>
           )}
         </section>
+        <RealReviews pid={String(p.pid || p.id)} />
 
         {/* منتجات زيه — بلا نهاية */}
         <section id="pd-recommended" className="pt-1">
@@ -1817,6 +1818,16 @@ function StoreTab() {
     for (const p of [...boxItems, ...favItems, ...history].slice(0, 30)) c[p.category] = (c[p.category] || 0) + 1;
     return c;
   }, [history, favItems, boxItems, profile]);
+  // نتايج ذكية فورية بالمعنى (من السيرفر، أقل من ثانية) — بتبيّن قبل ما توصل نتايج علي إكسبريس
+  const [instant, setInstant] = useState({ q: '', list: [] });
+  useEffect(() => {
+    if (!q || !API_URL || q.trim().length < 2) return undefined;
+    const ctl = new AbortController();
+    fetch(`${API_URL}/instant?${new URLSearchParams({ q: q.slice(0, 80), lang })}`, { signal: ctl.signal })
+      .then((r) => (r.ok ? r.json() : null)).then((d) => { if (Array.isArray(d?.products)) setInstant({ q, list: shopify(sanitizeList(d.products)).slice(0, 12) }); })
+      .catch(() => {});
+    return () => ctl.abort();
+  }, [q, lang]);
   const localMatches = useMemo(() => {
     // سرعة: بالبحث، المنتجات اللي عنا بالتطبيق وفيها كل كلمات البحث بتطلع فوراً (بلحظة)،
     // ونتايج علي إكسبريس بتكمّل وراها لما توصل
@@ -1829,7 +1840,10 @@ function StoreTab() {
       // إذا تقريباً كله إكسسوارات (زي "רכב": ما في سيارات، في أغراض سيارة) بنعرضهم
       const hits = main.length >= Math.min(3, Math.ceil(all.length / 3)) ? main : all;
       const starts = (p) => wordsOf(nameOf(p))[0] === words[0];
-      return [...bestFirst(hits.filter(starts), 0.5, 0.1), ...bestFirst(hits.filter((p) => !starts(p)), 0.5, 0.1)].slice(0, 12);
+      const text = [...bestFirst(hits.filter(starts), 0.5, 0.1), ...bestFirst(hits.filter((p) => !starts(p)), 0.5, 0.1)];
+      const seen = new Set(text.map((p) => String(p.id)));
+      const smart = instant.q === q ? instant.list.filter((p) => !seen.has(String(p.id))) : [];
+      return [...text.slice(0, 6), ...smart, ...text.slice(6)].slice(0, 16);
     }
     const needle = q.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const re = needle ? new RegExp(`(^|[^\\p{L}])${needle}(s|es)?(?![\\p{L}])`, 'iu') : null;
@@ -1852,7 +1866,7 @@ function StoreTab() {
     while (mixed.length < list.length) for (const qu of queues) if (qu.length) mixed.push(qu.shift());
     // الأغراض "المملة" (كوابل، لاصق، قطع غيار) بتروح لآخر الصفحة — فوق بس الإشي اللي بيجذب
     return [...mixed.filter((p) => appealOf(p) >= 0), ...mixed.filter((p) => appealOf(p) < 0)];
-  }, [products, category, q, lang, seed, likedCats]);
+  }, [products, category, q, lang, seed, likedCats, instant]);
 
   // كل ما تغيّر البحث أو القسم أو اللغة، بنبلّش من الأول
   const tick = useRef(0);
@@ -3265,8 +3279,92 @@ function HistoryTab() {
   );
 }
 
+// ⭐ تقييمات حقيقية من زباين لومي (اشتروا فعلاً، وصاحب المتجر وافق عليها)
+function RealReviews({ pid }) {
+  const { t } = useApp();
+  const [list, setList] = useState([]);
+  useEffect(() => {
+    if (!API_URL || !pid) return undefined;
+    let live = true;
+    fetch(`${API_URL}/reviews?pid=${encodeURIComponent(pid)}`).then((r) => (r.ok ? r.json() : null)).then((d) => { if (live && Array.isArray(d?.reviews)) setList(d.reviews.filter((x) => x && typeof x.id === 'string').slice(0, 20)); }).catch(() => {});
+    return () => { live = false; };
+  }, [pid]);
+  if (!list.length) return null;
+  const avg = list.reduce((x, r) => x + (Number(r.stars) || 5), 0) / list.length;
+  return (
+    <section className="mx-3 mt-3 rounded-2xl bg-white p-3 space-y-3" data-real-reviews>
+      <div className="flex items-center gap-2"><h2 className="flex-1 text-base font-black text-zinc-900">{t('rv.title')}</h2><span className="text-sm font-black text-zinc-900">★ {avg.toFixed(1)}</span><span className="text-[11px] text-zinc-500">({list.length})</span></div>
+      <p className="text-[11px] font-bold text-emerald-700">✓ {t('rv.verified')}</p>
+      {list.map((r) => (
+        <div key={r.id} className="border-t border-zinc-100 pt-2 space-y-1.5">
+          <div className="flex items-center gap-2 text-xs"><span className="text-amber-500">{'★'.repeat(Math.min(5, Math.max(1, Number(r.stars) || 5)))}</span><span className="text-zinc-500" dir="ltr">{String(r.name || '').slice(0, 20)}</span></div>
+          {r.text && <p className="text-[13px] text-zinc-800" dir="auto">{String(r.text).slice(0, 400)}</p>}
+          {/^data:image\/jpeg;base64,/.test(r.photo || '') && <img src={r.photo} alt="" loading="lazy" className="w-32 h-32 object-cover rounded-xl" />}
+        </div>
+      ))}
+    </section>
+  );
+}
+
+// كتابة تقييم مع صورة ← نقاط
+function shrinkPhoto(file, max = 900) {
+  return new Promise((ok, bad) => {
+    const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      let q = 0.75; let out = c.toDataURL('image/jpeg', q);
+      while (out.length > 380_000 && q > 0.35) { q -= 0.1; out = c.toDataURL('image/jpeg', q); }
+      URL.revokeObjectURL(img.src); ok(out);
+    };
+    img.onerror = () => bad(new Error('img'));
+    img.src = URL.createObjectURL(file);
+  });
+}
+function ReviewSheet({ order, item, onClose, onDone }) {
+  const { t, lang, showToast } = useApp();
+  const [stars, setStars] = useState(5);
+  const [text, setText] = useState('');
+  const [photo, setPhoto] = useState('');
+  const [busy, setBusy] = useState(false);
+  const pick = async (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (!f) return; try { setPhoto(await shrinkPhoto(f)); } catch { showToast(t('rv.photoFail')); } };
+  const send = async () => {
+    if (busy || (!photo && text.trim().length < 10)) return;
+    setBusy(true);
+    try {
+      const r = await fetch(`${API_URL}/review`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ number: order.number, email: order.email, itemId: item.id, stars, text: text.slice(0, 400), photo, lang }) });
+      const d = await r.json().catch(() => ({}));
+      if (d.points && typeof d.points.s === 'string') { store.set('mm.points', [...(store.get('mm.points', []) || []), d.points].slice(-60)); showToast(t('rv.thanks', { n: d.points.p })); onDone(); return; }
+      showToast(t(d.error === 'too early' ? 'rv.tooEarly' : d.error === 'done' ? 'rv.already' : 'rv.fail'));
+      if (d.error === 'done') onDone();
+    } catch { showToast(t('rv.fail')); } finally { setBusy(false); }
+  };
+  // portal: الصفحة بتتحرك (fadeIn) فـ "fixed" جوّاها بيضيع تحت — بنرسم الورقة على مستوى الصفحة كلها
+  return createPortal(
+    <div className="fixed inset-0 z-[95] bg-black/50 flex items-end" onClick={onClose} data-review-sheet>
+      <div className="w-full bg-white rounded-t-3xl p-4 space-y-3" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-between"><h3 className="text-base font-black text-zinc-900">{t('rv.write')}</h3><button onClick={onClose} aria-label={t('search.clear')}><X className="w-5 h-5 text-zinc-500" /></button></div>
+        <p className="text-xs text-zinc-600 line-clamp-2" dir="auto">{item.name}</p>
+        <div className="flex gap-1" dir="ltr">{[1, 2, 3, 4, 5].map((n) => <button key={n} onClick={() => setStars(n)} className={`text-3xl ${n <= stars ? 'text-amber-400' : 'text-zinc-300'}`} aria-label={`${n}`}>★</button>)}</div>
+        <textarea value={text} onChange={(e) => setText(e.target.value.slice(0, 400))} rows={3} dir="auto" placeholder={t('rv.placeholder')} className="w-full rounded-xl border border-zinc-200 p-3 text-sm outline-none focus:border-orange-400" />
+        <label className="flex items-center gap-3 rounded-xl border-2 border-dashed border-orange-300 bg-orange-50 p-3 cursor-pointer">
+          {photo ? <img src={photo} alt="" className="w-16 h-16 rounded-lg object-cover" /> : <Camera className="w-8 h-8 text-orange-600" />}
+          <span className="flex-1"><span className="block text-sm font-black text-orange-700">{t(photo ? 'rv.photoOk' : 'rv.addPhoto')}</span><span className="block text-[11px] text-orange-800/80">{t('rv.photoBonus')}</span></span>
+          <input type="file" accept="image/*" className="hidden" onChange={pick} />
+        </label>
+        <button onClick={send} disabled={busy || (!photo && text.trim().length < 10)} className="w-full py-3 rounded-full bg-gradient-to-r from-orange-600 to-rose-600 text-white font-black text-sm disabled:opacity-50">{busy ? <Loader2 className="w-4 h-4 animate-spin mx-auto" /> : t('rv.send', { n: photo ? 100 : 20 })}</button>
+        <p className="text-[10px] text-zinc-400 text-center">{t('rv.note')}</p>
+      </div>
+    </div>,
+    document.body
+  );
+}
+
 function MyOrdersTab() {
-  const { t, myOrders, fmtPrice, fmtDate } = useApp();
+  const { t, myOrders, setMyOrders, fmtPrice, fmtDate } = useApp();
+  const [rate, setRate] = useState(null); // {order, item}
+  const canRate = (o) => ['shipped', 'delivered'].includes(o.status) || (o.status === 'ordered' && Date.now() - Date.parse(o.date || 0) > 7 * 86400_000);
   return (
     <div className="p-3 space-y-3 animate-fadeIn">
       <h2 className="text-xl font-black text-zinc-900 flex items-center gap-2"><Package className="w-5 h-5 text-orange-700" />{t('acct.orders')}</h2>
@@ -3283,9 +3381,17 @@ function MyOrdersTab() {
             </div>
             <p className="text-xs text-zinc-500">{fmtDate(o.date)} · {fmtPrice(o.total, 'ILS')}</p>
             {o.tracking && <p className="text-xs text-zinc-700" dir="auto">{t('acct.tracking', { code: o.tracking })}</p>}
+            {SHOP_LIVE && o.email && canRate(o) && (o.items || []).map((it) => (
+              <div key={it.id} className="flex items-center gap-2 pt-1">
+                <span className="flex-1 text-[11px] text-zinc-600 truncate" dir="auto">{it.name}</span>
+                {o.reviewed?.[it.id] ? <span className="text-[11px] font-bold text-emerald-700">✓ {t('rv.doneShort')}</span>
+                  : <button onClick={() => setRate({ order: o, item: it })} className="shrink-0 px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 text-[11px] font-black" data-rate>⭐ {t('rv.cta')}</button>}
+              </div>
+            ))}
           </div>
         );
       })}
+      {rate && <ReviewSheet order={rate.order} item={rate.item} onClose={() => setRate(null)} onDone={() => { setMyOrders((l) => l.map((o) => (o.number === rate.order.number ? { ...o, reviewed: { ...(o.reviewed || {}), [rate.item.id]: true } } : o))); setRate(null); }} />}
       <div className="-mx-3"><MoreToLove /></div>
     </div>
   );
@@ -4167,7 +4273,8 @@ export default function App() {
         if (rewards.length) addCoupons(rewards);
         if (d.points && typeof d.points.s === 'string') store.set('mm.points', [...(store.get('mm.points', []) || []), d.points].slice(-60));
         setOrderDone({ number, rewards: rewards.map((c) => c.prize), points: Number(d.points?.p) || 0 });
-        setMyOrders((list) => [{ number, status: d.status, date: new Date().toISOString(), total: Number(d.total) || 0, email: store.get('mm.address', {})?.email || '' }, ...list.filter((o) => o.number !== number)].slice(0, 50));
+        const items = (Array.isArray(d.items) ? d.items : []).filter((i) => i && typeof i.id === 'string').slice(0, 20).map((i) => ({ id: i.id.slice(0, 40), name: String(i.name || '').slice(0, 120) }));
+        setMyOrders((list) => [{ number, status: d.status, date: new Date().toISOString(), total: Number(d.total) || 0, email: store.get('mm.address', {})?.email || '', items }, ...list.filter((o) => o.number !== number)].slice(0, 50));
         setBoxItems([]); setQtyMap({});
         const paying = store.get('mm.paying', null);
         if (paying?.coupon) dropCoupon(paying.coupon);
@@ -4366,7 +4473,7 @@ export default function App() {
     }, 900);
     return () => clearTimeout(id);
   }, [queryInput, searchOpen, lang, category, shipTo]);
-  const ctx = { runSearch, t, lang, dir, BackIcon, fmtNum, fmtPrice, fmtDate, catalog, products, isDemo, nameOf, category, setCategory, favorites, favItems, setLang, toggleFavorite, buy, openProduct, go, fileRef, uploadedImage, message, setMessage, shownMessage, visible, setSelected, showToast, query, canInstall, install, currency, setCurrency, availableCurrencies, boxItems, inBox, toggleBox, removeFromBox, clearBox, addManyToBox, advisorWho, setAdvisorWho, qtyOf, setQty, addToCart, orderDone, history, clearHistory, myOrders , coupon, saveCoupon, setPrizeOpen, shipTo, setShipTo, profileName, setProfileName, loadNextPart, moreParts, cartProfit, notes, setNotes, unread, wallet, addCoupons, pickCoupon, gift, setGift };
+  const ctx = { runSearch, t, lang, dir, BackIcon, fmtNum, fmtPrice, fmtDate, catalog, products, isDemo, nameOf, category, setCategory, favorites, favItems, setLang, toggleFavorite, buy, openProduct, go, fileRef, uploadedImage, message, setMessage, shownMessage, visible, setSelected, showToast, query, canInstall, install, currency, setCurrency, availableCurrencies, boxItems, inBox, toggleBox, removeFromBox, clearBox, addManyToBox, advisorWho, setAdvisorWho, qtyOf, setQty, addToCart, orderDone, history, clearHistory, myOrders, setMyOrders, coupon, saveCoupon, setPrizeOpen, shipTo, setShipTo, profileName, setProfileName, loadNextPart, moreParts, cartProfit, notes, setNotes, unread, wallet, addCoupons, pickCoupon, gift, setGift };
 
   const navItems = [
     { id: 'store', icon: Home },

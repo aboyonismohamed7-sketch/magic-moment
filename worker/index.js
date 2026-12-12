@@ -108,6 +108,21 @@ function mapProduct(it, category, lang) {
   };
 }
 
+// البحث بالمعنى بكتالوج لومي (Vectorize + bge-m3): بيفهم أي لغة، وبدون إكسسوارات بدل الشي نفسه
+async function semanticHits(env, q, words, lang, allowed, k = 24) {
+  if (!env.VEC || !env.AI || !q) return [];
+  try {
+    const er = await within(env.AI.run('@cf/baai/bge-m3', { text: [q] }), 600, null);
+    const v = er?.data?.[0];
+    if (!Array.isArray(v)) return [];
+    const res = await within(env.VEC.query(v, { topK: k }), 500, null);
+    const cat = await shopCatalog({ ...env, SITE_URL: env.SITE_URL || `${allowed}/magic-moment/` });
+    const near = (res?.matches || []).filter((m) => m.score >= 0.55).map((m) => cat.get(String(m.id))).filter((p) => p && isFamilySafeProduct(p));
+    const main = near.filter((p) => !isAccessoryFor(p.names?.en || '', words) && !isAccessoryFor(p.names?.[lang] || '', q));
+    return main.length >= Math.min(3, Math.ceil(near.length / 3)) ? main : near;
+  } catch { return []; }
+}
+
 // أقصى عدد طلبات ذكاء باليوم (لكل منطقة) — بيحمي الفاتورة من أي مفاجأة
 const AI_DAILY_CAP = 4000;
 
@@ -218,7 +233,7 @@ export default {
     }
 
     // المتجر: الطلبيات والدفع
-    if (['/spin', '/checkout', '/capture', '/order-status', '/checkin', '/checkin/claim', '/ref/me', '/ref/welcome', '/points/redeem', '/contact'].includes(url.pathname) || url.pathname.startsWith('/admin/')) {
+    if (['/spin', '/checkout', '/capture', '/order-status', '/checkin', '/checkin/claim', '/ref/me', '/ref/welcome', '/points/redeem', '/contact', '/review', '/reviews'].includes(url.pathname) || url.pathname.startsWith('/admin/')) {
       if (request.method === 'POST' && Number(request.headers.get('Content-Length') || 0) > 20_000) return json({ error: 'too big' }, 413, corsOrigin);
       try {
         return await handleShop(request, { ...env, SITE_URL: env.SITE_URL || `${allowed}/magic-moment/` }, url.pathname, (body, status = 200) => json(body, status, corsOrigin, { 'Cache-Control': 'no-store' }));
@@ -250,6 +265,17 @@ export default {
     if (url.pathname === '/storefront') {
       const sf = env.ORDERS ? (await env.ORDERS.get('storefront', { type: 'json', cacheTtl: 60 }).catch(() => null)) || {} : {};
       return json({ live: sf.live?.on ? sf.live : null }, 200, corsOrigin, { 'Cache-Control': 'public, max-age=60' });
+    }
+    // نتايج فورية ذكية (أقل من ثانية) من كتالوج لومي، بتبيّن للزبون وعلي إكسبريس لسّا عم يحمّل
+    if (url.pathname === '/instant') {
+      const q = (url.searchParams.get('q') || '').replace(/[<>`{}]/g, ' ').trim().slice(0, 80);
+      const ilang = Object.prototype.hasOwnProperty.call(LANGUAGES, url.searchParams.get('lang')) ? url.searchParams.get('lang') : 'en';
+      if (q.length < 2) return json({ products: [] }, 200, corsOrigin);
+      if (await bump(`inst:${ip.slice(0, 64)}:${hourKey()}`, 3700) > 400) return json({ products: [] }, 200, corsOrigin);
+      await within(loadLearned(env), 150, null);
+      const words = quickEnglish(q).words || q;
+      const list = (await semanticHits(env, q, words, ilang, allowed, 20)).slice(0, 12);
+      return json({ products: list }, 200, corsOrigin, { 'Cache-Control': 'public, max-age=3600' });
     }
     // تحدّي "خلّي الذكاء يختار"
     if (url.pathname === '/ai-pick') {
@@ -348,6 +374,7 @@ export default {
       const rawWords = q ? (smartWords || (quick.complete ? quick.words : await within(toEnglish(env, q), 800, quick.words || q))) : '';
       // كميات ومواصفات تعبئة ("1pcs-5pcs", "10 pcs", "set of 3") بتخرب البحث — بنشيلها
       let words = rawWords.replace(/\b\d+\s*(pcs|pc)?\s*-\s*\d+\s*(pcs|pc)\b/gi, ' ').replace(/\b\d+\s*(pcs|pc|pieces?|packs?|sets?)\b/gi, ' ').replace(/\b(set|pack) of \d+\b/gi, ' ').replace(/\s+/g, ' ').trim() || rawWords;
+      const semP = q && page === 1 && !sortParam ? semanticHits(env, q, words, lang, allowed) : null;
       // بدون الذكاء (خلص الحد اليومي) الترجمة أضعف: بنخزّن النتيجة 5 دقايق بس، عشان أول ما يرجع الذكاء تتحسّن
       // CJ بيشتغل بالتوازي مع علي إكسبريس (مش وراه) — أسرع، ومحدود بـ3.5 ثواني
       const cjP = q && dropship && hasCJ(env) && page <= 300
@@ -397,21 +424,12 @@ export default {
           : await callApi(env, 'aliexpress.affiliate.hotproduct.query', { ...common, keywords: kw });
       }
       let products = items.map((it) => mapProduct(it, category, lang)).filter((p) => p.link && p.images.length && isFamilySafeProduct(p));
-      // البحث بالمعنى: أول صفحة بتبلّش بمنتجات من كتالوج لومي اللي معناها قريب من طلب الزبون (بأي لغة)
-      if (q && page === 1 && env.VEC && env.AI && !sortParam) {
-        try {
-          const er = await within(env.AI.run('@cf/baai/bge-m3', { text: [q] }), 600, null);
-          const v = er?.data?.[0];
-          if (Array.isArray(v)) {
-            const res = await within(env.VEC.query(v, { topK: 24 }), 500, null);
-            const cat = await shopCatalog({ ...env, SITE_URL: env.SITE_URL || `${allowed}/magic-moment/` });
-            const seen = new Set(products.map((p) => String(p.id)));
-            const near = (res?.matches || []).filter((m) => m.score >= 0.55).map((m) => cat.get(String(m.id))).filter((p) => p && !seen.has(String(p.id)) && isFamilySafeProduct(p));
-            const mainHits = near.filter((p) => !isAccessoryFor(p.names?.en || '', words) && !isAccessoryFor(p.names?.[lang] || '', q));
-            const best = (mainHits.length >= Math.min(3, Math.ceil(near.length / 3)) ? mainHits : near).slice(0, 8);
-            if (best.length) products = [...best, ...products];
-          }
-        } catch { /* بنكمّل بدون */ }
+      // البحث بالمعنى: أول صفحة بتبلّش بمنتجات من كتالوج لومي اللي معناها قريب من طلب الزبون (بأي لغة) — بلّش بالتوازي مع علي إكسبريس
+      if (semP) {
+        const best = await semP;
+        const seen = new Set(products.map((p) => String(p.id)));
+        const add = best.filter((p) => !seen.has(String(p.id))).slice(0, 8);
+        if (add.length) products = [...add, ...products];
       }
       // تصفح أو ترتيب "الأكثر مبيعاً": المنتجات الضعيفة (مبيعات قليلة) بتنزل لتحت أو بتنشال
       if (!q || sortParam === 'orders,desc') {

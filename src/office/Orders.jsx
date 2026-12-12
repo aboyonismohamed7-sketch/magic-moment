@@ -419,3 +419,37 @@ export function StorefrontPanel({ t, pin = '' }) {
     </div>
   );
 }
+
+// =====================================================================
+// تقييمات الزباين: كل تقييم (مع صورة) بيستنى موافقتك قبل ما يبيّن بصفحة المنتج
+// =====================================================================
+export function ReviewsPanel({ t, pin = '' }) {
+  const [token, setToken] = useState('');
+  const [list, setList] = useState(null);
+  const [busy, setBusy] = useState('');
+  const api = (path, body) => fetch(`${API_URL}${path}`, { method: body ? 'POST' : 'GET', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined }).then((r) => r.json().then((d) => (r.ok ? d : Promise.reject(d))));
+  useEffect(() => { if (pin && API_URL) tokenFromPin(pin).then(setToken); }, [pin]);
+  const load = () => api('/admin/reviews').then((d) => setList(Array.isArray(d.reviews) ? d.reviews : [])).catch(() => setList([]));
+  useEffect(() => { if (token) load(); }, [token]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!API_URL || !pin) return null;
+  const decide = async (id, approve) => { setBusy(id); try { await api('/admin/reviews', { id, approve }); setList((l) => l.filter((r) => r.id !== id)); } catch { /* */ } finally { setBusy(''); } };
+  return (
+    <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-3 space-y-3 mt-4" data-reviews-panel>
+      <p className="text-sm font-black text-amber-100">⭐ {t('rvo.title')} {list?.length ? <span className="ms-1 px-2 py-0.5 rounded-full bg-amber-500 text-black text-[10px]">{list.length}</span> : null}</p>
+      <p className="text-xs text-amber-50/80">{t('rvo.why')}</p>
+      {list && !list.length && <p className="text-xs text-zinc-400">{t('rvo.none')}</p>}
+      {(list || []).map((r) => (
+        <div key={r.id} className="rounded-xl bg-black/40 p-3 space-y-2">
+          <div className="flex items-center justify-between text-xs"><span className="text-amber-300">{'★'.repeat(r.stars || 5)}</span><bdi dir="ltr" className="text-zinc-400">{r.number}</bdi></div>
+          <p className="text-[11px] text-zinc-400 truncate" dir="auto">{r.product}</p>
+          {r.text && <p className="text-sm text-zinc-100" dir="auto">{r.text}</p>}
+          {/^data:image\/jpeg;base64,/.test(r.photo || '') && <img src={r.photo} alt="" className="w-40 h-40 object-cover rounded-xl" />}
+          <div className="flex gap-2">
+            <button onClick={() => decide(r.id, true)} disabled={busy === r.id} className="flex-1 py-2 rounded-xl bg-emerald-500 text-black text-xs font-black disabled:opacity-50">{t('rvo.approve')}</button>
+            <button onClick={() => decide(r.id, false)} disabled={busy === r.id} className="px-3 py-2 rounded-xl border border-rose-400/50 text-rose-200 text-xs font-black disabled:opacity-50">{t('rvo.reject')}</button>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}

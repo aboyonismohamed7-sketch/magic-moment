@@ -223,6 +223,14 @@ const C = [
     ["لين", "أمينة مكتبة السوشيال", "كل 6 ساعات بتحفظ تشكيلة السوشيال الجديدة (ريلز، كاروسيل، كابشن) بالمكتبة، فبيضل عندك محتوى كثير جاهز للنشر بأي وقت.", "أحفظ منشورات اليوم..."],
     ["לין", "ספרנית הסושיאל", "כל 6 שעות שומרת את סט הסושיאל החדש (רילס, קרוסלות, כיתובים) בספרייה, כך שתמיד יש הרבה תוכן מוכן לפרסום.", "שומרת את הפוסטים של היום..."],
     ["Leen", "Social librarian", "Every 6 hours saves the new social set (reels, carousels, captions) to the library, so there is always plenty of ready-to-post content.", "Saving today's posts..."]],
+  ["reviewRewarder", 'customers', true, ["#D97706", "#1A1A1A", "#E8B48A"],
+    ["رهف", "موظفة التقييمات الحقيقية", "الزبون اللي وصلته الطلبية بيكتب تقييم مع صورة وبياخد 100 نقطة. هي بتجمّع التقييمات وبتحطها قدامك بالمكتب توافق عليها، وبعدها بتبيّن بصفحة المنتج.", "أجمّع تقييمات الزباين..."],
+    ["רהף", "עובדת הביקורות האמיתיות", "לקוח שקיבל הזמנה כותב ביקורת עם תמונה ומקבל 100 נקודות. היא אוספת אותן למשרד לאישורך, ואז הן מופיעות בדף המוצר.", "אוספת ביקורות לקוחות..."],
+    ["Rahaf", "Real reviews keeper", "A shopper who received their order writes a review with a photo and gets 100 points. She collects them for your approval in the office, then they show on the product page.", "Collecting shopper reviews..."]],
+  ["sellerOutreach", 'marketing', true, ["#0EA5E9", "#151515", "#C98E62"],
+    ["نسرين", "موظفة التواصل مع البائعين", "كل يوم بتجهّزلك أكثر 8 منتجات مبيعاً مع رسالة جاهزة بالإنجليزي والصيني تطلب فيها من البائع صور وفيديو حقيقي — إنت بس بتلصقها بشات البائع.", "أجهّز رسائل للبائعين..."],
+    ["נסרין", "קשר עם מוכרים", "כל יום מכינה לך את 8 המוצרים הנמכרים ביותר עם הודעה מוכנה באנגלית ובסינית שמבקשת מהמוכר תמונות וסרטון אמיתיים — אתה רק מדביק בצ׳אט המוכר.", "מכינה הודעות למוכרים..."],
+    ["Nisreen", "Seller outreach", "Every day prepares the 8 best-selling products with a ready English + Chinese message asking the seller for real photos and video — you just paste it in the seller chat.", "Preparing seller messages..."]],
   // ---------- استوديو السوشيال (بالإنجليزي للعالم): pipeline/social.mjs ----------
   ['creativeDirector', 'marketing', true, ['#F43F5E', '#1A1A1A', '#E8B48A'],
     ['ريم', 'المديرة الإبداعية', 'تختار كل يوم تشكيلة المنتجات للمنشورات: الأكثر مبيعاً، تحت 10$، وعرض اليوم.', 'أختار منتجات منشورات اليوم...'],
@@ -251,6 +259,8 @@ export const CREW_DEPARTMENTS = ['marketing', 'customers', 'ops'];
 
 const LOGS = {
   ar: {
+    "log.crew.reviews": "جاهزة: كل زبون وصلته طلبيته بيقدر يقيّم مع صورة وياخد 100 نقطة — التقييمات بتستنى موافقتك بالمكتب ← الطلبيات",
+    "log.crew.sellers": "جهّزت {count} منتجات للتواصل مع البائعين — شوف المكتب ← سوشيال",
     "log.lib.saved": "حفظت {added} تشكيلة جديدة — بالمكتبة هلأ {sets} تشكيلة: {reels} ريل و{carousels} كاروسيل جاهزين 📚",
     "log.lib.off": "مفتاح GitHub مش موجود — ما قدرت أحفظ",
     "log.bundle.made": "ركّبت {count} باقات جاهزة: {names} — وطلبت {missing} قطع ناقصة من الصيّاد 🎁",
@@ -346,6 +356,8 @@ const LOGS = {
     'log.crew.report': 'ملخص اليوم: {done} من {total} موظفين أنهوا شغلهم'
   },
   he: {
+    "log.crew.reviews": "מוכנה: כל לקוח שקיבל הזמנה יכול לדרג עם תמונה ולקבל 100 נקודות — הביקורות ממתינות לאישורך במשרד ← הזמנות",
+    "log.crew.sellers": "הכנתי {count} מוצרים לפנייה למוכרים — במשרד ← סושיאל",
     "log.lib.saved": "שמרתי {added} סט חדש — בספרייה עכשיו {sets} סטים: {reels} רילס ו-{carousels} קרוסלות מוכנים 📚",
     "log.lib.off": "אין מפתח GitHub — לא נשמר",
     "log.bundle.made": "הרכבתי {count} מארזים: {names} — וביקשתי {missing} פריטים חסרים מהצייד 🎁",
@@ -441,6 +453,8 @@ const LOGS = {
     'log.crew.report': 'סיכום היום: {done} מתוך {total} עובדים סיימו את העבודה'
   },
   en: {
+    "log.crew.reviews": "Ready: every shopper who received an order can review with a photo for 100 points — reviews wait for your approval in Office → Orders",
+    "log.crew.sellers": "Prepared {count} products for seller outreach — see Office → Social",
     "log.lib.saved": "Saved {added} new set — the library now has {sets} sets: {reels} reels and {carousels} carousels ready 📚",
     "log.lib.off": "No GitHub key — could not save",
     "log.bundle.made": "Built {count} bundles: {names} — asked the scout for {missing} missing pieces 🎁",

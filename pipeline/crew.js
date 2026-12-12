@@ -185,6 +185,8 @@ async function main() {
     return { count: sz ? 1 : 0 };
   });
   await job('supportAgent', (me) => { me.log('crew.support'); return { count: 1 }; });
+  await job('reviewRewarder', (me) => { me.log('crew.reviews'); return { count: 1 }; });
+  await job('sellerOutreach', (me) => { const n = Math.min(8, list.filter((p) => /^\d{6,}$/.test(String(p.id))).length); me.log('crew.sellers', { count: n }); return { count: n }; });
   await job('liveHost', (me) => { me.log('crew.live'); return { count: 1 }; });
   await job('aiChallengeHost', (me) => { me.log('crew.aiChallenge'); return { count: 1 }; });
   await job('reviewArmy', (me) => {

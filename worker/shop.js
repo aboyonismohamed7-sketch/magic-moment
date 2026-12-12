@@ -259,6 +259,51 @@ export async function handleShop(request, env, path, reply) {
     return reply({ coupons, rest });
   }
 
+  // ---------- تقييم حقيقي مع صورة ← نقاط (بس لزبون اشترى فعلاً، تقييم واحد لكل منتج بالطلبية) ----------
+  // التقييم بيستنّى موافقة صاحب المتجر بالمكتب قبل ما يبيّن بالتطبيق
+  if (path === '/review' && request.method === 'POST') {
+    if (!strongToken(env)) return reply({ error: 'unavailable' }, 503);
+    if (await bump(`rev:${ipOf(request)}:${dayKey()}`, 86400) > 15) return reply({ error: 'too many' }, 429);
+    if (Number(request.headers.get('Content-Length') || 0) > 450_000) return reply({ error: 'too big' }, 413);
+    const b = await request.json().catch(() => null) || {};
+    const number = clean(b.number, 40);
+    const email = clean(b.email, 120).toLowerCase();
+    const itemId = clean(b.itemId, 40);
+    const order = number && JSON.parse(await env.ORDERS.get(`order:${number}`) || 'null');
+    if (!order || !email || order.customer?.email?.toLowerCase() !== email) { await new Promise((r) => setTimeout(r, 400)); return reply({ error: 'not found' }, 404); }
+    const item = (order.items || []).find((i) => !i.gift && i.id === itemId);
+    if (!item) return reply({ error: 'item' }, 400);
+    const paidDays = (Date.now() - Date.parse(order.paidAt || order.createdAt || 0)) / 86400_000;
+    if (!['shipped', 'delivered'].includes(order.status) && !(order.status === 'ordered' && paidDays >= 7)) return reply({ error: 'too early' }, 400);
+    const key = `review:${number}:${itemId}`;
+    if (await env.ORDERS.get(key)) return reply({ error: 'done' }, 409);
+    const stars = Math.min(5, Math.max(1, parseInt(b.stars, 10) || 5));
+    const text = String(b.text || '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 400);
+    // صورة: JPEG صغيرة (التلفون بيصغّرها قبل الإرسال)
+    let photo = '';
+    if (typeof b.photo === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(b.photo) && b.photo.length < 400_000) photo = b.photo;
+    if (!photo && text.length < 10) return reply({ error: 'empty' }, 400);
+    const id = `${number}-${itemId}`.replace(/[^A-Za-z0-9-]/g, '').slice(0, 80);
+    const name = clean(String(order.customer?.name || '').split(/\s+/)[0], 20);
+    const rev = { id, number, itemId, product: clean(item.name, 120), stars, text, name: name ? `${name.slice(0, 1)}${'*'.repeat(Math.max(2, name.length - 1))}` : '', lang: clean(b.lang, 5), at: new Date().toISOString(), hasPhoto: Boolean(photo), status: 'pending' };
+    await env.ORDERS.put(key, JSON.stringify(rev), { expirationTtl: 60 * 60 * 24 * 800 });
+    if (photo) await env.ORDERS.put(`rphoto:${id}`, photo, { expirationTtl: 60 * 60 * 24 * 800 });
+    await env.ORDERS.put(`rpending:${id}`, number, { expirationTtl: 60 * 60 * 24 * 60 });
+    // المكافأة: تقييم مع صورة = 100 نقطة، تقييم بالكلام بس = 20 نقطة (200 نقطة = كوبون 10₪)
+    const pts = photo ? 100 : 20;
+    const rn = `rv-${id}`.slice(0, 40);
+    await notifyOwner(env, { title: '⭐ تقييم جديد بيستنى موافقتك', message: `${'⭐'.repeat(stars)} ${rev.product.slice(0, 60)}${photo ? ' 📷' : ''}`, priority: 3, tags: ['star'] }).catch(() => {});
+    return reply({ ok: true, points: { n: rn, p: pts, s: await sign(env, `pts:${rn}:${pts}`, 16) } });
+  }
+  // التقييمات المنشورة لمنتج (للتطبيق)
+  if (path === '/reviews' && request.method === 'GET') {
+    const pid = clean(new URL(request.url).searchParams.get('pid'), 40).replace(/[^A-Za-z0-9-]/g, '');
+    if (!pid) return reply({ reviews: [] });
+    const list = await env.ORDERS.list({ prefix: `rpub:${pid}:`, limit: 20 });
+    const reviews = (await Promise.all(list.keys.map((k) => env.ORDERS.get(k.name, 'json')))).filter(Boolean);
+    return reply({ reviews });
+  }
+
   // ---------- الزبون: رسالة لصاحب المتجر (سؤال، إرجاع، حذف بيانات) ----------
   if (path === '/contact' && request.method === 'POST') {
     if (await bump(`contact:${ipOf(request)}:${dayKey()}`, 86400) > 5) return reply({ error: 'too many' }, 429);
@@ -472,7 +517,7 @@ export async function handleShop(request, env, path, reply) {
       const pts = Math.floor(order.total * POINTS.perShekel);
       if (pts > 0) rewards.points = { n: number, p: pts, s: await sign(env, `pts:${number}:${pts}`, 16) };
     } catch { /* المكافآت مش ضرورية للطلبية */ }
-    return reply({ number, status: 'paid', total: order.total, ...rewards });
+    return reply({ number, status: 'paid', total: order.total, items: order.items.filter((i) => !i.gift).map((i) => ({ id: i.id, name: i.name })).slice(0, 20), ...rewards });
   }
 
   // ---------- الزبون: حالة طلبيته (لازم رقم الطلبية + نفس الإيميل) ----------
@@ -630,6 +675,35 @@ export async function handleShop(request, env, path, reply) {
         await env.VEC.upsert(part.map((p, i) => ({ id: String(p.id), values: vecs[i], metadata: { c: p.category || '' } })).filter((v) => Array.isArray(v.values)));
       }
       return reply({ ok: true, done: from + part.length, total: all.length, next: from + part.length < all.length ? from + part.length : null });
+    }
+
+    // تقييمات الزباين: بتستنى موافقتك (بتشوف الصورة والكلام)، وبعد الموافقة بتبيّن بصفحة المنتج
+    if (path === '/admin/reviews' && request.method === 'GET') {
+      const list = await env.ORDERS.list({ prefix: 'rpending:', limit: 50 });
+      const out = [];
+      for (const k of list.keys) {
+        const id = k.name.slice(9); const number = await env.ORDERS.get(k.name);
+        const rev = await env.ORDERS.get(`review:${number}:${id.slice(number.length + 1)}`, 'json');
+        if (rev?.status === 'pending') out.push({ ...rev, photo: rev.hasPhoto ? await env.ORDERS.get(`rphoto:${id}`) : '' });
+      }
+      return reply({ reviews: out });
+    }
+    if (path === '/admin/reviews' && request.method === 'POST') {
+      const b = await request.json().catch(() => null) || {};
+      const id = clean(b.id, 80).replace(/[^A-Za-z0-9-]/g, '');
+      const number = await env.ORDERS.get(`rpending:${id}`);
+      if (!number) return reply({ error: 'not found' }, 404);
+      const key = `review:${number}:${id.slice(number.length + 1)}`;
+      const rev = await env.ORDERS.get(key, 'json');
+      if (!rev) return reply({ error: 'not found' }, 404);
+      rev.status = b.approve ? 'approved' : 'rejected';
+      await env.ORDERS.put(key, JSON.stringify(rev), { expirationTtl: 60 * 60 * 24 * 800 });
+      await env.ORDERS.delete(`rpending:${id}`);
+      if (b.approve) {
+        const photo = rev.hasPhoto ? await env.ORDERS.get(`rphoto:${id}`) : '';
+        await env.ORDERS.put(`rpub:${rev.itemId}:${id}`, JSON.stringify({ id, stars: rev.stars, text: rev.text, name: rev.name, at: rev.at, lang: rev.lang, photo: photo || '' }));
+      }
+      return reply({ ok: true, status: rev.status });
     }
 
     // العقل الذكي بالمكتب: شات مع صاحب المتجر عن أي إشي، مع أرقام لومي الحقيقية

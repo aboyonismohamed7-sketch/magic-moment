@@ -23,6 +23,9 @@ const srv=http.createServer((req,res)=>{
     if(u.pathname==='/ref/me'){res.end(JSON.stringify({code:'ABCDEFGH123456',earned:1,ready:0,coupons:[]}));return;}
     if(u.pathname==='/ref/welcome'){res.end(JSON.stringify(tok('ref')));return;}
     if(u.pathname==='/gift-ideas'){res.end(JSON.stringify({ideas:[{label:'ديناصورات',query:'dinosaur toy'},{label:'رسم',query:'kids drawing set'},{label:'علوم',query:'kids science kit'}]}));return;}
+    if(u.pathname==='/review'){let n=0;req.on('data',c=>n+=c.length);req.on('end',()=>{console.error('review',n);res.end(JSON.stringify({ok:true,points:{n:'rv-x',p:100,s:'abc'}}));});return;}
+    if(u.pathname==='/instant'){res.end(JSON.stringify({products:[]}));return;}
+    if(u.pathname==='/reviews'){res.end(JSON.stringify({reviews:[]}));return;}
     if(u.pathname==='/storefront'){res.end(JSON.stringify({whatsapp:'972541234567',live:{on:true,url:'https://www.youtube.com/watch?v=abcdefghijk',title:'عروض مباشر',items:[]}}));return;}
     if(u.pathname==='/support-chat'){let b='';req.on('data',c=>b+=c);req.on('end',()=>{res.end(JSON.stringify({reply:'أهلين! الشحن مجاني وبياخد 7-22 يوم عمل.',search:'',human:true}));});return;}
     if(u.pathname==='/ai-pick'){res.end(JSON.stringify({title:'غرفة نوم الأحلام',budget:300,items:[{label:'مخدة',query:'pillow',max:60},{label:'لمبة',query:'lamp',max:80},{label:'سجادة',query:'rug',max:120}]}));return;}

@@ -3,7 +3,7 @@ import {
   Building2, FileText, BarChart3, Settings, Play, Pause, Lock, LogOut, Globe, Check, Clock,
   AlertTriangle, Smartphone, Download, ExternalLink, Sparkles, Crown, MessageCircle, Send, Package, Clapperboard, Copy, ShoppingBag, Wallet } from 'lucide-react';
 import { LANGS } from '../i18n.js';
-import Orders, { CjPanel, StorefrontPanel, tokenFromPin } from './Orders.jsx';
+import Orders, { CjPanel, StorefrontPanel, tokenFromPin, ReviewsPanel } from './Orders.jsx';
 // المكتب ثلاثي الأبعاد بينزل بس لما تفتحه (مكتبة three كبيرة)
 const Office3D = React.lazy(() => import('./Office3D.jsx'));
 // المكتب إلك إنت، فبيضل بالعربي والعبري والإنجليزي
@@ -451,6 +451,27 @@ export function AePanel({ t, status, fmtDate }) {
 // استوديو السوشيال: منشورات اليوم (ريلز + كاروسيل + كابشن) ورابط الكتالوج
 // =====================================================================
 const SOCIAL_BASE = '../social/';
+// 📸 اطلب من البائع: صور وفيديو حقيقي لأكثر المنتجات مبيعاً (علي إكسبريس ما بيسمح يتبعتلهم أوتوماتيك — إنت بتبعت الرسالة الجاهزة من شات البائع)
+const SELLER_MSG = 'Hello! I sell this product in my online store in Israel and my customers love it. Could you please send me real photos and a short video of it (unboxing or in use)? It will help us sell many more of your item. Thank you so much!\n\n您好！我在以色列的网店销售这款产品，顾客很喜欢。能否请您发给我这款产品的实拍照片和一段短视频（开箱或使用中）？这会帮助我们卖出更多您的产品。非常感谢！';
+function SellerAsk({ t, products, lang }) {
+  const top = [...products].filter((p) => /^\d{6,}$/.test(String(p.id))).sort((a, b) => (b.sales || 0) - (a.sales || 0)).slice(0, 8);
+  if (!top.length) return null;
+  return (
+    <div className="rounded-2xl border border-sky-500/30 bg-sky-500/10 p-3 space-y-2" data-seller-ask>
+      <p className="text-sm font-black text-sky-100">📸 {t('sa.title')}</p>
+      <p className="text-xs text-sky-50/80">{t('sa.why')}</p>
+      <div className="flex items-center justify-between"><span className="text-xs font-bold text-zinc-300">{t('sa.msg')}</span><CopyBtn t={t} text={SELLER_MSG} /></div>
+      {top.map((p) => (
+        <a key={p.id} href={`https://www.aliexpress.com/item/${p.id}.html`} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 rounded-xl bg-black/30 p-2">
+          {p.images?.[0] && <img src={p.images[0]} alt="" className="w-10 h-10 rounded-lg object-cover" loading="lazy" />}
+          <span className="flex-1 min-w-0 text-[11px] text-zinc-200 truncate" dir="auto">{p.names?.[lang] || p.names?.en}</span>
+          <span className="text-[10px] text-sky-300 shrink-0">{t('sa.open')} ↗</span>
+        </a>
+      ))}
+    </div>
+  );
+}
+
 function CopyBtn({ t, text }) {
   const [ok, setOk] = useState(false);
   const copy = async () => { try { await navigator.clipboard.writeText(text); setOk(true); setTimeout(() => setOk(false), 1600); } catch { /* تجاهل */ } };
@@ -929,8 +950,8 @@ export default function OfficeApp() {
                 : <OfficeFloor t={t} status={status} fmtDate={fmtDate} earnings={earnings} />}
             </>
           )}
-          {tab === 'orders' && <Orders t={t} fmtDate={fmtDate} locale={locale} pin={pinRef.current} />}
-          {tab === 'social' && <div className="space-y-4"><StorefrontPanel t={t} pin={pinRef.current} /><SocialKit t={t} locale={locale} /></div>}
+          {tab === 'orders' && <><Orders t={t} fmtDate={fmtDate} locale={locale} pin={pinRef.current} /><ReviewsPanel t={t} pin={pinRef.current} /></>}
+          {tab === 'social' && <div className="space-y-4"><StorefrontPanel t={t} pin={pinRef.current} /><SellerAsk t={t} products={products} lang={lang} /><SocialKit t={t} locale={locale} /></div>}
           {tab === 'ae' && <AePanel t={t} status={status} fmtDate={fmtDate} />}
           {tab === 'cj' && <CjPanel t={t} fmtDate={fmtDate} locale={locale} pin={pinRef.current} />}
           {tab === 'chat' && <Chat t={t} status={status} products={products} fmtDate={fmtDate} fmtMoney={fmtMoney} lang={lang} earnings={earnings} pin={pinRef.current} />}

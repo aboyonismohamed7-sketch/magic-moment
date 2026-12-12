@@ -50,3 +50,11 @@ jobs:
           curl -s -m 90 -H "Origin: https://lumi-office.lumi-shop.workers.dev" -H "Authorization: Bearer $TOK" -H "Content-Type: application/json" \
             -d '{"messages":[{"role":"user","content":"كيف وضع المتجر اليوم؟ وشو أهم إشي لازم أعمله هالأسبوع عشان أبيع أكثر؟"}],"context":"test"}' \
             -w "\n  brain HTTP:%{http_code} time:%{time_total}s\n" https://magic-moment-api.lumi-shop.workers.dev/admin/brain | jq -r '.reply // ., .model // empty' 2>/dev/null || true
+
+      - name: Instant smart results
+        continue-on-error: true
+        run: |
+          for q in "מחשב" "ساعة رجالي" "fustan"; do
+            enc=$(jq -rn --arg q "$q" '$q|@uri')
+            curl -s -m 30 -H "Origin: https://aboyonismohamed7-sketch.github.io" -w "  instant time:%{time_total}s\n" "https://magic-moment-api.lumi-shop.workers.dev/instant?q=${enc}&lang=he" | sed 's/^{/{/' | jq -Rr 'fromjson? | "\(.products|length) items: \([.products[:3][]?.names.en[0:40]] | join(" | "))" // .'
+          done
