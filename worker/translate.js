@@ -25,7 +25,7 @@ const DICT = {
   'משקפיים': 'glasses', 'משקפי שמש': 'sunglasses', 'טבעת': 'ring', 'שרשרת': 'necklace', 'צמיד': 'bracelet', 'עגילים': 'earrings',
   'צעצועים': 'toys', 'צעצוע': 'toy', 'ילדים': 'kids', 'תינוק': 'baby', 'מטבח': 'kitchen', 'כוסות': 'cups', 'צלחות': 'plates', 'עיצוב הבית': 'home decor',
   'תאורה': 'lights', 'מנורה': 'lamp', 'איפור': 'makeup', 'בושם': 'perfume', 'שיער': 'hair', 'ציפורניים': 'nails', 'רכב': 'car', 'אופניים': 'bike',
-  'ספורט': 'sports', 'קמפינג': 'camping', 'מחשב נייד': 'laptop', 'מחשב': 'computer', 'עכבר': 'mouse', 'מקלדת': 'keyboard', 'מצלמה': 'camera',
+  'ספורט': 'sports', 'קמפינג': 'camping', 'מחשב נייד': 'laptop', 'מחשב': 'laptop computer', 'עכבר': 'mouse', 'מקלדת': 'keyboard', 'מצלמה': 'camera',
   'גברים': 'men', 'נשים': 'women', 'מתנה': 'gift', 'חתול': 'cat', 'כלב': 'dog',
   // עברית — עוד מילים נפוצות (גיבוי כשהבינה המלאכותית לא זמינה)
   'כרטיס': 'card', 'כרטיס זיכרון': 'memory card', 'זיכרון': 'memory', 'דיסק': 'disk', 'דיסק און קי': 'usb flash drive', 'דיסק קשיח': 'hard drive', 'כונן': 'drive',

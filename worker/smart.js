@@ -85,6 +85,7 @@ const norm = (a) => Math.sqrt(dot(a, a)) || 1;
 // ترتيب بدون ذكاء (لما الرصيد خالص): بيفهم "الاسم الرئيسي" بالعنوان.
 // "מחשב נייד" ← "מחשב נייד Lenovo" فوق، و"מעמד למחשב נייד" (إكسسوار) لتحت، و"רדיו נייד" (ما إله علاقة) بينشال
 const PREFIX = /^(ה|ו|ב|כ|מ|ש|ל|ال|و|ب|ك|ف|لل|ل)/;
+import { isAccessoryFor } from '../src/shared/relevance.js';
 const ACCESSORY_LEAD = /^(ל|ל-|עבור|לל|ل|لل|ل-)/;
 const tokensOf = (t) => String(t || '').toLowerCase().replace(/[^\p{L}\p{N}\s-]/gu, ' ').split(/\s+/).filter(Boolean);
 const same = (a, b) => a === b || a.replace(PREFIX, '') === b || (a.length > 3 && b.length > 3 && (a.startsWith(b) || b.startsWith(a)));
@@ -105,6 +106,8 @@ export function lexicalRank(q, words, items, titleOf) {
     // إكسسوار للشي المطلوب: "למחשב" / "للابتوب" / "for laptop" / "laptop stand"
     if (head && tt.some((x, k) => k > 0 && x !== head && ACCESSORY_LEAD.test(x) && x.replace(ACCESSORY_LEAD, '').replace(/^ה|^ال/, '') === head)) s -= 4;
     if (eHead && new RegExp(`\\bfor (an? )?([a-z]+ ){0,2}${eHead}`).test(text)) s -= 4;
+    // "משקפי מחשב" / "computer glasses" لما الزبون كتب "מחשב": هاد نظارات، مش كمبيوتر
+    if (isAccessoryFor(titleOf(it), q) || (words && isAccessoryFor(titleOf(it), words))) s -= 5;
     return { it, s, i };
   });
   const good = scored.filter((x) => x.s > 0);
@@ -132,7 +135,7 @@ export async function keepRelevant(env, q, items, titleOf, words = '') {
     // الفلتر شال تقريباً كل إشي؟ معناها المقارنة مش موثوقة هالمرة — ما منفضّي الصفحة
     const base = kept.length >= Math.min(5, Math.ceil(items.length / 4)) ? kept : items;
     // وبعد فلتر الذكاء: الشي نفسه قبل إكسسواراته ("מחשב נייד" قبل "תיק מחשב נייד")
-    return lexicalRank(two ? words : q, words, base, titleOf);
+    return lexicalRank(q, words, base, titleOf);
   } catch (err) { await noteAiError(err); return lexicalRank(q, words, items, titleOf); }
 }
 

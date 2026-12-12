@@ -11,6 +11,7 @@ import { LANGS, translate, isWorldLang, loadWorldStrings } from './i18n.js';
 import { sanitizeList, sanitizeProduct, sanitizeSeason } from './security.js';
 import { toShopProduct, PRICING } from './shared/pricing.js';
 import { bundleOff } from './shared/bundles.js';
+import { isAccessoryFor } from './shared/relevance.js';
 import { CATEGORY_IDS } from './shared/categories.js';
 import { isFamilySafeProduct } from './shared/family.js';
 import { seasonIcon, cnyNotice } from './shared/season.js';
@@ -1822,7 +1823,13 @@ function StoreTab() {
     if (q && API_URL) {
       const words = wordsOf(q).filter((w) => w.length > 1);
       if (!words.length) return [];
-      return bestFirst(products.filter((p) => { const n = `${nameOf(p)} ${p.names?.en || ''}`.toLowerCase(); return words.every((w) => n.includes(w)); }), 0.5, 0.1).slice(0, 12);
+      // بس الشي نفسه، مش إكسسواره ("מחשב" ← مش "משקפי מחשב")، واللي اسمه بيبلّش بكلمة البحث أول
+      const all = products.filter((p) => { const n = `${nameOf(p)} ${p.names?.en || ''}`.toLowerCase(); return words.every((w) => n.includes(w)); });
+      const main = all.filter((p) => !isAccessoryFor(nameOf(p), q));
+      // إذا تقريباً كله إكسسوارات (زي "רכב": ما في سيارات، في أغراض سيارة) بنعرضهم
+      const hits = main.length >= Math.min(3, Math.ceil(all.length / 3)) ? main : all;
+      const starts = (p) => wordsOf(nameOf(p))[0] === words[0];
+      return [...bestFirst(hits.filter(starts), 0.5, 0.1), ...bestFirst(hits.filter((p) => !starts(p)), 0.5, 0.1)].slice(0, 12);
     }
     const needle = q.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const re = needle ? new RegExp(`(^|[^\\p{L}])${needle}(s|es)?(?![\\p{L}])`, 'iu') : null;

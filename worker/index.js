@@ -7,6 +7,7 @@ import { handleShop, catalog as shopCatalog } from './shop.js';
 import { toEnglish, quickEnglish } from './translate.js';
 import { isFamilySafeProduct, isFamilySafe } from '../src/shared/family.js';
 import { loadLearned, isArabizi } from './arabic.js';
+import { isAccessoryFor } from '../src/shared/relevance.js';
 import { note, scheduleFlush } from './searchlog.js';
 import { understandQuery, keepRelevant, lexicalRank, lastAiError, describeImage, giftIdeas, transcribe, aiPick, supportReply } from './smart.js';
 // سرعة: الذكاء ما بيأخّر الزبون — إذا ما ردّ بالوقت، بنكمّل بدونه (ونخلّيه يكمّل بالخلفية للمرة الجاية)
@@ -403,7 +404,9 @@ export default {
             const res = await within(env.VEC.query(v, { topK: 24 }), 500, null);
             const cat = await shopCatalog({ ...env, SITE_URL: env.SITE_URL || `${allowed}/magic-moment/` });
             const seen = new Set(products.map((p) => String(p.id)));
-            const best = (res?.matches || []).filter((m) => m.score >= 0.55).map((m) => cat.get(String(m.id))).filter((p) => p && !seen.has(String(p.id)) && isFamilySafeProduct(p)).slice(0, 8);
+            const near = (res?.matches || []).filter((m) => m.score >= 0.55).map((m) => cat.get(String(m.id))).filter((p) => p && !seen.has(String(p.id)) && isFamilySafeProduct(p));
+            const mainHits = near.filter((p) => !isAccessoryFor(p.names?.en || '', words) && !isAccessoryFor(p.names?.[lang] || '', q));
+            const best = (mainHits.length >= Math.min(3, Math.ceil(near.length / 3)) ? mainHits : near).slice(0, 8);
             if (best.length) products = [...best, ...products];
           }
         } catch { /* بنكمّل بدون */ }
