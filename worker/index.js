@@ -340,9 +340,11 @@ export default {
       // إذا في كلمة مش معروفة، بنعطي الذكاء لحد 1.3 ثانية
       if (q) await within(loadLearned(env), 150, null);
       const quick = q ? quickEnglish(q) : { words: '', complete: true };
-      const smartTask = q ? understandQuery(env, q).catch(() => null) : null;
-      const smartWords = q ? await within(smartTask, quick.complete ? 250 : 1300, null) : null;
-      if (q && !smartWords) ctx.waitUntil(smartTask); // بيخلص وبينحفظ بالذاكرة الدائمة — البحث الجاي بيكون ذكي وفوري
+      // كلمة وحدة أو كلمتين القاموس بيعرفهم بالزبط ("מחשב" = laptop computer): القاموس هو الحكم (الذكاء ممكن يعمّم لـ "computer" ويجيب إكسسوارات)
+      const dictRules = quick.complete && q.trim().split(/\s+/).length <= 2;
+      const smartTask = q && !dictRules ? understandQuery(env, q).catch(() => null) : null;
+      const smartWords = smartTask ? await within(smartTask, quick.complete ? 250 : 1300, null) : null;
+      if (smartTask && !smartWords) ctx.waitUntil(smartTask); // بيخلص وبينحفظ بالذاكرة الدائمة — البحث الجاي بيكون ذكي وفوري
       const rawWords = q ? (smartWords || (quick.complete ? quick.words : await within(toEnglish(env, q), 800, quick.words || q))) : '';
       // كميات ومواصفات تعبئة ("1pcs-5pcs", "10 pcs", "set of 3") بتخرب البحث — بنشيلها
       let words = rawWords.replace(/\b\d+\s*(pcs|pc)?\s*-\s*\d+\s*(pcs|pc)\b/gi, ' ').replace(/\b\d+\s*(pcs|pc|pieces?|packs?|sets?)\b/gi, ' ').replace(/\b(set|pack) of \d+\b/gi, ' ').replace(/\s+/g, ' ').trim() || rawWords;
