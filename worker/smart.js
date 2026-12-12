@@ -116,17 +116,23 @@ export async function keepRelevant(env, q, items, titleOf, words = '') {
   if (items.length < 2) return items;
   if (!env.AI || await aiOff()) return lexicalRank(q, words, items, titleOf);
   try {
-    const texts = [q, ...items.map((it) => String(titleOf(it)).slice(0, 160))];
+    // بنقارن مع كلام الزبون ومع الترجمة (كلام عامي زي "إشي بدفّي بالشتا" بعيد بالمعنى عن العناوين، الترجمة "winter gloves" أقرب)
+    const two = words && words.toLowerCase() !== q.toLowerCase();
+    const texts = [q, ...(two ? [words] : []), ...items.map((it) => String(titleOf(it)).slice(0, 160))];
     const r = await env.AI.run(EMBED, { text: texts });
     const vecs = r?.data;
     if (!Array.isArray(vecs) || vecs.length !== texts.length) return lexicalRank(q, words, items, titleOf);
-    const qv = vecs[0];
-    const sims = vecs.slice(1).map((v) => dot(qv, v) / (norm(qv) * norm(v)));
+    const qv = vecs[0]; const wv = two ? vecs[1] : null;
+    const cos = (a, b) => dot(a, b) / (norm(a) * norm(b));
+    const sims = vecs.slice(two ? 2 : 1).map((v) => Math.max(cos(qv, v), wv ? cos(wv, v) : 0));
     const top = Math.max(...sims);
     // قريب كفاية من الطلب، ونسبةً لأحسن نتيجة بنفس الصفحة
     const floor = Math.max(0.42, top - 0.14);
+    const kept = items.filter((_, i) => sims[i] >= floor);
+    // الفلتر شال تقريباً كل إشي؟ معناها المقارنة مش موثوقة هالمرة — ما منفضّي الصفحة
+    const base = kept.length >= Math.min(5, Math.ceil(items.length / 4)) ? kept : items;
     // وبعد فلتر الذكاء: الشي نفسه قبل إكسسواراته ("מחשב נייד" قبل "תיק מחשב נייד")
-    return lexicalRank(q, words, items.filter((_, i) => sims[i] >= floor), titleOf);
+    return lexicalRank(two ? words : q, words, base, titleOf);
   } catch (err) { await noteAiError(err); return lexicalRank(q, words, items, titleOf); }
 }
 
