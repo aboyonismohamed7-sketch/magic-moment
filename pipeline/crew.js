@@ -186,7 +186,6 @@ async function main() {
   });
   await job('supportAgent', (me) => { me.log('crew.support'); return { count: 1 }; });
   await job('liveHost', (me) => { me.log('crew.live'); return { count: 1 }; });
-  await job('whatsappDesk', (me) => { me.log('crew.wa'); return { count: 1 }; });
   await job('aiChallengeHost', (me) => { me.log('crew.aiChallenge'); return { count: 1 }; });
   await job('reviewArmy', (me) => {
     const issues = list.filter((p) => !(p.images || []).length || !(p.price > 0) || !p.names?.en || !p.names?.he || !p.names?.ar).length;

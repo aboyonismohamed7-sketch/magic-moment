@@ -237,10 +237,10 @@ export default {
     }
 
     if (request.method !== 'GET') return json({ error: 'method' }, 405, corsOrigin);
-    // واجهة المتجر (عام): رقم واتساب للطلبات + البث المباشر إذا شغّال
+    // واجهة المتجر (عام): البث المباشر إذا شغّال
     if (url.pathname === '/storefront') {
       const sf = env.ORDERS ? (await env.ORDERS.get('storefront', { type: 'json', cacheTtl: 60 }).catch(() => null)) || {} : {};
-      return json({ whatsapp: sf.whatsapp || '', live: sf.live?.on ? sf.live : null }, 200, corsOrigin, { 'Cache-Control': 'public, max-age=60' });
+      return json({ live: sf.live?.on ? sf.live : null }, 200, corsOrigin, { 'Cache-Control': 'public, max-age=60' });
     }
     // تحدّي "خلّي الذكاء يختار"
     if (url.pathname === '/ai-pick') {

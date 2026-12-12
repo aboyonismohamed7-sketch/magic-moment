@@ -2216,7 +2216,6 @@ function CheckoutTab() {
   const subtotal = boxItems.reduce((s, p) => s + (p.price || 0) * qtyOf(p), 0);
   const origTotal = boxItems.reduce((s, p) => s + Math.max(p.price || 0, p.originalPrice || 0) * qtyOf(p), 0);
   const bundles = useBundles();
-  const sf = useStorefront();
   const bOff = bundleOff(bundles, cartLines(boxItems, qtyOf), PRICING.paypalPct).off;
   const coupon = pickCoupon(subtotal);
   const couponOff = couponValid(coupon) ? discountFor(prizeById(coupon.prize), subtotal - bOff, Number.isFinite(cartProfit) ? cartProfit - bOff : cartProfit) : 0;
@@ -2308,12 +2307,6 @@ function CheckoutTab() {
           <GiftLine subtotal={subtotal} />
           <div className="flex justify-between font-black text-zinc-900"><span>{t('shop.total')}</span><span className="text-rose-600 text-lg">{fmtPrice(total, PRICING.currency)}</span></div>
         </div>
-        {sf.whatsapp && (
-          <a data-wa-order target="_blank" rel="noopener noreferrer" className="mt-1 w-full py-2.5 rounded-full bg-emerald-500 text-white text-sm font-black flex items-center justify-center gap-2"
-            href={waLink(sf.whatsapp, [t('wa.hello'), ...boxItems.map((p) => `• ${nameOf(p).slice(0, 60)}${p.skuLabel ? ` (${p.skuLabel})` : ''} ×${qtyOf(p)} — ${fmtPrice((p.price || 0) * qtyOf(p), p.currency)}\n${location.origin}${location.pathname}?p=${p.pid || p.id}`), `${t('shop.total')}: ${fmtPrice(total, PRICING.currency)}`].join('\n'))}>
-            💬 {t('wa.order')}
-          </a>
-        )}
       </section>
 
       <section className="bg-white rounded-2xl p-3 space-y-2">
@@ -2786,17 +2779,16 @@ const FAQ = ['delivery', 'track', 'customs', 'return', 'damaged', 'pay', 'data']
 // واجهة المتجر من المكتب: رقم واتساب للطلبات + بث مباشر
 let storefrontPromise = null;
 function useStorefront() {
-  const [sf, setSf] = useState({ whatsapp: '', live: null });
+  const [sf, setSf] = useState({ live: null });
   useEffect(() => {
     if (!API_URL) return undefined;
     storefrontPromise ||= fetch(`${API_URL}/storefront`).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
     let live = true;
-    storefrontPromise.then((d) => live && setSf({ whatsapp: /^\d{9,15}$/.test(d?.whatsapp || '') ? d.whatsapp : '', live: d?.live?.on && /^https:\/\//.test(d.live.url || '') ? d.live : null }));
+    storefrontPromise.then((d) => live && setSf({ live: d?.live?.on && /^https:\/\//.test(d.live.url || '') ? d.live : null }));
     return () => { live = false; };
   }, []);
   return sf;
 }
-const waLink = (phone, text) => `https://wa.me/${phone}?text=${encodeURIComponent(text.slice(0, 1500))}`;
 // يوتيوب بينعرض جوّا التطبيق؛ تيك توك/إنستغرام/فيسبوك بيفتحوا بتطبيقهم
 function youtubeEmbed(u) {
   try {
@@ -2846,7 +2838,6 @@ function LiveBanner() {
 // 💬 سما — موظفة خدمة الزباين (ذكاء اصطناعي، 24 ساعة، بلغة الزبون)
 function SupportChat() {
   const { t, lang, runSearch } = useApp();
-  const { whatsapp } = useStorefront();
   const [msgs, setMsgs] = useState(() => { const m = store.get('mm.chat', []); return Array.isArray(m) ? m.slice(-20) : []; });
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
@@ -2875,7 +2866,7 @@ function SupportChat() {
           <div key={i} className={`flex flex-col ${m.role === 'user' ? 'items-end' : 'items-start'}`}>
             <p dir="auto" className={`rounded-2xl p-2.5 text-[13px] max-w-[85%] whitespace-pre-wrap ${m.role === 'user' ? 'bg-sky-600 text-white' : 'bg-zinc-100 text-zinc-800'}`}>{m.content}</p>
             {m.search && <button onClick={() => runSearch(m.search)} className="mt-1 px-3 py-1 rounded-full bg-orange-100 text-orange-700 text-[11px] font-black">🔎 {t('chat.seeProducts')}</button>}
-            {m.human && whatsapp && <a href={waLink(whatsapp, t('chat.waIntro'))} target="_blank" rel="noopener noreferrer" className="mt-1 px-3 py-1 rounded-full bg-emerald-500 text-white text-[11px] font-black">💬 {t('chat.whatsapp')}</a>}
+            {m.human && <button onClick={() => document.getElementById('help-form')?.scrollIntoView({ behavior: 'smooth' })} className="mt-1 px-3 py-1 rounded-full bg-emerald-500 text-white text-[11px] font-black">✉️ {t('chat.human')}</button>}
           </div>
         ))}
         {busy && <p className="text-xs text-zinc-400 flex items-center gap-1.5"><Loader2 className="w-3.5 h-3.5 animate-spin" />{t('chat.typing')}</p>}

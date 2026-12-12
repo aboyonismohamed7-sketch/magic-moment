@@ -268,7 +268,7 @@ Cancel (change of mind): within 14 days of receiving; fee 5% or ₪100 whichever
 Damaged / not as described: contact within 14 days with a photo → replacement or full refund, no fee; cheap items usually no need to send back.
 Not delivered within 10 days after estimated date: full refund or re-shipment, customer's choice.
 Rewards: next-order coupon after each order, surprise gift on 3rd order, loyalty points (1₪=1 point, 200 points = ₪10 coupon). Ready-made bundles get extra discount when all items are in the cart.
-Human help: "Help & contact" form in the app (reply within one business day) or WhatsApp to the owner.`;
+Human help: "Help & contact" form in the app (reply within one business day).`;
 
 export async function supportReply(env, messages, lang, extra = '') {
   if (!env.AI || await aiOff()) return null;

@@ -637,7 +637,7 @@ export async function handleShop(request, env, path, reply) {
         const st = await searchStats(env, 7);
         facts.push(`Shopper searches last 7 days: ${st.searches} searches, ${st.clicks} product clicks; top: ${st.top.slice(0, 8).map((r) => `${r.q}(${r.s})`).join(', ') || '-'}; no results: ${st.zero.slice(0, 6).map((r) => r.q).join(', ') || '-'}.`);
       } catch { /* */ }
-      try { const sf = await env.ORDERS.get('storefront', 'json'); facts.push(`WhatsApp order number set: ${sf?.whatsapp ? 'yes' : 'no'}; live show running: ${sf?.live?.on ? 'yes' : 'no'}.`); } catch { /* */ }
+      try { const sf = await env.ORDERS.get('storefront', 'json'); facts.push(`Live show running: ${sf?.live?.on ? 'yes' : 'no'}.`); } catch { /* */ }
       facts.push(`Pricing: margin tiers ≤₪20 +55%, ≤₪60 +40%, ≤₪150 +28%, above +21%, min profit ₪6; PayPal fee 4.4% + ₪1.2. Free shipping, delivery 7-22 business days.`);
       const fromOffice = clean(b.context || '', 5000);
       const out = await officeBrain(env, messages, `${facts.join('\n')}\n${fromOffice}`);
@@ -645,13 +645,13 @@ export async function handleShop(request, env, path, reply) {
       return out ? reply(out) : reply({ error: 'unavailable' }, 503);
     }
 
-    // واجهة المتجر من المكتب: رقم واتساب للطلبات + بث مباشر (رابط + منتجات مثبّتة)
+    // واجهة المتجر من المكتب: بث مباشر (رابط + منتجات مثبّتة)
     if (path === '/admin/storefront') {
       const cur = (await env.ORDERS.get('storefront', 'json').catch(() => null)) || {};
       if (request.method !== 'POST') return reply(cur);
       const b = await request.json().catch(() => null) || {};
       const next = { ...cur };
-      if ('whatsapp' in b) { const ph = String(b.whatsapp || '').replace(/\D/g, '').replace(/^0/, '972'); next.whatsapp = ph.length >= 9 && ph.length <= 15 ? ph : ''; }
+      delete next.whatsapp;
       if ('live' in b) {
         const l = b.live || {};
         let ok = '';
