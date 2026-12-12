@@ -630,7 +630,7 @@ export async function handleShop(request, env, path, reply) {
         const profit = live.reduce((x, o) => x + o.items.reduce((y, i) => y + (i.unit - i.cost) * i.qty, 0) - (o.discount || 0), 0);
         const counts = {}; for (const o of orders) counts[o.status] = (counts[o.status] || 0) + 1;
         const month = new Date().toISOString().slice(0, 7);
-        facts.push(`Orders: total ${orders.length}, by status ${JSON.stringify(counts)}, paid revenue ₪${live.reduce((x, o) => x + o.total, 0).toFixed(2)}, estimated profit ₪${profit.toFixed(2)}, this month ${live.filter((o) => (o.paidAt || o.createdAt).startsWith(month)).length} orders, waiting for CJ balance ${orders.filter((o) => o.status === 'paid' && o.cjWait).length}, on hold ${orders.filter((o) => o.status === 'paid' && o.hold && !o.approved).length}.`);
+        facts.push(`Orders: total ${orders.length}, by status ${JSON.stringify(counts)} (pending = shopper opened payment but did not pay — includes tests; paid/ordered/shipped/delivered = real sales), paid revenue ₪${live.reduce((x, o) => x + o.total, 0).toFixed(2)}, estimated profit ₪${profit.toFixed(2)}, this month ${live.filter((o) => (o.paidAt || o.createdAt).startsWith(month)).length} orders, waiting for CJ balance ${orders.filter((o) => o.status === 'paid' && o.cjWait).length}, on hold ${orders.filter((o) => o.status === 'paid' && o.hold && !o.approved).length}.`);
       } catch { facts.push('Orders: unavailable right now.'); }
       try { const bal = await cjBalance(env); facts.push(`CJ wallet balance: $${Number(bal.amount || 0).toFixed(2)}${bal.ok ? '' : ' (last known)'}.`); } catch { /* */ }
       try {
