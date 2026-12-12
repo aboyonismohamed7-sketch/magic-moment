@@ -112,7 +112,8 @@ function mapProduct(it, category, lang) {
 async function semanticHits(env, q, words, lang, allowed, k = 24) {
   if (!env.VEC || !env.AI || !q) return [];
   try {
-    const er = await within(env.AI.run('@cf/baai/bge-m3', { text: [q] }), 600, null);
+    // Arabizi ('fustan'): search by its translation, the meaning model doesn't know Arabic in Latin letters
+    const er = await within(env.AI.run('@cf/baai/bge-m3', { text: [isArabizi(q) ? words : q] }), 600, null);
     const v = er?.data?.[0];
     if (!Array.isArray(v)) return [];
     const res = await within(env.VEC.query(v, { topK: k }), 500, null);
