@@ -1991,6 +1991,25 @@ function CheckoutTab() {
   const valid = form.name.trim().length >= 2 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim()) && /^[+\d][\d\s-]{6,}$/.test(form.phone.trim())
     && SHIP_COUNTRIES.includes(form.country) && form.city.trim().length >= 2 && form.address.trim().length >= 4;
 
+  // فورم البطاقة جوا التطبيق: بنفتح الطلبية عندنا وبنعطي PayPal رقمها (بدون تحويل لصفحة تانية)
+  const [inlineOff, setInlineOff] = useState(false);
+  const createInlineOrder = async () => {
+    if (!valid) { setState('invalid'); throw new Error('invalid'); }
+    if (!agree) { setState('agree'); document.getElementById('co-agree')?.scrollIntoView({ block: 'center', behavior: 'smooth' }); throw new Error('agree'); }
+    const { notes, ...remember } = form; // eslint-disable-line no-unused-vars
+    store.set('mm.address', remember);
+    setState('idle');
+    const res = await fetch(`${API_URL}/checkout`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ lang, method: 'card', inline: true, customer: form, items: boxItems.map((p) => ({ id: p.pid || p.id, ...(p.sku ? { sku: p.sku } : {}), qty: qtyOf(p) })), ...(couponOff > 0 ? { coupon: coupon.token } : {}), ...(withGift ? { gift: { id: gift.id, ...(gift.sku ? { sku: gift.sku } : {}) } } : {}) })
+    });
+    const data = await res.json();
+    if (data?.error) { setState(data.error === 'choose option' ? 'needOption' : data.error === 'unavailable' ? 'unavailable' : String(data.error).startsWith('gift') ? 'giftOff' : 'error'); throw new Error(data.error); }
+    store.set('mm.paying', { coupon: couponOff > 0 ? coupon.token : '', gift: withGift });
+    const id = new URL(String(data.approveUrl || '')).searchParams.get('token');
+    if (!id) { setState('error'); throw new Error('no id'); }
+    return id;
+  };
   const pay = async (method = 'paypal') => {
     if (!valid) { setState('invalid'); return; }
     if (!agree) { setState('agree'); document.getElementById('co-agree')?.scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
@@ -2109,11 +2128,63 @@ function CheckoutTab() {
           </label>
         ))}
       </section>
+      {method === 'card' && SHOP_LIVE && PP_CLIENT && !inlineOff ? (
+        <InlineCard createOrder={createInlineOrder} onFallback={() => setInlineOff(true)} />
+      ) : (
       <button onClick={() => pay(method)} disabled={state === 'sending'} data-pay-submit
         className="w-full py-4 rounded-2xl bg-gradient-to-r from-orange-500 to-orange-600 text-white font-black text-base shadow flex items-center justify-center gap-2 disabled:opacity-70">
         <Lock className="w-4 h-4" />{state === 'sending' ? t('shop.paying') : t('pay.submit', { total: fmtPrice(total, boxItems[0]?.currency || 'ILS') })}
       </button>
+      )}
       <p className="text-[11px] text-zinc-500 text-center">{t('shop.track')}</p>
+    </div>
+  );
+}
+
+// فورم البطاقة جوا التطبيق (زي تيمو): PayPal بيرسم خانات البطاقة جوا صفحتنا (iframe آمن)،
+// فالزبون ما بيطلع من لومي. إذا PayPal ما سمح بهالخيار لهالزبون/البلد، بنرجع للطريقة العادية (تحويل)
+const PP_CLIENT = import.meta.env.VITE_PAYPAL_CLIENT_ID || '';
+let ppSdk = null;
+function loadPayPal() {
+  if (!PP_CLIENT) return Promise.reject(new Error('no client'));
+  if (!ppSdk) {
+    ppSdk = new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = `https://www.paypal.com/sdk/js?${new URLSearchParams({ 'client-id': PP_CLIENT, currency: 'ILS', intent: 'capture', components: 'buttons', 'enable-funding': 'card', 'disable-funding': 'paylater,venmo', locale: 'en_US' })}`;
+      s.async = true;
+      s.onload = () => (window.paypal ? resolve(window.paypal) : reject(new Error('sdk')));
+      s.onerror = () => { ppSdk = null; reject(new Error('sdk')); };
+      document.head.appendChild(s);
+    });
+  }
+  return ppSdk;
+}
+function InlineCard({ createOrder, onFallback }) {
+  const ref = useRef(null);
+  const [state, setState] = useState('loading');
+  const create = useRef(createOrder);
+  create.current = createOrder;
+  useEffect(() => {
+    let alive = true; let btn;
+    loadPayPal().then((paypal) => {
+      if (!alive || !ref.current) return;
+      btn = paypal.Buttons({
+        fundingSource: paypal.FUNDING.CARD,
+        style: { layout: 'vertical', color: 'black', shape: 'rect', label: 'pay', height: 48 },
+        createOrder: () => create.current(),
+        onApprove: (data) => { location.href = `${location.pathname}?paid=1&token=${encodeURIComponent(String(data.orderID).slice(0, 40))}`; },
+        onError: () => setState('error'),
+        onCancel: () => {}
+      });
+      if (!btn.isEligible()) { setState('off'); onFallback?.(); return; }
+      btn.render(ref.current).then(() => alive && setState('ready')).catch(() => { setState('off'); onFallback?.(); });
+    }).catch(() => { if (alive) { setState('off'); onFallback?.(); } });
+    return () => { alive = false; try { btn?.close?.(); } catch { /* تجاهل */ } };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <div data-inline-card>
+      {state === 'loading' && <div className="h-12 rounded-xl bg-zinc-100 animate-pulse" />}
+      <div ref={ref} className={state === 'ready' || state === 'error' ? '' : 'hidden'} />
     </div>
   );
 }

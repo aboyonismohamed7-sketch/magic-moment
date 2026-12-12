@@ -8,12 +8,14 @@ const csp = (apiUrl) => {
   try { api = apiUrl ? new URL(apiUrl).origin : ''; } catch { api = ''; }
   return [
     "default-src 'self'",
-    "script-src 'self'",
+    // PayPal: فورم البطاقة جوا التطبيق (iframe آمن من PayPal — رقم البطاقة ما بيمرق عنا)
+    "script-src 'self' https://www.paypal.com https://*.paypal.com https://*.paypalobjects.com",
+    "frame-src https://*.paypal.com https://*.paypalobjects.com",
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src https://fonts.gstatic.com",
     "img-src 'self' https: data: blob:",
     "media-src 'self' blob: https:",
-    `connect-src 'self'${api ? ' ' + api : ''}`,
+    `connect-src 'self'${api ? ' ' + api : ''} https://*.paypal.com https://*.paypalobjects.com`,
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'none'",

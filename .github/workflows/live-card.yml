@@ -1,0 +1,9 @@
+name: live-card-probe
+on: workflow_dispatch
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm i --no-save playwright@1 && npx playwright install --with-deps webkit chromium
+      - run: node tests/live-card.mjs

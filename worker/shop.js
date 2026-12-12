@@ -321,8 +321,11 @@ export async function handleShop(request, env, path, reply) {
           },
           items: items.map((i) => ({ name: i.name.slice(0, 127) || 'Lumi gift', quantity: String(i.qty), unit_amount: { currency_code: PRICING.currency, value: i.unit.toFixed(2) } }))
         }],
+        // فورم البطاقة جوا التطبيق (PayPal JS): بدون payment_source — PayPal بيقرّر لحالو حسب الزر اللي انكبس
+        ...(body?.inline ? { application_context: { brand_name: 'Lumi', shipping_preference: 'NO_SHIPPING', user_action: 'PAY_NOW' } } : {
         // "بطاقة": PayPal بيفتح فوراً فورم البطاقة (فيزا، ماستركارد، أمريكان إكسبرس) بدون حساب PayPal
         payment_source: { paypal: { experience_context: { brand_name: 'Lumi', user_action: 'PAY_NOW', shipping_preference: 'NO_SHIPPING', ...(extra ? { landing_page: body?.method === 'card' ? 'GUEST_CHECKOUT' : 'NO_PREFERENCE', locale: ppLocale(body) } : {}), return_url: `${site}?paid=1`, cancel_url: `${site}?cancelled=1` } } }
+        })
       })
     });
     let res = await createPP(true);

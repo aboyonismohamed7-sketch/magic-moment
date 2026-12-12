@@ -98,6 +98,8 @@ jobs:
           VITE_API_URL: ${{ vars.API_URL || 'https://magic-moment-api.lumi-shop.workers.dev' }}
           VITE_CHECKOUT: ${{ vars.ENABLE_CHECKOUT || (secrets.PAYPAL_CLIENT_ID != '' && 'on' || '') }}
           VITE_REPO: ${{ github.repository }}
+          # رقم التعريف العام تبع PayPal (مش سري — PayPal بيطلبو بالصفحة عشان يعرض فورم البطاقة جوا التطبيق)
+          VITE_PAYPAL_CLIENT_ID: ${{ secrets.PAYPAL_CLIENT_ID }}
         # الرمز السري ما بيدخل التطبيق أبداً، ولا حتى بصمته: هو بس مفتاح فك التشفير
         run: |
           npm run build
