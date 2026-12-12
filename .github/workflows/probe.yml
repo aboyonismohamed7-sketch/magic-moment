@@ -38,3 +38,15 @@ jobs:
           # صورة: أول صورة منتج من البحث ← كلمات بحث
           img=$(jq -r '.products[0].images[0] // empty' out.json)
           if [ -n "$img" ]; then curl -s -m 30 -o p.jpg "$img" && convert p.jpg -resize 512x512 q.jpg && curl -s -m 60 -H "$O" -H "Content-Type: image/jpeg" --data-binary @q.jpg -w "  photo HTTP:%{http_code}\n" "$API/image-search?why=1"; fi
+
+      - name: Office smart brain
+        continue-on-error: true
+        env:
+          ADMIN_PIN: ${{ secrets.NEW_ADMIN_PIN || secrets.ADMIN_PIN }}
+          OWN_TOKEN: ${{ secrets.ORDERS_ADMIN_TOKEN }}
+        run: |
+          if [ -n "$OWN_TOKEN" ]; then TOK="$OWN_TOKEN"; else TOK=$(node -e "process.stdout.write(require('crypto').pbkdf2Sync(process.env.ADMIN_PIN || '', 'lumi-orders-v2', 300000, 32, 'sha256').toString('hex'))"); fi
+          echo "::add-mask::$TOK"
+          curl -s -m 90 -H "Origin: https://lumi-office.lumi-shop.workers.dev" -H "Authorization: Bearer $TOK" -H "Content-Type: application/json" \
+            -d '{"messages":[{"role":"user","content":"كيف وضع المتجر اليوم؟ وشو أهم إشي لازم أعمله هالأسبوع عشان أبيع أكثر؟"}],"context":"test"}' \
+            -w "\n  brain HTTP:%{http_code} time:%{time_total}s\n" https://magic-moment-api.lumi-shop.workers.dev/admin/brain | jq -r '.reply // ., .model // empty' 2>/dev/null || true
