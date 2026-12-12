@@ -247,8 +247,10 @@ jobs:
           [ -d dist/social ] && cp -r dist/social office-dist/ || true
           cp office-host/_headers office-host/index.html office-dist/
           npx -y wrangler@4.86.0 deploy --config office-host/wrangler.toml
-          code=$(curl -s -o /dev/null -w '%{http_code}' https://lumi-office.lumi-shop.workers.dev/office/)
-          echo "office HTTP $code"; [ "$code" = "200" ]
+          # عنوان جديد بياخد شوي لحتى يشتغل بكل العالم: بنستنى لحد دقيقتين
+          for i in $(seq 1 12); do code=$(curl -s -o /dev/null -w '%{http_code}' https://lumi-office.lumi-shop.workers.dev/office/); [ "$code" = "200" ] && break; sleep 10; done
+          echo "office HTTP $code"; curl -s https://lumi-office.lumi-shop.workers.dev/office/ | head -c 300; echo
+          [ "$code" = "200" ] && curl -s https://lumi-office.lumi-shop.workers.dev/office/ | grep -q 'assets/office-'
 
       - name: Shop without the office (only after the office moved)
         if: steps.office.outcome == 'success'
