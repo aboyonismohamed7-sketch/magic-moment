@@ -21,3 +21,6 @@ jobs:
           done
           id=$(jq -r '.products[0].id' out.json)
           curl -s -m 60 -H "Origin: https://aboyonismohamed7-sketch.github.io" "https://magic-moment-api.lumi-shop.workers.dev/quote?id=${id}&to=IL" | jq -c '{name, detailImages: (.detailImages|length), videos: (.videos|length), images: (.images|length)}'
+          loc=$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' "https://magic-moment-api.lumi-shop.workers.dev/ae/authorize")
+          echo "ae-authorize: $(echo "$loc" | sed -E 's/client_id=[^&]*/client_id=***/')"
+          curl -s -o /dev/null -w 'ntfy reachable: %{http_code}\n' https://ntfy.sh/
