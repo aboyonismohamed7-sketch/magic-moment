@@ -5,6 +5,8 @@ import {
 } from 'lucide-react';
 import { LANGS } from '../i18n.js';
 import Orders from './Orders.jsx';
+// المكتب ثلاثي الأبعاد بينزل بس لما تفتحه (مكتبة three كبيرة)
+const Office3D = React.lazy(() => import('./Office3D.jsx'));
 // المكتب إلك إنت، فبيضل بالعربي والعبري والإنجليزي
 const OFFICE_LANGS = ['ar', 'he', 'en'];
 import { openData } from '../shared/vault.js';
@@ -770,6 +772,9 @@ export default function OfficeApp() {
   const [tab, setTab] = useState('office');
   const [status, setStatus] = useState(null);
   const [history, setHistory] = useState(null);
+  const [brains, setBrains] = useState(null);
+  const [view3d, setView3d] = useState(() => store.get('office.view3d', true));
+  useEffect(() => store.set('office.view3d', view3d), [view3d]);
   const [earnings, setEarnings] = useState(null);
   const [products, setProducts] = useState([]);
   const [installEvent, setInstallEvent] = useState(null);
@@ -806,6 +811,7 @@ export default function OfficeApp() {
   function applyData(data) {
     setStatus(data?.status || null);
     setHistory(data?.history || null);
+    setBrains(data?.brains || null);
     setEarnings(data?.earnings || null);
   }
   const enter = (pin, data) => { pinRef.current = pin; applyData(data); setAuthed(true); };
@@ -829,7 +835,17 @@ export default function OfficeApp() {
           </div>
         </header>
         <main className="p-4">
-          {tab === 'office' && <OfficeFloor t={t} status={status} fmtDate={fmtDate} earnings={earnings} />}
+          {tab === 'office' && (
+            <>
+              <div className="flex gap-1.5 mb-2" data-viewtoggle>
+                <button onClick={() => setView3d(true)} className={`flex-1 py-2 rounded-xl text-xs font-black border ${view3d ? 'bg-emerald-500 text-zinc-950 border-emerald-400' : 'border-zinc-700 text-zinc-300'}`}>🏢 {t('o3d.view3d')}</button>
+                <button onClick={() => setView3d(false)} className={`flex-1 py-2 rounded-xl text-xs font-black border ${!view3d ? 'bg-emerald-500 text-zinc-950 border-emerald-400' : 'border-zinc-700 text-zinc-300'}`}>📋 {t('o3d.viewList')}</button>
+              </div>
+              {view3d
+                ? <React.Suspense fallback={<p className="text-sm text-zinc-400 p-6 text-center">{t('o3d.loading')}</p>}><Office3D t={t} status={status} brains={brains} lang={lang} /></React.Suspense>
+                : <OfficeFloor t={t} status={status} fmtDate={fmtDate} earnings={earnings} />}
+            </>
+          )}
           {tab === 'orders' && <Orders t={t} fmtDate={fmtDate} locale={locale} pin={pinRef.current} />}
           {tab === 'social' && <SocialKit t={t} locale={locale} />}
           {tab === 'ae' && <AePanel t={t} status={status} fmtDate={fmtDate} />}

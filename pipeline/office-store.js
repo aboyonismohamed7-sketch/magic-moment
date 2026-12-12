@@ -11,6 +11,7 @@ export const OFFICE_DIR = path.join(ROOT, '.office');
 export const STATUS_FILE = path.join(OFFICE_DIR, 'team-status.json');
 export const HISTORY_FILE = path.join(OFFICE_DIR, 'history.json');
 export const EARNINGS_FILE = path.join(OFFICE_DIR, 'earnings.json');
+export const BRAINS_FILE = path.join(OFFICE_DIR, 'brains.json');
 export const VAULT_FILE = path.join(ROOT, 'public', 'data', 'office.enc');
 export const SITE_URL = (process.env.SITE_URL || 'https://aboyonismohamed7-sketch.github.io/magic-moment/').replace(/\/?$/, '/');
 

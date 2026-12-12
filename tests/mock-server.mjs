@@ -26,6 +26,7 @@ const srv=http.createServer((req,res)=>{
     if(u.pathname==='/image-search'){res.end(JSON.stringify({query:'red backpack'}));return;}
     res.end('{}');return;}
   let f=path.join(root,u.pathname==='/'?'index.html':u.pathname);
+  if(fs.existsSync(f)&&fs.statSync(f).isDirectory()) f=path.join(f,'index.html');
   if(!fs.existsSync(f)) f=path.join(root,'index.html');
   const ext=path.extname(f); res.setHeader('Content-Type',{'.js':'text/javascript','.css':'text/css','.html':'text/html','.json':'application/json','.svg':'image/svg+xml','.webmanifest':'application/manifest+json'}[ext]||'application/octet-stream');
   res.end(fs.readFileSync(f));
