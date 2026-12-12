@@ -223,6 +223,10 @@ const C = [
     ["أنس", "حارس الفصل", "بيتأكد إنه المكتب على عنوان لحاله ومفصول عن التطبيق — إذا صار إشي بالمتجر، ما بيوصل للمكتب.", "أفحص الفصل..."],
     ["אנס", "שומר ההפרדה", "מוודא שהמשרד בכתובת נפרדת מהאפליקציה — אם קורה משהו בחנות, זה לא מגיע למשרד.", "בודק הפרדה..."],
     ["Anas", "Separation guard", "Makes sure the office lives on its own address, separate from the app — if anything happens to the shop, it can't reach the office.", "Checking separation..."]],
+  ["socialLibrarian", 'marketing', true, ["#BE185D", "#1A1A1A", "#E8B48A"],
+    ["لين", "أمينة مكتبة السوشيال", "كل 6 ساعات بتحفظ تشكيلة السوشيال الجديدة (ريلز، كاروسيل، كابشن) بالمكتبة، فبيضل عندك محتوى كثير جاهز للنشر بأي وقت.", "أحفظ منشورات اليوم..."],
+    ["לין", "ספרנית הסושיאל", "כל 6 שעות שומרת את סט הסושיאל החדש (רילס, קרוסלות, כיתובים) בספרייה, כך שתמיד יש הרבה תוכן מוכן לפרסום.", "שומרת את הפוסטים של היום..."],
+    ["Leen", "Social librarian", "Every 6 hours saves the new social set (reels, carousels, captions) to the library, so there is always plenty of ready-to-post content.", "Saving today's posts..."]],
   // ---------- استوديو السوشيال (بالإنجليزي للعالم): pipeline/social.mjs ----------
   ['creativeDirector', 'marketing', true, ['#F43F5E', '#1A1A1A', '#E8B48A'],
     ['ريم', 'المديرة الإبداعية', 'تختار كل يوم تشكيلة المنتجات للمنشورات: الأكثر مبيعاً، تحت 10$، وعرض اليوم.', 'أختار منتجات منشورات اليوم...'],
@@ -251,6 +255,8 @@ export const CREW_DEPARTMENTS = ['marketing', 'customers', 'ops'];
 
 const LOGS = {
   ar: {
+    "log.lib.saved": "حفظت {added} تشكيلة جديدة — بالمكتبة هلأ {sets} تشكيلة: {reels} ريل و{carousels} كاروسيل جاهزين 📚",
+    "log.lib.off": "مفتاح GitHub مش موجود — ما قدرت أحفظ",
     "log.bundle.made": "ركّبت {count} باقات جاهزة: {names} — وطلبت {missing} قطع ناقصة من الصيّاد 🎁",
     "log.weird.made": "عملت ريل «أغرب منتج اليوم 🤯»: {name}",
     "log.sec.secretsOk": "فحصت {count} ملف — ولا سر مكشوف ✅",
@@ -345,6 +351,8 @@ const LOGS = {
     'log.crew.report': 'ملخص اليوم: {done} من {total} موظفين أنهوا شغلهم'
   },
   he: {
+    "log.lib.saved": "שמרתי {added} סט חדש — בספרייה עכשיו {sets} סטים: {reels} רילס ו-{carousels} קרוסלות מוכנים 📚",
+    "log.lib.off": "אין מפתח GitHub — לא נשמר",
     "log.bundle.made": "הרכבתי {count} מארזים: {names} — וביקשתי {missing} פריטים חסרים מהצייד 🎁",
     "log.weird.made": "הכנתי רילס «המוצר הכי מוזר היום 🤯»: {name}",
     "log.sec.secretsOk": "סרקתי {count} קבצים — אף סוד לא חשוף ✅",
@@ -439,6 +447,8 @@ const LOGS = {
     'log.crew.report': 'סיכום היום: {done} מתוך {total} עובדים סיימו את העבודה'
   },
   en: {
+    "log.lib.saved": "Saved {added} new set — the library now has {sets} sets: {reels} reels and {carousels} carousels ready 📚",
+    "log.lib.off": "No GitHub key — could not save",
     "log.bundle.made": "Built {count} bundles: {names} — asked the scout for {missing} missing pieces 🎁",
     "log.weird.made": "Made a “Weirdest find today 🤯” reel: {name}",
     "log.sec.secretsOk": "Scanned {count} files — no exposed secrets ✅",

@@ -17,6 +17,8 @@ const DIST = path.join(ROOT, 'dist');
 const OUT = path.join(DIST, 'social');
 const SITE = (process.env.SITE_URL || 'https://aboyonismohamed7-sketch.github.io/magic-moment/').replace(/\/?$/, '/');
 const TODAY = new Date().toISOString().slice(0, 10);
+// 4 تشكيلات مختلفة باليوم (كل 6 ساعات): كل وحدة بتنحفظ بمكتبة السوشيال، فبيضل عندك محتوى جاهز كثير
+export const SLOT = Math.floor(new Date().getUTCHours() / 6);
 const FPS = 30;
 
 // أرقام عشوائية ثابتة لليوم (كل يوم تشكيلة جديدة، ونفس اليوم نفس التشكيلة)
@@ -133,7 +135,7 @@ function feedCsv(list) {
 
 async function main() {
   await fs.mkdir(OUT, { recursive: true });
-  const rnd = seeded(`lumi-social-${TODAY}`);
+  const rnd = seeded(`lumi-social-${TODAY}-${SLOT}`);
   const logo = `file://${path.join(ROOT, 'public', 'icons', 'icon-512.png')}`;
   const logoOk = await fs.access(logo.slice(7)).then(() => logo, () => `file://${path.join(ROOT, 'public', 'icon.png')}`);
   const { list } = await loadCatalog();
@@ -225,7 +227,7 @@ async function main() {
 
   // ٦) مخطط النشر: الخطة اللي بيشوفها المكتب
   const planner = makeEmployee('postPlanner');
-  const plan = { date: TODAY, site: SITE, bioLink: `${SITE}?utm_source=instagram&utm_medium=social&utm_campaign=bio`, feed: 'feed.csv', products: list.length, posts };
+  const plan = { id: `${TODAY}-s${SLOT}`, date: TODAY, slot: SLOT, site: SITE, bioLink: `${SITE}?utm_source=instagram&utm_medium=social&utm_campaign=bio`, feed: 'feed.csv', products: list.length, posts };
   await fs.writeFile(path.join(OUT, 'plan.json'), JSON.stringify(plan, null, 2));
   planner.log('social.plan', { count: posts.length });
   await planner.done(posts.length);

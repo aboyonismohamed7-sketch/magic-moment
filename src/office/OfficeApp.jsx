@@ -462,8 +462,43 @@ export function SocialKit({ t, locale }) {
     try { const [h, m] = String(hhmm).split(':').map(Number); const d = new Date(); d.setUTCHours(h, m, 0, 0); return new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' }).format(d); } catch { return hhmm; }
   };
   const posts = Array.isArray(plan?.posts) ? plan.posts : [];
+  const [lib, setLib] = useState(null);
+  const [view, setView] = useState('today'); // today | library
+  const [openSet, setOpenSet] = useState('');
+  useEffect(() => { fetch(`${SOCIAL_BASE}library.json`, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((d) => setLib(Array.isArray(d?.sets) ? d.sets : [])).catch(() => setLib([])); }, []);
+  const safeUrl = (u) => (/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/releases\/download\//.test(String(u)) ? u : '');
+  const libReels = (lib || []).reduce((x, st) => x + st.posts.filter((p) => p.type === 'reel').length, 0);
+  const libSlides = (lib || []).reduce((x, st) => x + st.posts.filter((p) => p.type !== 'reel').length, 0);
+  if (view === 'library') {
+    return (
+      <div className="space-y-4" data-social-library>
+        <div className="flex gap-2"><button onClick={() => setView('today')} className="flex-1 py-2 rounded-xl bg-zinc-800 text-zinc-200 text-xs font-black">{t('social.today')}</button><button className="flex-1 py-2 rounded-xl bg-rose-500 text-white text-xs font-black">📚 {t('social.library')} ({(lib || []).length})</button></div>
+        <p className="text-xs text-zinc-400">{t('social.libraryWhy', { reels: libReels, slides: libSlides })}</p>
+        {(lib || []).map((st) => (
+          <div key={st.id} className="rounded-2xl bg-zinc-900 border border-zinc-800">
+            <button onClick={() => setOpenSet(openSet === st.id ? '' : st.id)} className="w-full p-3 flex items-center justify-between text-start">
+              <span className="text-sm font-black text-white">{st.date} · {t('social.slot', { n: (st.slot ?? 0) + 1 })}</span>
+              <span className="text-xs text-zinc-400">{t('social.setCount', { n: st.posts.length })} {openSet === st.id ? '▲' : '▼'}</span>
+            </button>
+            {openSet === st.id && st.posts.map((post, i) => (
+              <div key={i} className="border-t border-zinc-800 p-3 space-y-2">
+                <p className="text-xs font-black text-white">{post.type === 'reel' ? t('social.reel') : t('social.carousel')}</p>
+                {post.type === 'reel' ? <video src={safeUrl(post.urls[0])} controls playsInline preload="none" className="w-full max-w-[240px] mx-auto rounded-xl bg-black aspect-[9/16]" />
+                  : <div className="flex gap-2 overflow-x-auto">{post.urls.map((u) => <img key={u} src={safeUrl(u)} alt="" className="h-48 rounded-xl" loading="lazy" />)}</div>}
+                <div className="flex items-center justify-between"><span className="text-xs font-bold text-zinc-300">{t('social.caption')}</span><CopyBtn t={t} text={post.caption} /></div>
+                <pre className="whitespace-pre-wrap text-[12px] text-zinc-200 bg-black/40 rounded-xl p-2.5 font-sans" dir="ltr">{post.caption}</pre>
+                <div className="flex flex-wrap gap-2">{post.urls.map((u, k) => <a key={u} href={safeUrl(u)} download className="px-3 py-1.5 rounded-xl bg-zinc-800 text-zinc-100 text-xs font-bold flex items-center gap-1"><Download className="w-3.5 h-3.5" />{t('social.download')} <span dir="ltr">{post.files[k]}</span></a>)}</div>
+              </div>
+            ))}
+          </div>
+        ))}
+        {lib && !lib.length && <p className="text-sm text-zinc-400 text-center py-6">{t('social.libraryEmpty')}</p>}
+      </div>
+    );
+  }
   return (
     <div className="space-y-4">
+      <div className="flex gap-2"><button className="flex-1 py-2 rounded-xl bg-rose-500 text-white text-xs font-black">{t('social.today')}</button><button onClick={() => setView('library')} className="flex-1 py-2 rounded-xl bg-zinc-800 text-zinc-200 text-xs font-black" data-open-library>📚 {t('social.library')} ({(lib || []).length})</button></div>
       <div className="rounded-3xl bg-gradient-to-br from-rose-500/20 to-orange-500/10 border border-rose-500/30 p-4">
         <h2 className="text-lg font-black text-white flex items-center gap-2"><Clapperboard className="w-5 h-5 text-rose-400" />{t('social.title')}</h2>
         <p className="text-xs text-zinc-300 mt-1">{t('social.sub')}</p>

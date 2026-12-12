@@ -196,6 +196,12 @@ jobs:
           node pipeline/social.mjs
         continue-on-error: true
 
+      - name: Social library (keep every reel, carousel and caption)
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node pipeline/social-archive.mjs
+        continue-on-error: true
+
       - name: Cyber security team (every hour, 24/7)
         if: github.event_name != 'push'
         env:
