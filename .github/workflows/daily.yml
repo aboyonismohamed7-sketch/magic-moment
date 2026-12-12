@@ -170,6 +170,23 @@ jobs:
           node pipeline/search-analyst.js
         continue-on-error: true
 
+      - name: Meaning search index (Layan + Yazan) - every product understood in every language
+        if: github.event_name != 'push'
+        continue-on-error: true
+        env:
+          API_URL: ${{ vars.API_URL || 'https://magic-moment-api.lumi-shop.workers.dev' }}
+          OWN_TOKEN: ${{ secrets.ORDERS_ADMIN_TOKEN }}
+          ADMIN_PIN: ${{ secrets.NEW_ADMIN_PIN || secrets.ADMIN_PIN }}
+        run: |
+          if [ -n "$OWN_TOKEN" ]; then TOK="$OWN_TOKEN"; else TOK=$(node -e "process.stdout.write(require('crypto').pbkdf2Sync(process.env.ADMIN_PIN || '', 'lumi-orders-v2', 300000, 32, 'sha256').toString('hex'))"); fi
+          echo "::add-mask::$TOK"
+          off=0; n=0
+          while [ -n "$off" ] && [ "$n" -lt 40 ]; do
+            res=$(curl -s -m 60 -X POST -H "Origin: https://lumi-office.lumi-shop.workers.dev" -H "Authorization: Bearer $TOK" -H "Content-Type: application/json" -d "{\"offset\":$off}" "$API_URL/admin/reindex")
+            off=$(echo "$res" | jq -r '.next // empty'); n=$((n+1))
+            [ -z "$off" ] && echo "index: $(echo "$res" | jq -c '{done,total,error}')"
+          done
+
       - name: Extended team checks (30 employees)
         env:
           HAS_ALIEXPRESS_KEYS: ${{ secrets.ALIEXPRESS_APP_KEY != '' && secrets.ALIEXPRESS_APP_SECRET != '' }}

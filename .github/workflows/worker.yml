@@ -107,6 +107,21 @@ jobs:
           fi
           echo "::notice title=search-api::address https://magic-moment-api.$have.workers.dev"
 
+      # البحث بالمعنى (Vectorize): فهرس للمنتجات. إذا المفتاح ما بيسمح، السيرفر بيشتغل عادي بدونه
+      - name: Meaning search index (Vectorize)
+        if: ${{ env.HAS_CF == 'true' }}
+        continue-on-error: true
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          cd worker
+          if npx -y wrangler@4.86.0 vectorize get lumi-products >/dev/null 2>&1 || npx -y wrangler@4.86.0 vectorize create lumi-products --dimensions=1024 --metric=cosine; then
+            printf '\n[[vectorize]]\nbinding = "VEC"\nindex_name = "lumi-products"\n' >> wrangler.toml
+            echo "::notice title=search-api::meaning search index ready"
+          else
+            echo "::warning title=search-api::could not create the Vectorize index (token permission?)"
+          fi
+
       - uses: cloudflare/wrangler-action@9acf94ace14e7dc412b076f2c5c20b8ce93c79cd # v3
         if: ${{ env.HAS_CF == 'true' }}
         with:

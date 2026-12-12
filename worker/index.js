@@ -3,7 +3,7 @@
 // المفاتيح السرية بتضل هون على السيرفر، والتطبيق ما بيشوفها أبداً
 // =====================================================================
 import { CATEGORIES, LANGUAGES, SHIP_TO_COUNTRY, CURRENCY } from '../pipeline/config.js';
-import { handleShop } from './shop.js';
+import { handleShop, catalog as shopCatalog } from './shop.js';
 import { toEnglish, quickEnglish } from './translate.js';
 import { isFamilySafeProduct, isFamilySafe } from '../src/shared/family.js';
 import { loadLearned, isArabizi } from './arabic.js';
@@ -107,6 +107,9 @@ function mapProduct(it, category, lang) {
   };
 }
 
+// أقصى عدد طلبات ذكاء باليوم (لكل منطقة) — بيحمي الفاتورة من أي مفاجأة
+const AI_DAILY_CAP = 4000;
+
 function json(body, status, origin, extra = {}) {
   return new Response(JSON.stringify(body), {
     status,
@@ -141,6 +144,11 @@ export default {
     // طلبات من مواقع غريبة بالمتصفح بنرفضها
     if (origin && origin !== allowed && !fromOffice) return json({ error: 'origin' }, 403, corsOrigin);
 
+    // حد مصاريف الذكاء اليومي (بعد الاشتراك المدفوع): فوق الحد، الذكاء بيرتاح لحد بكرا والتطبيق بيكمّل بالقاموس
+    if (env.AI && !env.AI.__guarded) {
+      const real = env.AI;
+      env = { ...env, AI: { __guarded: true, run: async (...a) => { if (await bump(`aibudget:${dayKey()}`, 26 * 3600) > AI_DAILY_CAP) throw new Error('4006 daily budget reached'); return real.run(...a); } } };
+    }
     const url = new URL(request.url);
     const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
     if (rateLimited(ip)) return json({ error: 'slow down' }, 429, corsOrigin, { 'Retry-After': '60' });
@@ -381,6 +389,20 @@ export default {
           : await callApi(env, 'aliexpress.affiliate.hotproduct.query', { ...common, keywords: kw });
       }
       let products = items.map((it) => mapProduct(it, category, lang)).filter((p) => p.link && p.images.length && isFamilySafeProduct(p));
+      // البحث بالمعنى: أول صفحة بتبلّش بمنتجات من كتالوج لومي اللي معناها قريب من طلب الزبون (بأي لغة)
+      if (q && page === 1 && env.VEC && env.AI && !sortParam) {
+        try {
+          const er = await within(env.AI.run('@cf/baai/bge-m3', { text: [q] }), 600, null);
+          const v = er?.data?.[0];
+          if (Array.isArray(v)) {
+            const res = await within(env.VEC.query(v, { topK: 24 }), 500, null);
+            const cat = await shopCatalog({ ...env, SITE_URL: env.SITE_URL || `${allowed}/magic-moment/` });
+            const seen = new Set(products.map((p) => String(p.id)));
+            const best = (res?.matches || []).filter((m) => m.score >= 0.55).map((m) => cat.get(String(m.id))).filter((p) => p && !seen.has(String(p.id)) && isFamilySafeProduct(p)).slice(0, 8);
+            if (best.length) products = [...best, ...products];
+          }
+        } catch { /* بنكمّل بدون */ }
+      }
       // تصفح أو ترتيب "الأكثر مبيعاً": المنتجات الضعيفة (مبيعات قليلة) بتنزل لتحت أو بتنشال
       if (!q || sortParam === 'orders,desc') {
         const strong = products.filter((p) => p.sales >= 30);

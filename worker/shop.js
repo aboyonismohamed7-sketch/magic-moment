@@ -34,7 +34,7 @@ async function paypalToken(env) {
 
 // كتالوج المتجر (المنشور) مع كاش 10 دقايق
 let catalogCache = { at: 0, map: new Map() };
-async function catalog(env) {
+export async function catalog(env) {
   if (Date.now() - catalogCache.at < 600_000 && catalogCache.map.size) return catalogCache.map;
   const res = await fetch(`${env.SITE_URL.replace(/\/?$/, '/')}data/products.json`, { cf: { cacheTtl: 300 } });
   const data = res.ok ? await res.json() : { products: [] };
@@ -614,6 +614,22 @@ export async function handleShop(request, env, path, reply) {
         return reply({ topic, sent: await notifyOwner(env, msg) });
       }
       return reply({ topic });
+    }
+
+    // فهرس البحث بالمعنى: كل منتجات الكتالوج ← أرقام معنى (bge-m3، بيفهم كل اللغات) ← Vectorize
+    if (path === '/admin/reindex' && request.method === 'POST') {
+      if (!env.VEC || !env.AI) return reply({ error: 'no index' }, 503);
+      const b = await request.json().catch(() => null) || {};
+      const all = [...(await catalog(env)).values()];
+      const from = Math.max(0, parseInt(b.offset, 10) || 0);
+      const part = all.slice(from, from + 100);
+      if (part.length) {
+        const texts = part.map((p) => `${p.names?.en || ''} | ${p.names?.ar || ''} | ${p.names?.he || ''}`.slice(0, 400));
+        const r = await env.AI.run('@cf/baai/bge-m3', { text: texts });
+        const vecs = r?.data || [];
+        await env.VEC.upsert(part.map((p, i) => ({ id: String(p.id), values: vecs[i], metadata: { c: p.category || '' } })).filter((v) => Array.isArray(v.values)));
+      }
+      return reply({ ok: true, done: from + part.length, total: all.length, next: from + part.length < all.length ? from + part.length : null });
     }
 
     // العقل الذكي بالمكتب: شات مع صاحب المتجر عن أي إشي، مع أرقام لومي الحقيقية
