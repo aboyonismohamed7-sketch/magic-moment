@@ -6,7 +6,9 @@ import { CATEGORIES, LANGUAGES, SHIP_TO_COUNTRY, CURRENCY } from '../pipeline/co
 import { handleShop } from './shop.js';
 import { toEnglish } from './translate.js';
 import { isFamilySafeProduct, isFamilySafe } from '../src/shared/family.js';
-import { understandQuery, keepRelevant, lastAiError, describeImage, giftIdeas } from './smart.js';
+import { understandQuery, keepRelevant, lexicalRank, lastAiError, describeImage, giftIdeas } from './smart.js';
+// سرعة: الذكاء ما بيأخّر الزبون — إذا ما ردّ بالوقت، بنكمّل بدونه (ونخلّيه يكمّل بالخلفية للمرة الجاية)
+const within = (p, ms, fallback) => Promise.race([p, new Promise((r) => setTimeout(() => r(fallback), ms))]);
 import { lookupProduct } from './supplier.js';
 import { hasCJ, isCJ, cjSearch, cjProduct } from './cj.js';
 import { sellPriceOf } from '../src/shared/pricing.js';
@@ -240,7 +242,9 @@ export default {
         : null);
       // الزبون بيكتب بالعربي أو العبري، وعلي إكسبريس بيدوّر بالإنجليزي
       // الذكاء بيفهم طلب الزبون وبيحوّله لكلمات بحث دقيقة (واحتياط: ترجمة عادية)
-      const smartWords = q ? await understandQuery(env, q) : null;
+      const smartTask = q ? understandQuery(env, q).catch(() => null) : null;
+      const smartWords = q ? await within(smartTask, 1300, null) : null;
+      if (q && !smartWords) ctx.waitUntil(smartTask); // بيخلص وبينحفظ بالذاكرة الدائمة — البحث الجاي بيكون ذكي وفوري
       const rawWords = q ? (smartWords || (await toEnglish(env, q))) : '';
       // كميات ومواصفات تعبئة ("1pcs-5pcs", "10 pcs", "set of 3") بتخرب البحث — بنشيلها
       const words = rawWords.replace(/\b\d+\s*(pcs|pc)?\s*-\s*\d+\s*(pcs|pc)\b/gi, ' ').replace(/\b\d+\s*(pcs|pc|pieces?|packs?|sets?)\b/gi, ' ').replace(/\b(set|pack) of \d+\b/gi, ' ').replace(/\s+/g, ' ').trim() || rawWords;
@@ -267,7 +271,8 @@ export default {
         pageOut = n;
         rawCount = items.length;
         // الذكاء بيشيل المنتجات اللي مش من نوع طلب الزبون
-        items = await keepRelevant(env, q, items, (it) => it.product_title || '', words);
+        const titleOf = (it) => it.product_title || '';
+        items = await within(keepRelevant(env, q, items, titleOf, words).catch(() => items), 900, lexicalRank(q, words, items, titleOf));
       } else if (q) {
         items = await callApi(env, 'aliexpress.affiliate.product.query', { ...common, keywords: words });
       } else {
@@ -295,7 +300,7 @@ export default {
       if (cjP) {
         try {
           let cj = (await cjP).filter(isFamilySafeProduct);
-          cj = await keepRelevant(env, q, cj, (p) => p.names.en, words);
+          cj = await within(keepRelevant(env, q, cj, (p) => p.names.en, words).catch(() => cj), 700, lexicalRank(q, words, cj, (p) => p.names.en));
           const mixed = [];
           let k = 0;
           products.forEach((p, i) => { mixed.push(p); if (i % 3 === 2 && k < cj.length) mixed.push(cj[k++]); });

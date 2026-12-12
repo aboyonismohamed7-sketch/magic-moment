@@ -3837,12 +3837,12 @@ export default function App() {
   // لما تكبس "חיפוש" النتيجة بتكون جاهزة بمخزن التلفون وبتطلع فوراً
   useEffect(() => {
     const v = queryInput.trim().slice(0, 80);
-    if (!API_URL || !searchOpen || v.length < 3) return undefined;
+    if (!API_URL || !searchOpen || v.length < 4) return undefined;
     const id = setTimeout(() => {
       const params = new URLSearchParams({ page: '1', lang, cat: category, to: shipTo });
       params.set('q', v);
       fetch(`${API_URL}/products?${params}`).catch(() => {});
-    }, 700);
+    }, 900);
     return () => clearTimeout(id);
   }, [queryInput, searchOpen, lang, category, shipTo]);
   const ctx = { runSearch, t, lang, dir, BackIcon, fmtNum, fmtPrice, fmtDate, catalog, products, isDemo, nameOf, category, setCategory, favorites, favItems, setLang, toggleFavorite, buy, openProduct, go, fileRef, uploadedImage, message, setMessage, shownMessage, visible, setSelected, showToast, query, canInstall, install, currency, setCurrency, availableCurrencies, boxItems, inBox, toggleBox, removeFromBox, clearBox, addManyToBox, advisorWho, setAdvisorWho, qtyOf, setQty, addToCart, orderDone, history, clearHistory, myOrders , coupon, saveCoupon, setPrizeOpen, shipTo, setShipTo, profileName, setProfileName, loadNextPart, moreParts, cartProfit, notes, setNotes, unread, wallet, addCoupons, pickCoupon, gift, setGift };
