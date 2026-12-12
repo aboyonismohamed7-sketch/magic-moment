@@ -114,7 +114,8 @@ async function exportForTeam(token) {
   console.log(`::add-mask::${token.access}`);
   if (GITHUB_ENV) await fs.appendFile(GITHUB_ENV, `ALIEXPRESS_ACCESS_TOKEN=${token.access}\n`);
   const hours = Math.round((token.accessUntil - Date.now()) / 3_600_000);
-  note('notice', 'ae-token', `ready, valid ~${hours}h`);
+  const rh = Math.round((token.refreshUntil - Date.now()) / 3_600_000);
+  note('notice', 'ae-token', `ready, valid ~${hours}h (renewal key ~${rh}h)`);
 }
 
 // بطاقة "علي إكسبريس" بالمكتب: أي حساب مربوط وللمتى التصريح (بتنقفل مع تقارير المكتب المشفّرة)
@@ -158,7 +159,8 @@ async function main() {
     if (!token) { note('warning', 'ae-token', 'no AliExpress authorization yet — run the "aliexpress-authorize" workflow'); return; }
     const soon = Date.now() + 12 * 3_600_000; // بنجدد قبل بنص يوم عشان البحث المباشر ما يوقف
     // كمان بنجدّد مرة وحدة إذا لسا ما بنعرف أي حساب مربوط (علي إكسبريس بيبعته مع التجديد)
-    if ((token.accessUntil < soon || !token.account) && token.refresh && token.refreshUntil > Date.now()) {
+    // بنجرّب نجدّد حتى لو مفتاح التجديد شكله خلص (التاريخ اللي بيبعته علي إكسبريس مش دايماً دقيق) — هو بيرفض إذا فعلاً خلص
+    if ((token.accessUntil < soon || !token.account) && token.refresh) {
       try {
         token = pack(await rest('/auth/token/refresh', { refresh_token: token.refresh }), token);
         await save(token);
