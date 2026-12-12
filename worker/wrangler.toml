@@ -13,6 +13,7 @@ crons = ["*/10 * * * *"]  # مكتب الطلبيات بالسيرفر: كل 10 
 [vars]
 # الموقع الوحيد المسموحله يستعمل خدمة البحث
 ALLOWED_ORIGIN = "https://aboyonismohamed7-sketch.github.io"
+OFFICE_ORIGIN = "https://lumi-office.lumi-shop.workers.dev"
 SITE_URL = "https://aboyonismohamed7-sketch.github.io/magic-moment/"
 # sandbox للتجربة، live للبيع الحقيقي
 PAYPAL_ENV = "sandbox"

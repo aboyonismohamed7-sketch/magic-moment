@@ -1,0 +1,10 @@
+# المكتب على عنوان لحاله (مفصول عن المتجر): https://lumi-office.lumi-shop.workers.dev/office/
+# ملفات ثابتة بس (بدون سكربت سيرفر)، بتنبني وبتنشر كل دوام من daily.yml
+name = "lumi-office"
+compatibility_date = "2025-06-01"
+workers_dev = true
+
+[assets]
+directory = "../office-dist"
+not_found_handling = "none"
+html_handling = "auto-trailing-slash"

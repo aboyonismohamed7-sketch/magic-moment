@@ -8,7 +8,7 @@ import { toEnglish, quickEnglish } from './translate.js';
 import { isFamilySafeProduct, isFamilySafe } from '../src/shared/family.js';
 import { loadLearned, isArabizi } from './arabic.js';
 import { note, scheduleFlush } from './searchlog.js';
-import { understandQuery, keepRelevant, lexicalRank, lastAiError, describeImage, giftIdeas, transcribe } from './smart.js';
+import { understandQuery, keepRelevant, lexicalRank, lastAiError, describeImage, giftIdeas, transcribe, aiPick, supportReply } from './smart.js';
 // سرعة: الذكاء ما بيأخّر الزبون — إذا ما ردّ بالوقت، بنكمّل بدونه (ونخلّيه يكمّل بالخلفية للمرة الجاية)
 const within = (p, ms, fallback) => Promise.race([p, new Promise((r) => setTimeout(() => r(fallback), ms))]);
 import { lookupProduct } from './supplier.js';
@@ -130,13 +130,16 @@ export default {
   async fetch(request, env, ctx) {
     const allowed = env.ALLOWED_ORIGIN || '';
     const origin = request.headers.get('Origin') || '';
-    const corsOrigin = allowed;
+    // المكتب على عنوان منفصل (lumi-office...): مسموح كمان، بس لصفحات المكتب (/admin)
+    const officeOrigin = env.OFFICE_ORIGIN || '';
+    const fromOffice = Boolean(officeOrigin) && origin === officeOrigin;
+    const corsOrigin = fromOffice ? officeOrigin : allowed;
 
     if (request.method === 'OPTIONS') {
       return new Response(null, { headers: { 'Access-Control-Allow-Origin': corsOrigin, 'Access-Control-Allow-Methods': 'GET, POST', 'Access-Control-Allow-Headers': 'Content-Type, Authorization', 'Access-Control-Max-Age': '86400' } });
     }
     // طلبات من مواقع غريبة بالمتصفح بنرفضها
-    if (origin && origin !== allowed) return json({ error: 'origin' }, 403, corsOrigin);
+    if (origin && origin !== allowed && !fromOffice) return json({ error: 'origin' }, 403, corsOrigin);
 
     const url = new URL(request.url);
     const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
@@ -161,6 +164,29 @@ export default {
         } catch { /* تجاهل */ }
       }
       return new Response(null, { status: 204, headers: { 'Access-Control-Allow-Origin': corsOrigin } });
+    }
+
+    // موظفة خدمة الزباين (سما): شات جوّا التطبيق
+    if (url.pathname === '/support-chat' && request.method === 'POST') {
+      if (Number(request.headers.get('Content-Length') || 0) > 8000) return json({ error: 'too big' }, 413, corsOrigin);
+      if (await bump(`chat:${ip.slice(0, 64)}:${dayKey()}`, 26 * 3600) > 80) return json({ error: 'limit' }, 429, corsOrigin);
+      try {
+        const body = await request.json();
+        const messages = Array.isArray(body?.messages) ? body.messages.slice(-10) : [];
+        const clang = Object.prototype.hasOwnProperty.call(LANGUAGES, body?.lang) ? body.lang : 'ar';
+        // حالة طلبية: بس إذا الزبون كتب رقم الطلبية والإيميل تبعها مع بعض (زي صفحة "طلبياتي")
+        let extra = '';
+        const userText = messages.filter((m) => m?.role !== 'assistant').map((m) => String(m?.content || '')).join(' ').slice(-2000);
+        const num = (userText.match(/\bLM-[A-Z0-9-]{4,30}\b/i) || [])[0];
+        const mail = (userText.match(/[^\s@]+@[^\s@]+\.[a-z]{2,}/i) || [])[0];
+        if (num && mail && env.ORDERS) {
+          const o = JSON.parse(await env.ORDERS.get(`order:${num.toUpperCase()}`) || 'null');
+          if (o && o.customer?.email?.toLowerCase() === mail.toLowerCase()) extra = `Verified order ${o.number}: status=${o.status}, paid=${o.paidAt || '-'}, tracking=${o.tracking || o.cjOrder?.tracking || 'not yet'}.`;
+          else extra = 'The shopper gave an order number and email that do not match any order; ask them to check both.';
+        }
+        const out = await supportReply(env, messages, clang, extra);
+        return out ? json(out, 200, corsOrigin, { 'Cache-Control': 'no-store' }) : json({ error: 'unavailable' }, 503, corsOrigin, { 'Cache-Control': 'no-store' });
+      } catch { return json({ error: 'unavailable' }, 502, corsOrigin); }
     }
 
     // البحث بالصوت: الزبون بيحكي بأي لغة ← نص (Whisper بيعرف اللغة لحالو) ← نفس البحث
@@ -210,6 +236,23 @@ export default {
     }
 
     if (request.method !== 'GET') return json({ error: 'method' }, 405, corsOrigin);
+    // واجهة المتجر (عام): رقم واتساب للطلبات + البث المباشر إذا شغّال
+    if (url.pathname === '/storefront') {
+      const sf = env.ORDERS ? (await env.ORDERS.get('storefront', { type: 'json', cacheTtl: 60 }).catch(() => null)) || {} : {};
+      return json({ whatsapp: sf.whatsapp || '', live: sf.live?.on ? sf.live : null }, 200, corsOrigin, { 'Cache-Control': 'public, max-age=60' });
+    }
+    // تحدّي "خلّي الذكاء يختار"
+    if (url.pathname === '/ai-pick') {
+      const text = (url.searchParams.get('text') || '').replace(/[<>`{}]/g, ' ').trim().slice(0, 300);
+      const plang = Object.prototype.hasOwnProperty.call(LANGUAGES, url.searchParams.get('lang')) ? url.searchParams.get('lang') : 'ar';
+      if (text.length < 4) return json({ error: 'text' }, 400, corsOrigin);
+      if (await bump(`pick:${ip.slice(0, 64)}:${dayKey()}`, 26 * 3600) > 40) return json({ error: 'limit' }, 429, corsOrigin);
+      const out = await aiPick(env, text, plang);
+      const safe = out && isFamilySafe(out.title) ? { ...out, items: out.items.filter((i) => isFamilySafe(i.query) && isFamilySafe(i.label)) } : null;
+      return safe?.items?.length >= 3
+        ? json(safe, 200, corsOrigin, { 'Cache-Control': 'public, max-age=3600' })
+        : json({ error: 'unavailable', ...(url.searchParams.get('why') === '1' ? { ai: lastAiError } : {}) }, 503, corsOrigin, { 'Cache-Control': 'no-store' });
+    }
     // مساعد الهدايا الذكي
     if (url.pathname === '/gift-ideas') {
       const text = (url.searchParams.get('text') || '').replace(/[<>`{}]/g, ' ').trim().slice(0, 300);

@@ -74,7 +74,7 @@ export const CURRENCY = 'ILS';
 
 // معايير الجودة اللي بتطبقها "مدققة الجودة"
 export const QUALITY = {
-  minPositiveRate: 90,      // أقل نسبة تقييم إيجابي (%)
+  minPositiveRate: 92,      // أقل نسبة تقييم إيجابي (%) — 92 بدل 90: منتجات أقل مشاكل = إرجاع أقل (حارس الإرجاع)
   minSales: 100,            // أقل عدد مبيعات
   premiumPositiveRate: 94,  // "مميز": تقييم ~4.7 نجوم وفوق
   premiumSales: 500,        // و500 طلب وفوق — بينحطوا أول بكل قسم

@@ -53,7 +53,7 @@ async function main() {
     // 3) طلب للصيّاد: كلمات إنجليزية للمنتجات الناقصة (أقصى 12، الأحدث أولاً)
     const fresh = [...new Set([...Object.values(learned), ...day.zero.filter((r) => /^[a-z0-9 -]+$/i.test(r.q)).map((r) => r.q)])]
       .map((k) => String(k).toLowerCase().trim()).filter((k) => k.length > 2 && k.length <= 50);
-    const keywords = [...new Set([...fresh, ...(prev.keywords || [])])].slice(0, 12);
+    const keywords = [...new Set([...fresh, ...(prev.keywords || [])])].slice(0, 18);
     me.log('search.daily', { searches: day.searches, clicks: day.clicks, zero: day.zero.length, noClick: day.noClick.length, learned: Object.keys(learned).length });
     if (fresh.length) me.log('search.wanted', { count: fresh.length, words: fresh.slice(0, 6).join('، ') });
 
@@ -75,7 +75,7 @@ async function main() {
       me.log('search.weekly', { searches: week.searches, clicks: week.clicks, missing: week.zero.length + week.noClick.length, weakest: worst ? worst.lang : '-', sent: sent ? 1 : 0 });
       lastReport = Date.now();
     }
-    await fs.writeFile(WANTED, `${JSON.stringify({ keywords, lastReport, updated: new Date().toISOString() }, null, 1)}\n`);
+    await fs.writeFile(WANTED, `${JSON.stringify({ ...prev, keywords, lastReport, updated: new Date().toISOString() }, null, 1)}\n`);
     await me.done(day.searches, 'done');
   } catch (err) {
     me.log('error', { message: String(err.message).slice(0, 160) });

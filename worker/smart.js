@@ -220,3 +220,69 @@ export async function giftIdeas(env, text, lang) {
     return null;
   });
 }
+
+// =====================================================================
+// تحدّي "خلّي الذكاء يختار": طلب مجنون ("جهّزلي غرفة نوم بـ300 شيكل") ← قائمة قطع + ميزانية لكل قطعة
+// =====================================================================
+export async function aiPick(env, text, lang) {
+  if (!env.AI) return null;
+  const language = LANG_NAMES[lang] || 'English';
+  return cached(`pick2:${lang}:${text.toLowerCase()}`, 3 * 86400, async () => {
+    if (await aiOff()) return null;
+    for (const model of LLMS) {
+      try {
+        const r = await env.AI.run(model, {
+          max_tokens: 500,
+          temperature: 0.4,
+          messages: [
+            { role: 'system', content: `You are Lumi's fun AI shopper. The shopper gives a crazy shopping challenge (any language, Arabic may be in Latin letters). Build a real shopping list of 3 to 7 DIFFERENT physical products that AliExpress sells and that together answer the challenge. If the shopper names a budget (in shekels/₪/NIS unless another currency is named), split it across items so the total fits; otherwise choose a sensible total budget in shekels. Family-friendly only. No food, books, services, tickets or brands. Reply ONLY with JSON: {"title":"short catchy title in ${language}","budget":number,"items":[{"label":"short item name in ${language}","query":"2-4 English AliExpress search words","max":number}]}` },
+            { role: 'user', content: text.slice(0, 300) }
+          ]
+        });
+        const raw = String(textOf(r));
+        const j = JSON.parse(raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1));
+        const items = (Array.isArray(j?.items) ? j.items : []).map((i) => ({ label: clean(i?.label).slice(0, 40), query: clean(i?.query).replace(/\baliexpress\b/gi, '').trim().split(' ').slice(0, 6).join(' ').slice(0, 60), max: Math.max(5, Math.min(5000, Math.round(Number(i?.max) || 0))) }))
+          .filter((i) => i.label && /[a-z]{3}/i.test(i.query)).slice(0, 7);
+        if (items.length >= 3) return { title: clean(j?.title).slice(0, 60) || text.slice(0, 60), budget: Math.max(10, Math.min(20000, Math.round(Number(j?.budget) || items.reduce((x, i) => x + i.max, 0)))), items };
+      } catch (err) { lastAiError = `${model}: ${String(err?.message || err).slice(0, 120)}`; await noteAiError(err); if (await aiOff()) return null; }
+    }
+    return null;
+  });
+}
+
+// =====================================================================
+// موظفة خدمة الزباين (سما): بتحكي مع الزباين بلغتهم، 24 ساعة، حسب سياسات لومي الحقيقية
+// ما بتوعد بإشي مش بالسياسة، وما بتطلب ولا رقم بطاقة. إذا بدها إنسان: بتحوّل لصاحب المتجر
+// =====================================================================
+const POLICY = `Store: Lumi (business: Abo Yonis, Israel). Products ship directly from suppliers (mostly China via AliExpress); no stock held.
+Shipping: free. Delivery usually 7-22 business days (estimate shown on each product page); delays possible on holidays/Chinese New Year. Parcels often go to a pickup point/post office. Tracking number appears in "My orders" after shipping. Customs/VAT may apply per destination law, paid by recipient.
+Payment: PayPal or credit/debit card through PayPal's secure form (no PayPal account needed). We never ask for card numbers in chat.
+Cancel (change of mind): within 14 days of receiving; fee 5% or ₪100 whichever lower; full refund with no fee if cancelled before shipping; refunds within 14 days to original payment method. Seniors 65+, people with disabilities, new immigrants: 4 months if purchase involved a conversation.
+Damaged / not as described: contact within 14 days with a photo → replacement or full refund, no fee; cheap items usually no need to send back.
+Not delivered within 10 days after estimated date: full refund or re-shipment, customer's choice.
+Rewards: next-order coupon after each order, surprise gift on 3rd order, loyalty points (1₪=1 point, 200 points = ₪10 coupon). Ready-made bundles get extra discount when all items are in the cart.
+Human help: "Help & contact" form in the app (reply within one business day) or WhatsApp to the owner.`;
+
+export async function supportReply(env, messages, lang, extra = '') {
+  if (!env.AI || await aiOff()) return null;
+  const language = LANG_NAMES[lang] || 'the shopper\'s language';
+  const history = messages.slice(-8).map((m) => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: clean(m.content).slice(0, 500) })).filter((m) => m.content);
+  if (!history.length || history[history.length - 1].role !== 'user') return null;
+  for (const model of LLMS) {
+    try {
+      const r = await env.AI.run(model, {
+        max_tokens: 350,
+        temperature: 0.3,
+        messages: [
+          { role: 'system', content: `You are Sama, Lumi's friendly customer-service employee. Answer in ${language} (or the language the shopper writes in, dialects welcome), short and warm (max 4 sentences). Use ONLY these facts; never invent policies, prices, dates or promises:\n${POLICY}\n${extra}\nIf the shopper wants a product, suggest searching and give English search words. If they want a person, a refund decision, or something you can't do, offer human help. Never ask for card numbers or passwords. Reply ONLY with JSON: {"reply":"...","search":"english words or empty","human":true|false}` },
+          ...history
+        ]
+      });
+      const raw = String(textOf(r));
+      let j; try { j = JSON.parse(raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1)); } catch { j = { reply: raw }; }
+      const reply = String(j?.reply || '').replace(/[<>]/g, '').trim().slice(0, 900);
+      if (reply) return { reply, search: clean(j?.search).replace(/[^a-z0-9 -]/gi, '').slice(0, 50), human: Boolean(j?.human) };
+    } catch (err) { lastAiError = `${model}: ${String(err?.message || err).slice(0, 120)}`; await noteAiError(err); if (await aiOff()) return null; }
+  }
+  return null;
+}

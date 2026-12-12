@@ -383,3 +383,49 @@ export function CjPanel({ t, fmtDate, locale, pin = '' }) {
     </div>
   );
 }
+
+// =====================================================================
+// واجهة المتجر: رقم واتساب للطلبات (زر "اطلب على واتساب" بالتطبيق) + بث مباشر بالتطبيق
+// =====================================================================
+export function StorefrontPanel({ t, pin = '' }) {
+  const [token, setToken] = useState('');
+  const [sf, setSf] = useState(null);
+  const [wa, setWa] = useState('');
+  const [live, setLive] = useState({ url: '', title: '', items: '' });
+  const [msg, setMsg] = useState('');
+  const api = (path, body) => fetch(`${API_URL}${path}`, { method: body ? 'POST' : 'GET', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined }).then((r) => r.json().then((d) => (r.ok ? d : Promise.reject(d))));
+  useEffect(() => { if (pin && API_URL) tokenFromPin(pin).then(setToken); }, [pin]);
+  useEffect(() => {
+    if (!token) return;
+    api('/admin/storefront').then((d) => { setSf(d); setWa(d.whatsapp || ''); if (d.live?.on) setLive({ url: d.live.url, title: d.live.title || '', items: (d.live.items || []).join(', ') }); }).catch(() => setSf({}));
+  }, [token]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!API_URL || !pin) return null;
+  const save = async (body) => { setMsg('...'); try { const d = await api('/admin/storefront', body); setSf(d); setMsg(t('sf.saved')); } catch { setMsg(t('orders.error')); } };
+  const items = live.items.split(/[\s,]+/).map((x) => (x.match(/(\d{8,20}|cj-[\w-]+)/) || [])[1]).filter(Boolean);
+  return (
+    <div className="space-y-3" data-storefront>
+      <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-3 space-y-2">
+        <p className="text-sm font-black text-emerald-100">💬 {t('sf.waTitle')}</p>
+        <p className="text-xs text-emerald-50/80">{t('sf.waWhy')}</p>
+        <div className="flex gap-2">
+          <input value={wa} onChange={(e) => setWa(e.target.value.slice(0, 20))} inputMode="tel" dir="ltr" placeholder="0541234567" className="flex-1 min-w-0 rounded-xl bg-black/40 border border-emerald-500/30 px-3 py-2 text-sm text-white outline-none" />
+          <button onClick={() => save({ whatsapp: wa })} disabled={!token} className="px-3 rounded-xl bg-emerald-500 text-black text-xs font-black disabled:opacity-50">{t('sf.save')}</button>
+        </div>
+        {sf?.whatsapp && <p className="text-[11px] text-emerald-300" dir="ltr">wa.me/{sf.whatsapp} ✓</p>}
+      </div>
+      <div className="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-3 space-y-2">
+        <p className="text-sm font-black text-rose-100">🔴 {t('sf.liveTitle')} {sf?.live?.on && <span className="ms-1 px-2 py-0.5 rounded-full bg-rose-500 text-white text-[10px]">{t('sf.liveOn')}</span>}</p>
+        <p className="text-xs text-rose-50/80">{t('sf.liveWhy')}</p>
+        <input value={live.url} onChange={(e) => setLive((l) => ({ ...l, url: e.target.value.slice(0, 300) }))} dir="ltr" placeholder="https://youtube.com/live/..." className="w-full rounded-xl bg-black/40 border border-rose-500/30 px-3 py-2 text-sm text-white outline-none" />
+        <input value={live.title} onChange={(e) => setLive((l) => ({ ...l, title: e.target.value.slice(0, 80) }))} dir="auto" placeholder={t('sf.liveTitlePh')} className="w-full rounded-xl bg-black/40 border border-rose-500/30 px-3 py-2 text-sm text-white outline-none" />
+        <textarea value={live.items} onChange={(e) => setLive((l) => ({ ...l, items: e.target.value.slice(0, 2000) }))} rows={2} dir="ltr" placeholder={t('sf.liveItemsPh')} className="w-full rounded-xl bg-black/40 border border-rose-500/30 px-3 py-2 text-xs text-white outline-none" />
+        <p className="text-[11px] text-rose-200">{t('sf.liveCount', { n: items.length })}</p>
+        <div className="flex gap-2">
+          <button onClick={() => save({ live: { on: true, url: live.url, title: live.title, items } })} disabled={!token || !/^https:\/\//.test(live.url)} className="flex-1 py-2 rounded-xl bg-rose-500 text-white text-xs font-black disabled:opacity-50">{t('sf.liveStart')}</button>
+          <button onClick={() => save({ live: { on: false } })} disabled={!token || !sf?.live?.on} className="px-3 py-2 rounded-xl border border-rose-400/50 text-rose-100 text-xs font-black disabled:opacity-40">{t('sf.liveStop')}</button>
+        </div>
+      </div>
+      {msg && <p className="text-xs font-bold text-emerald-300">{msg}</p>}
+    </div>
+  );
+}

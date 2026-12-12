@@ -10,6 +10,7 @@ import { lookupProduct } from './supplier.js';
 import { isCJ, cjProduct, cjBalance, hasCJ } from './cj.js';
 import { placeNow, deskPaused, BIG_ORDER } from './orders-desk.js';
 import { searchStats, cleanQuery } from './searchlog.js';
+import { bundleOff } from '../src/shared/bundles.js';
 import { understandQuery } from './smart.js';
 import { bump, peek, remember, recall, hourKey, dayKey } from './guard.js';
 import { POINTS, PRIZE_RULES, REWARD_RULES, prizeById, discountFor, drawPrize } from '../src/shared/prizes.js';
@@ -40,6 +41,18 @@ async function catalog(env) {
   const map = new Map((data.products || []).filter((p) => !p.demo && p.price > 0).map((p) => [String(p.id), p]));
   catalogCache = { at: Date.now(), map };
   return map;
+}
+
+// الباقات الجاهزة (موظف الباقات بيكتبها كل دوام بـ data/bundles.json)
+let bundlesCache = { at: 0, list: [] };
+async function bundlesList(env) {
+  if (Date.now() - bundlesCache.at < 600_000) return bundlesCache.list;
+  try {
+    const res = await fetch(`${env.SITE_URL.replace(/\/?$/, '/')}data/bundles.json`, { cf: { cacheTtl: 300 } });
+    const d = res.ok ? await res.json() : null;
+    bundlesCache = { at: Date.now(), list: Array.isArray(d?.bundles) ? d.bundles : [] };
+  } catch { bundlesCache = { at: Date.now(), list: bundlesCache.list }; }
+  return bundlesCache.list;
 }
 
 function validCustomer(c) {
@@ -115,7 +128,7 @@ const orderNumber = () => `LM-${Date.now().toString(36).toUpperCase()}-${crypto.
 
 // ---------- إشعار على تلفون صاحب المتجر (تطبيق ntfy المجاني) ----------
 // القناة سرية ومشتقة من مفتاح السيرفر (ما حدا بيعرفها غير المكتب) — بتصل رنّة لكل طلبية جديدة
-const OFFICE_URL = 'https://aboyonismohamed7-sketch.github.io/magic-moment/office/';
+const OFFICE_URL = 'https://lumi-office.lumi-shop.workers.dev/office/'; // المكتب على عنوان منفصل عن المتجر
 async function ntfyTopic(env) { return strongToken(env) ? `lumi-${(await sign(env, 'ntfy-topic-v1', 18)).replace(/[^\w-]/g, '')}` : ''; }
 async function notifyOwner(env, { title, message, priority = 5, tags = ['shopping_cart'] }) {
   const topic = await ntfyTopic(env);
@@ -335,7 +348,10 @@ export async function handleShop(request, env, path, reply) {
     const coupon = body?.coupon ? await readCoupon(env, body.coupon) : null;
     // ربحك الصافي من الطلبية (بعد عمولة PayPal) — الخصم ما بياكل أكثر من 40% منه
     const profit = items.reduce((x, i) => x + (i.unit * (1 - PRICING.paypalPct / 100) - i.cost) * i.qty, 0) - PRICING.paypalFixed;
-    const discount = coupon ? discountFor(coupon.prize, subtotal, profit) : 0;
+    // خصم الباقة: كل قطع باقة بالسلة ← خصم (بحدود نص ربح قطعها)
+    const bundle = bundleOff(await bundlesList(env), items, PRICING.paypalPct);
+    const couponOff = coupon ? discountFor(coupon.prize, subtotal - bundle.off, profit - bundle.off) : 0;
+    const discount = Number((couponOff + bundle.off).toFixed(2));
     const total = Number((subtotal - discount).toFixed(2));
     // حماية الربح: بعد الهدية والخصم لازم يضلّك ربح صافي (ما في طلبية بخسارة)
     if (items.some((i) => i.gift) && profit - discount < REWARD_RULES.minNet) return reply({ error: 'gift' }, 400);
@@ -377,7 +393,8 @@ export async function handleShop(request, env, path, reply) {
     if (!approve) return reply({ error: 'payment' }, 502);
     const order = {
       number, paypalId: pp.id, status: 'pending', createdAt: new Date().toISOString(), subtotal, discount, total, currency: PRICING.currency,
-      coupon: discount > 0 ? { prize: coupon.prize.id, nonce: coupon.nonce, ...(coupon.r ? { r: coupon.r } : {}) } : null,
+      ...(bundle.used.length ? { bundleOff: bundle.off } : {}),
+      coupon: couponOff > 0 ? { prize: coupon.prize.id, nonce: coupon.nonce, ...(coupon.r ? { r: coupon.r } : {}) } : null,
       giftIp: items.some((i) => i.gift) ? ipOf(request) : '', items, customer, tracking: '', lang: clean(body?.lang, 5)
     };
     // طلبية ما انفعت بتنحذف لحالها بعد أسبوع (ما بتتراكم)
@@ -481,7 +498,9 @@ export async function handleShop(request, env, path, reply) {
     }
     if (!strongToken(env) || !(await sameSecret(auth, `Bearer ${env.ORDERS_ADMIN_TOKEN}`))) {
       await bump(`adminfail:${aip}:${hourKey()}`, 3600);
-      await bump(`adminfail:all:${hourKey()}`, 3600);
+      const all = await bump(`adminfail:all:${hourKey()}`, 3600);
+      // حارس السايبر: محاولات كثيرة غلط على المكتب ← رنّة على تلفونك (مرة بالساعة)
+      if (all === 20 || all === 60) await notifyOwner(env, { title: '🛡️ تنبيه أمان — لومي', message: `${all} محاولات دخول غلط على المكتب بآخر ساعة. المكتب بيتسكّر لحالو إذا كثروا. إذا مش إنت، ما تعمل إشي — الرمز محمي.`, priority: 4, tags: ['shield'] }).catch(() => {});
       await new Promise((r) => setTimeout(r, 800));
       return reply({ error: 'unauthorized' }, 401);
     }
@@ -595,6 +614,23 @@ export async function handleShop(request, env, path, reply) {
         return reply({ topic, sent: await notifyOwner(env, msg) });
       }
       return reply({ topic });
+    }
+
+    // واجهة المتجر من المكتب: رقم واتساب للطلبات + بث مباشر (رابط + منتجات مثبّتة)
+    if (path === '/admin/storefront') {
+      const cur = (await env.ORDERS.get('storefront', 'json').catch(() => null)) || {};
+      if (request.method !== 'POST') return reply(cur);
+      const b = await request.json().catch(() => null) || {};
+      const next = { ...cur };
+      if ('whatsapp' in b) { const ph = String(b.whatsapp || '').replace(/\D/g, '').replace(/^0/, '972'); next.whatsapp = ph.length >= 9 && ph.length <= 15 ? ph : ''; }
+      if ('live' in b) {
+        const l = b.live || {};
+        let ok = '';
+        try { const u = new URL(String(l.url || '')); if (u.protocol === 'https:' && /(^|\.)(youtube\.com|youtu\.be|tiktok\.com|instagram\.com|facebook\.com)$/.test(u.hostname)) ok = u.href.slice(0, 300); } catch { ok = ''; }
+        next.live = ok && l.on ? { on: true, url: ok, title: clean(l.title, 80), items: (Array.isArray(l.items) ? l.items : []).map((x) => String(x).replace(/[^A-Za-z0-9-]/g, '').slice(0, 40)).filter(Boolean).slice(0, 12), at: new Date().toISOString() } : { on: false };
+      }
+      await env.ORDERS.put('storefront', JSON.stringify(next));
+      return reply(next);
     }
 
     // موظف البحث: إحصائيات البحث (بدون معلومات شخصية) + تعليم القاموس كلمات جديدة

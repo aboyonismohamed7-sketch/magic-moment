@@ -9,6 +9,8 @@ const blackFriday = (year) => {
   const firstThu = (4 - d.getUTCDay() + 7) % 7 + 1;
   return new Date(Date.UTC(year, 10, firstThu + 21 + 1));
 };
+// عيد الأم بالعالم (أمريكا وأوروبا وإسرائيل): الأحد الثاني من أيار
+const secondSundayMay = (year) => { const d = new Date(Date.UTC(year, 4, 1)); return new Date(Date.UTC(year, 4, 1 + ((7 - d.getUTCDay()) % 7) + 7)); };
 const lunar = (dates) => (year) => (dates[year] ? new Date(`${dates[year]}T00:00:00Z`) : null);
 
 export const SEASONS = [
@@ -18,6 +20,8 @@ export const SEASONS = [
   { id: 'ramadan', date: lunar({ 2027: '2027-02-08', 2028: '2028-01-28', 2029: '2029-01-16' }), keywords: ['ramadan decoration', 'ramadan lantern'] },
   { id: 'eidFitr', date: lunar({ 2027: '2027-03-10', 2028: '2028-02-26', 2029: '2029-02-14' }), keywords: ['eid gift', 'gift box'] },
   { id: 'eidAdha', date: lunar({ 2027: '2027-05-16', 2028: '2028-05-05', 2029: '2029-04-24' }), keywords: ['eid gift', 'family gift'] },
+  { id: 'mothersDayWorld', date: secondSundayMay, keywords: ['mother day gift', 'jewelry gift for mom', 'flower gift box'] },
+  { id: 'backToSchool', date: fixed(8, 25), keywords: ['school backpack', 'pencil case', 'kids lunch box', 'stationery set'] },
   { id: 'graduation', date: fixed(6, 15), keywords: ['graduation gift', 'instant camera'] },
   { id: 'singlesDay', date: fixed(11, 11), keywords: ['best seller gift', 'gadget gift'] },
   { id: 'blackFriday', date: blackFriday, keywords: ['best seller gadget', 'instant camera'] },
@@ -26,7 +30,7 @@ export const SEASONS = [
 ];
 
 const DAY = 86_400_000;
-// أقرب مناسبة خلال 21 يوم قادم (أو بدأت من 3 أيام أو أقل)
+// أقرب مناسبة خلال 30 يوم قادم (موظفة المواسم بتجهّز الحملة قبل بشهر) (أو بدأت من 3 أيام أو أقل)
 export function upcomingSeason(now = new Date()) {
   let best = null;
   for (const s of SEASONS) {
@@ -34,7 +38,7 @@ export function upcomingSeason(now = new Date()) {
       const d = s.date(year);
       if (!d) continue;
       const days = Math.round((d - now) / DAY);
-      if (days >= -3 && days <= 21 && (!best || days < best.days)) best = { id: s.id, date: d.toISOString().slice(0, 10), days, keywords: s.keywords };
+      if (days >= -3 && days <= 30 && (!best || days < best.days)) best = { id: s.id, date: d.toISOString().slice(0, 10), days, keywords: s.keywords };
     }
   }
   return best;

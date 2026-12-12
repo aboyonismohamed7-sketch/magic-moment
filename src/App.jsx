@@ -10,6 +10,7 @@ import {
 import { LANGS, translate, isWorldLang, loadWorldStrings } from './i18n.js';
 import { sanitizeList, sanitizeProduct, sanitizeSeason } from './security.js';
 import { toShopProduct, PRICING } from './shared/pricing.js';
+import { bundleOff } from './shared/bundles.js';
 import { CATEGORY_IDS } from './shared/categories.js';
 import { isFamilySafeProduct } from './shared/family.js';
 import { seasonIcon, cnyNotice } from './shared/season.js';
@@ -1143,6 +1144,72 @@ const COMPLEMENTS = [
 ];
 // نفس الإشي بأسماء عبري/عربي (منتجات البحث أساميها بلغة الزبون) — بنفس الترتيب
 const COMPLEMENTS_LOCAL = [/טלפון|אייפון|סמסונג|جوال|هاتف|ايفون|آيفون|سامسونج/, /מחשב נייד|لابتوب|حاسوب محمول/, /טאבלט|אייפד|تابلت|ايباد/, /מצלמה|كاميرا/, /שעון|ساعة/, /אוזניות|سماعات/, /שמלה|חצאית|فستان|تنورة/, /נעליים|נעלי|سنيكرز|حذاء|احذية|أحذية|بوط/, /איפור|שפתון|مكياج|احمر شفاه/, /שרשרת|צמיד|עגילים|טבעת|سلسلة|قلادة|اسوارة|حلق|خاتم/, /כלב|كلب/, /חתול|قطة|قط/, /תינוק|رضيع|بيبي/, /רכב|سيارة/, /קונסולה|שלט משחק|بلايستيشن|يد تحكم/, /מקרן|بروجكتر|جهاز عرض/, /יוגה|כושר|يوغا|رياضة/, /מטבח|סכין|מחבת|مطبخ|سكين|مقلاة/];
+// 🎁 الباقات الجاهزة (موظف الباقات بيركّبها من منتجات حقيقية): كل القطع بالسلة ← خصم
+let bundlesPromise = null;
+function useBundles() {
+  const [list, setList] = useState([]);
+  useEffect(() => {
+    bundlesPromise ||= fetch('./data/bundles.json').then((r) => (r.ok ? r.json() : null)).then((d) => (Array.isArray(d?.bundles) ? d.bundles.filter((b) => b && /^[a-z]{2,20}$/.test(b.id) && Array.isArray(b.items)) : [])).catch(() => []);
+    let live = true; bundlesPromise.then((l) => live && setList(l));
+    return () => { live = false; };
+  }, []);
+  return list;
+}
+const cartLines = (boxItems, qtyOf) => boxItems.map((p) => ({ id: String(p.pid || p.id), unit: p.price || 0, cost: p.cost || 0, qty: qtyOf(p), gift: p.gift }));
+
+function BundlesRail({ onOpen }) {
+  const { t, products, lang, fmtPrice } = useApp();
+  const bundles = useBundles();
+  const byId = useMemo(() => new Map(products.map((p) => [String(p.id), p])), [products]);
+  const ready = bundles.map((b) => ({ ...b, list: b.items.map((id) => byId.get(String(id))).filter(Boolean) })).filter((b) => b.list.length >= 3);
+  if (!ready.length) return null;
+  return (
+    <section className="mx-3 rounded-2xl bg-white p-3 shadow-[0_1px_3px_rgba(0,0,0,.05)] space-y-2" data-bundles>
+      <div className="flex items-center gap-2"><span className="text-lg">🎁</span><h2 className="flex-1 text-base font-black text-zinc-900">{t('bundle.title')}</h2><span className="text-[10px] font-bold text-emerald-700">{t('bundle.save')}</span></div>
+      <div className="flex gap-2.5 overflow-x-auto no-scrollbar -mx-1 px-1">
+        {ready.map((b) => {
+          const sum = b.list.reduce((x, p) => x + p.price, 0);
+          return (
+            <button key={b.id} onClick={() => onOpen(b)} className="shrink-0 w-44 rounded-xl border border-zinc-100 p-2 text-start bg-gradient-to-br from-amber-50 to-rose-50">
+              <span className="grid grid-cols-2 gap-1">{b.list.slice(0, 4).map((p) => <span key={p.id} className="aspect-square rounded-lg overflow-hidden bg-white"><ProductImage product={p} alt="" className="w-full h-full !rounded-none" /></span>)}</span>
+              <span className="block mt-1.5 text-[13px] font-black text-zinc-900 line-clamp-1">{b.emoji} {b.names?.[lang] || b.names?.en}</span>
+              <span className="block text-[11px] font-bold text-zinc-500">{t('bundle.pieces', { n: b.list.length })} · <span className="line-through">{fmtPrice(sum, 'ILS')}</span></span>
+              <span className="block text-sm font-black text-rose-600">{fmtPrice(sum * (1 - (b.pct || 8) / 100), 'ILS')} <span className="text-[10px] text-emerald-700">-{b.pct || 8}%</span></span>
+            </button>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+function BundleSheet({ bundle, onClose }) {
+  const { t, products, lang, fmtPrice, nameOf, openProduct, boxItems } = useApp();
+  const byId = useMemo(() => new Map(products.map((p) => [String(p.id), p])), [products]);
+  const list = bundle.items.map((id) => byId.get(String(id))).filter(Boolean);
+  const inCart = new Set(boxItems.map((p) => String(p.pid || p.id)));
+  const have = list.filter((p) => inCart.has(String(p.id))).length;
+  const sum = list.reduce((x, p) => x + p.price, 0);
+  return (
+    <div className="fixed inset-0 z-[80] bg-black/50 flex items-end" onClick={onClose} data-bundle-sheet>
+      <div className="w-full max-h-[85vh] overflow-y-auto bg-white rounded-t-3xl p-4 space-y-3" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center gap-2"><span className="text-2xl">{bundle.emoji}</span><h3 className="flex-1 text-lg font-black text-zinc-900">{bundle.names?.[lang] || bundle.names?.en}</h3><button onClick={onClose} aria-label={t('search.clear')} className="p-1 text-zinc-500"><X className="w-5 h-5" /></button></div>
+        <p className="text-xs text-zinc-600">{t('bundle.how', { pct: bundle.pct || 8 })}</p>
+        <div className="rounded-xl bg-emerald-50 p-2.5 text-xs font-black text-emerald-800">{have >= list.length ? t('bundle.done') : t('bundle.progress', { have, n: list.length })}</div>
+        {list.map((p) => (
+          <div key={p.id} className="flex items-center gap-2.5">
+            <span className="w-14 h-14 rounded-lg overflow-hidden bg-zinc-50 shrink-0"><ProductImage product={p} alt="" className="w-full h-full" /></span>
+            <span className="flex-1 min-w-0"><span className="text-xs text-zinc-800 line-clamp-2">{nameOf(p)}</span><span className="block text-sm font-black text-rose-600">{fmtPrice(p.price, p.currency)}</span></span>
+            {inCart.has(String(p.id)) ? <span className="px-3 py-1.5 rounded-full bg-emerald-100 text-emerald-700 text-xs font-black flex items-center gap-1"><Check className="w-3.5 h-3.5" />{t('bundle.inCart')}</span>
+              : <button onClick={() => { onClose(); openProduct(p); }} className="px-3 py-1.5 rounded-full bg-rose-600 text-white text-xs font-black">{t('bundle.choose')}</button>}
+          </div>
+        ))}
+        <div className="border-t border-zinc-100 pt-2 flex justify-between text-sm"><span className="text-zinc-600">{t('bundle.total')}</span><span><span className="text-zinc-400 line-through me-1.5">{fmtPrice(sum, 'ILS')}</span><span className="font-black text-rose-600">{fmtPrice(sum * (1 - (bundle.pct || 8) / 100), 'ILS')}</span></span></div>
+      </div>
+    </div>
+  );
+}
+
 function GoesWith({ items }) {
   const { t, products, nameOf } = useApp();
   const terms = useMemo(() => {
@@ -1730,6 +1797,7 @@ function StoreTab() {
   const [localCount, setLocalCount] = useState(PAGE_SIZE);
   const emptyRun = useRef(0);
   const searchGen = useRef(0);
+  const [bundleOpen, setBundleOpen] = useState(null);
   const inflight = useRef(null);
   const sentinel = useRef(null);
   const q = query.trim();
@@ -1954,6 +2022,9 @@ function StoreTab() {
           </span>
         </div>
       )}
+      {!q && category === 'all' && <LiveBanner />}
+      {!q && category === 'all' && <BundlesRail onOpen={setBundleOpen} />}
+      {bundleOpen && <BundleSheet bundle={bundleOpen} onClose={() => setBundleOpen(null)} />}
       {false && bestToday.length > 0 && (
         <section className="mx-3 rounded-2xl bg-white p-3 shadow-[0_1px_3px_rgba(0,0,0,.05)] space-y-2">
           <div className="flex items-center gap-2">
@@ -2010,8 +2081,9 @@ function StoreTab() {
 
       {!q && (
         <Panel>
-          <div className="grid grid-cols-5 gap-1">
+          <div className="grid grid-cols-6 gap-1">
             {[
+              { id: 'ai', icon: Sparkles, label: t('ai.short'), bg: 'bg-fuchsia-100', fg: 'text-fuchsia-700', to: 'advisor' },
               { id: 'deals', icon: Flame, label: t('nav.deals'), bg: 'bg-rose-100', fg: 'text-rose-600', to: 'deals' },
               { id: 'wheel', icon: Sparkles, label: SHOP ? t('prize.short') : t('wheel.title'), bg: 'bg-amber-100', fg: 'text-amber-700', to: 'deals', run: SHOP ? () => setPrizeOpen(true) : null },
               { id: 'box', icon: Gift, label: t('box.title'), bg: 'bg-orange-100', fg: 'text-orange-600', to: 'box' },
@@ -2143,10 +2215,13 @@ function CheckoutTab() {
   }, [lang]);
   const subtotal = boxItems.reduce((s, p) => s + (p.price || 0) * qtyOf(p), 0);
   const origTotal = boxItems.reduce((s, p) => s + Math.max(p.price || 0, p.originalPrice || 0) * qtyOf(p), 0);
+  const bundles = useBundles();
+  const sf = useStorefront();
+  const bOff = bundleOff(bundles, cartLines(boxItems, qtyOf), PRICING.paypalPct).off;
   const coupon = pickCoupon(subtotal);
-  const couponOff = couponValid(coupon) ? discountFor(prizeById(coupon.prize), subtotal, cartProfit) : 0;
+  const couponOff = couponValid(coupon) ? discountFor(prizeById(coupon.prize), subtotal - bOff, Number.isFinite(cartProfit) ? cartProfit - bOff : cartProfit) : 0;
   const withGift = Boolean(gift) && subtotal >= REWARD_RULES.giftMinOrder;
-  const total = subtotal - couponOff + (withGift ? REWARD_RULES.giftPrice : 0);
+  const total = subtotal - bOff - couponOff + (withGift ? REWARD_RULES.giftPrice : 0);
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value.slice(0, k === 'notes' ? 300 : 160) }));
   const valid = form.name.trim().length >= 2 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim()) && /^[+\d][\d\s-]{6,}$/.test(form.phone.trim())
     && SHIP_COUNTRIES.includes(form.country) && form.city.trim().length >= 2 && form.address.trim().length >= 4;
@@ -2228,10 +2303,17 @@ function CheckoutTab() {
         ))}
         <div className="border-t border-zinc-100 pt-2 space-y-1 text-sm">
           <div className="flex justify-between text-zinc-600"><span>{t('shop.shipping')}</span><span className="font-bold text-emerald-700">{t('shop.free')}</span></div>
+          {bOff > 0 && <div className="flex justify-between text-emerald-700 font-bold" data-bundle-line><span>🎁 {t('bundle.line')}</span><span dir="ltr">-{fmtPrice(bOff, PRICING.currency)}</span></div>}
           <CouponLine subtotal={subtotal} />
           <GiftLine subtotal={subtotal} />
           <div className="flex justify-between font-black text-zinc-900"><span>{t('shop.total')}</span><span className="text-rose-600 text-lg">{fmtPrice(total, PRICING.currency)}</span></div>
         </div>
+        {sf.whatsapp && (
+          <a data-wa-order target="_blank" rel="noopener noreferrer" className="mt-1 w-full py-2.5 rounded-full bg-emerald-500 text-white text-sm font-black flex items-center justify-center gap-2"
+            href={waLink(sf.whatsapp, [t('wa.hello'), ...boxItems.map((p) => `• ${nameOf(p).slice(0, 60)}${p.skuLabel ? ` (${p.skuLabel})` : ''} ×${qtyOf(p)} — ${fmtPrice((p.price || 0) * qtyOf(p), p.currency)}\n${location.origin}${location.pathname}?p=${p.pid || p.id}`), `${t('shop.total')}: ${fmtPrice(total, PRICING.currency)}`].join('\n'))}>
+            💬 {t('wa.order')}
+          </a>
+        )}
       </section>
 
       <section className="bg-white rounded-2xl p-3 space-y-2">
@@ -2701,6 +2783,114 @@ function DiscoverTab() {
 // المساعدة والتواصل: أسئلة متكررة + رسالة لصاحب المتجر (بتوصل للمكتب)
 // =====================================================================
 const FAQ = ['delivery', 'track', 'customs', 'return', 'damaged', 'pay', 'data'];
+// واجهة المتجر من المكتب: رقم واتساب للطلبات + بث مباشر
+let storefrontPromise = null;
+function useStorefront() {
+  const [sf, setSf] = useState({ whatsapp: '', live: null });
+  useEffect(() => {
+    if (!API_URL) return undefined;
+    storefrontPromise ||= fetch(`${API_URL}/storefront`).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
+    let live = true;
+    storefrontPromise.then((d) => live && setSf({ whatsapp: /^\d{9,15}$/.test(d?.whatsapp || '') ? d.whatsapp : '', live: d?.live?.on && /^https:\/\//.test(d.live.url || '') ? d.live : null }));
+    return () => { live = false; };
+  }, []);
+  return sf;
+}
+const waLink = (phone, text) => `https://wa.me/${phone}?text=${encodeURIComponent(text.slice(0, 1500))}`;
+// يوتيوب بينعرض جوّا التطبيق؛ تيك توك/إنستغرام/فيسبوك بيفتحوا بتطبيقهم
+function youtubeEmbed(u) {
+  try {
+    const x = new URL(u); let id = '';
+    if (/youtu\.be$/.test(x.hostname)) id = x.pathname.slice(1);
+    else if (/youtube\.com$/.test(x.hostname)) id = x.searchParams.get('v') || (x.pathname.match(/\/(live|embed|shorts)\/([\w-]{6,})/) || [])[2] || '';
+    return /^[\w-]{6,20}$/.test(id) ? `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&playsinline=1` : '';
+  } catch { return ''; }
+}
+
+// 🔴 بث مباشر: صاحب المتجر أو مؤثر بيعرض منتجات، والناس بتشتري وهي بتتفرج
+function LiveBanner() {
+  const { t, products, openProduct, fmtPrice, nameOf } = useApp();
+  const { live } = useStorefront();
+  const [open, setOpen] = useState(false);
+  if (!live) return null;
+  const byId = new Map(products.map((p) => [String(p.id), p]));
+  const pins = (live.items || []).map((id) => byId.get(String(id))).filter(Boolean);
+  const embed = youtubeEmbed(live.url);
+  return (
+    <>
+      <button onClick={() => (embed ? setOpen(true) : window.open(live.url, '_blank', 'noopener'))} className="mx-3 w-[calc(100%-1.5rem)] rounded-2xl bg-gradient-to-r from-rose-600 to-fuchsia-600 text-white p-3 flex items-center gap-3 text-start" data-live>
+        <span className="relative flex w-3 h-3"><span className="absolute inset-0 rounded-full bg-white animate-ping" /><span className="relative w-3 h-3 rounded-full bg-white" /></span>
+        <span className="flex-1"><span className="block text-[11px] font-black uppercase tracking-wide">{t('live.now')}</span><span className="block text-sm font-black line-clamp-1">{live.title || t('live.default')}</span></span>
+        <span className="px-3 py-1.5 rounded-full bg-white text-rose-600 text-xs font-black">{t('live.watch')}</span>
+      </button>
+      {open && (
+        <div className="fixed inset-0 z-[85] bg-black flex flex-col" data-live-player>
+          <div className="flex items-center justify-between p-3 text-white"><span className="text-sm font-black">🔴 {live.title || t('live.default')}</span><button onClick={() => setOpen(false)} aria-label={t('search.clear')}><X className="w-6 h-6" /></button></div>
+          <iframe title="live" src={embed} className="w-full flex-1" allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
+          {pins.length > 0 && (
+            <div className="bg-white p-2 flex gap-2 overflow-x-auto no-scrollbar">
+              {pins.map((p) => (
+                <button key={p.id} onClick={() => { setOpen(false); openProduct(p); }} className="shrink-0 w-28 text-start">
+                  <span className="block aspect-square rounded-xl overflow-hidden bg-zinc-50"><ProductImage product={p} alt={nameOf(p)} className="w-full h-full !rounded-none" /></span>
+                  <span className="block text-xs font-black text-rose-600 mt-0.5">{fmtPrice(p.price, p.currency)} · {t('live.buy')}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </>
+  );
+}
+
+// 💬 سما — موظفة خدمة الزباين (ذكاء اصطناعي، 24 ساعة، بلغة الزبون)
+function SupportChat() {
+  const { t, lang, runSearch } = useApp();
+  const { whatsapp } = useStorefront();
+  const [msgs, setMsgs] = useState(() => { const m = store.get('mm.chat', []); return Array.isArray(m) ? m.slice(-20) : []; });
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const end = useRef(null);
+  useEffect(() => { store.set('mm.chat', msgs.slice(-20)); end.current?.scrollIntoView?.({ block: 'nearest' }); }, [msgs]);
+  const send = async (v = text) => {
+    const q = v.trim().slice(0, 500);
+    if (!q || busy || !API_URL) return;
+    const next = [...msgs, { role: 'user', content: q }];
+    setMsgs(next); setText(''); setBusy(true);
+    try {
+      const r = await fetch(`${API_URL}/support-chat`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lang, messages: next.slice(-8).map(({ role, content }) => ({ role, content })) }) });
+      const d = await r.json();
+      if (!d.reply) throw new Error('none');
+      setMsgs((m) => [...m, { role: 'assistant', content: String(d.reply).slice(0, 900), search: /^[a-z0-9 -]{3,50}$/i.test(d.search || '') ? d.search : '', human: Boolean(d.human) }]);
+    } catch { setMsgs((m) => [...m, { role: 'assistant', content: t('chat.busy'), human: true }]); }
+    finally { setBusy(false); }
+  };
+  const quick = ['chat.q1', 'chat.q2', 'chat.q3', 'chat.q4'];
+  return (
+    <section className="mx-3 rounded-2xl bg-white border border-zinc-100 p-3 space-y-2" data-support-chat>
+      <div className="flex items-center gap-2"><span className="w-9 h-9 rounded-full bg-gradient-to-br from-sky-500 to-indigo-600 text-white flex items-center justify-center font-black">س</span><div className="flex-1"><p className="text-sm font-black text-zinc-900">{t('chat.title')}</p><p className="text-[11px] text-emerald-600 font-bold">● {t('chat.online')}</p></div></div>
+      <div className="max-h-80 overflow-y-auto space-y-2 py-1">
+        {!msgs.length && <p className="rounded-2xl bg-zinc-100 p-2.5 text-[13px] text-zinc-800 w-fit max-w-[85%]">{t('chat.hello')}</p>}
+        {msgs.map((m, i) => (
+          <div key={i} className={`flex flex-col ${m.role === 'user' ? 'items-end' : 'items-start'}`}>
+            <p dir="auto" className={`rounded-2xl p-2.5 text-[13px] max-w-[85%] whitespace-pre-wrap ${m.role === 'user' ? 'bg-sky-600 text-white' : 'bg-zinc-100 text-zinc-800'}`}>{m.content}</p>
+            {m.search && <button onClick={() => runSearch(m.search)} className="mt-1 px-3 py-1 rounded-full bg-orange-100 text-orange-700 text-[11px] font-black">🔎 {t('chat.seeProducts')}</button>}
+            {m.human && whatsapp && <a href={waLink(whatsapp, t('chat.waIntro'))} target="_blank" rel="noopener noreferrer" className="mt-1 px-3 py-1 rounded-full bg-emerald-500 text-white text-[11px] font-black">💬 {t('chat.whatsapp')}</a>}
+          </div>
+        ))}
+        {busy && <p className="text-xs text-zinc-400 flex items-center gap-1.5"><Loader2 className="w-3.5 h-3.5 animate-spin" />{t('chat.typing')}</p>}
+        <div ref={end} />
+      </div>
+      {!msgs.length && <div className="flex gap-1.5 overflow-x-auto no-scrollbar">{quick.map((k) => <button key={k} onClick={() => send(t(k))} className="shrink-0 px-3 py-1.5 rounded-full border border-zinc-200 text-[11px] font-bold text-zinc-700">{t(k)}</button>)}</div>}
+      <div className="flex gap-2">
+        <input value={text} onChange={(e) => setText(e.target.value.slice(0, 500))} onKeyDown={(e) => { if (e.key === 'Enter') send(); }} placeholder={t('chat.placeholder')} dir="auto" className="flex-1 min-w-0 rounded-full border border-zinc-200 px-4 py-2 text-sm outline-none focus:border-sky-400" />
+        <button onClick={() => send()} disabled={busy || !text.trim()} className="shrink-0 px-4 rounded-full bg-sky-600 text-white text-xs font-black disabled:opacity-50">{t('chat.send')}</button>
+      </div>
+      <p className="text-[10px] text-zinc-400">{t('chat.note')}</p>
+    </section>
+  );
+}
+
 function HelpTab() {
   const { t, lang, myOrders, go, BackIcon } = useApp();
   const saved = store.get('mm.address', {}) || {};
@@ -2721,6 +2911,7 @@ function HelpTab() {
         <button onClick={() => go('account')} aria-label={t('product.back')} className="p-1.5 rounded-full bg-white/20"><BackIcon className="w-4 h-4" /></button>
         <div><h2 className="text-xl font-black">{t('help.title')}</h2><p className="text-xs text-white/90">{t('help.sub')}</p></div>
       </div>
+      <SupportChat />
       <section className="mx-3 rounded-2xl bg-white border border-zinc-100 divide-y divide-zinc-100">
         {FAQ.map((k) => (
           <details key={k} className="group p-3">
@@ -3106,8 +3297,10 @@ function GiftBoxTab() {
   const { t, fmtNum, fmtPrice, boxItems, removeFromBox, clearBox, buy, openProduct, nameOf, go, qtyOf, setQty, pickCoupon, cartProfit, gift } = useApp();
   const total = boxItems.reduce((sum, p) => sum + (p.price || 0) * qtyOf(p), 0);
   const currency = boxItems[0]?.currency || 'ILS';
+  const bundles = useBundles();
+  const bOff = SHOP ? bundleOff(bundles, cartLines(boxItems, qtyOf), PRICING.paypalPct).off : 0;
   const coupon = pickCoupon(total);
-  const couponOff = SHOP && couponValid(coupon) ? discountFor(prizeById(coupon.prize), total, cartProfit) : 0;
+  const couponOff = (SHOP && couponValid(coupon) ? discountFor(prizeById(coupon.prize), total - bOff, Number.isFinite(cartProfit) ? cartProfit - bOff : cartProfit) : 0) + bOff;
   const giftAdd = SHOP && gift && total >= REWARD_RULES.giftMinOrder ? REWARD_RULES.giftPrice : 0;
 
   const share = () => {
@@ -3280,6 +3473,104 @@ function TryCamera({ p, onClose }) {
   );
 }
 
+// 🤖 تحدّي "خلّي الذكاء يختار": طلب مجنون ← قائمة منتجات حقيقية بالميزانية ← بطاقة حلوة للمشاركة
+function AiChallenge() {
+  const { t, lang, fmtPrice, nameOf, openProduct, shipTo, showToast } = useApp();
+  const [text, setText] = useState(() => { try { return (new URLSearchParams(location.search).get('ai') || '').slice(0, 200); } catch { return ''; } });
+  const [state, setState] = useState('idle'); // idle | thinking | error
+  const [res, setRes] = useState(null); // {title, budget, picks:[{label, p}]}
+  const cardRef = useRef(null);
+  const examples = ['ai.ex1', 'ai.ex2', 'ai.ex3', 'ai.ex4'];
+  const run = async (v = text) => {
+    const q = v.trim();
+    if (q.length < 4 || !API_URL) return;
+    setState('thinking'); setRes(null);
+    try {
+      const r = await fetch(`${API_URL}/ai-pick?${new URLSearchParams({ text: q, lang })}`);
+      const d = await r.json();
+      if (!Array.isArray(d.items)) throw new Error('none');
+      const items = d.items.filter((i) => typeof i?.query === 'string').slice(0, 7);
+      // لكل قطعة: أحسن منتج حقيقي بحدود ميزانيتها (وإلا الأرخص)
+      const picks = await Promise.all(items.map(async (i) => {
+        try {
+          const pr = await fetch(`${API_URL}/products?${new URLSearchParams({ q: i.query.replace(/[<>"'`;{}]/g, ''), page: '1', lang, to: shipTo, cat: 'all' })}`);
+          const list = shopify(sanitizeList((await pr.json()).products)).filter((p) => p.price > 0);
+          const fit = list.filter((p) => p.price <= (Number(i.max) || 1e9));
+          const p = (fit.length ? fit : [...list].sort((a, b) => a.price - b.price))[0];
+          return p ? { label: String(i.label || '').slice(0, 40), p } : null;
+        } catch { return null; }
+      }));
+      const ok = picks.filter(Boolean);
+      if (ok.length < 2) throw new Error('none');
+      setRes({ title: String(d.title || q).slice(0, 60), budget: Number(d.budget) || 0, ask: q, picks: ok });
+      setState('idle');
+    } catch { setState('error'); }
+  };
+  useEffect(() => { if (text) run(text); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const total = res ? res.picks.reduce((x, k) => x + k.p.price, 0) : 0;
+  // بطاقة صورة للمشاركة (تيك توك، إنستغرام، واتساب) + رابط بيفتح نفس التحدّي عند صاحبك
+  const share = async () => {
+    if (!res) return;
+    const link = `${location.origin}${location.pathname}?ai=${encodeURIComponent(res.ask)}`;
+    try {
+      const W = 1080; const H = 1350; const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+      const grad = g.createLinearGradient(0, 0, W, H); grad.addColorStop(0, '#f97316'); grad.addColorStop(1, '#be123c'); g.fillStyle = grad; g.fillRect(0, 0, W, H);
+      g.fillStyle = '#fff'; g.textAlign = 'center'; g.direction = document.dir || 'rtl';
+      g.font = 'bold 44px system-ui, sans-serif'; g.fillText(`🤖 ${t('ai.title')}`, W / 2, 90);
+      g.font = 'bold 60px system-ui, sans-serif'; g.fillText(res.title.slice(0, 30), W / 2, 180);
+      g.font = '36px system-ui, sans-serif'; g.fillText(`«${res.ask.slice(0, 44)}»`, W / 2, 240);
+      const load = (src) => new Promise((ok) => { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => ok(im); im.onerror = () => ok(null); im.src = src; setTimeout(() => ok(null), 4000); });
+      const cells = res.picks.slice(0, 6); const cw = 300; const ch = 380; const gap = 30; const x0 = (W - (cw * 3 + gap * 2)) / 2;
+      const imgs = await Promise.all(cells.map((k) => load(k.p.images?.[0] || '')));
+      cells.forEach((k, i) => {
+        const x = x0 + (i % 3) * (cw + gap); const y = 300 + Math.floor(i / 3) * (ch + gap);
+        g.fillStyle = '#fff'; g.beginPath(); g.roundRect?.(x, y, cw, ch, 28); g.fill();
+        try { if (imgs[i]) g.drawImage(imgs[i], x + 20, y + 20, cw - 40, cw - 40); } catch { /* صورة بدون إذن */ }
+        g.fillStyle = '#18181b'; g.font = 'bold 30px system-ui, sans-serif'; g.fillText(k.label.slice(0, 16), x + cw / 2, y + cw + 10);
+        g.fillStyle = '#e11d48'; g.font = 'bold 34px system-ui, sans-serif'; g.fillText(fmtPrice(k.p.price, 'ILS'), x + cw / 2, y + cw + 52);
+      });
+      g.fillStyle = '#fff'; g.font = 'bold 64px system-ui, sans-serif'; g.fillText(`${t('ai.total')}: ${fmtPrice(total, 'ILS')}`, W / 2, H - 150);
+      g.font = 'bold 40px system-ui, sans-serif'; g.fillText(`Lumi · ${t('ai.tryYou')}`, W / 2, H - 80);
+      let blob = null; try { blob = await new Promise((ok) => c.toBlob(ok, 'image/png')); } catch { blob = null; }
+      const file = blob ? new File([blob], 'lumi-ai-challenge.png', { type: 'image/png' }) : null;
+      if (file && navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], text: `${res.title} — ${link}` }); return; }
+      if (navigator.share) { await navigator.share({ title: res.title, text: res.title, url: link }); return; }
+      if (blob) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'lumi-ai-challenge.png'; a.click(); }
+      await navigator.clipboard?.writeText(link); showToast(t('ai.copied'));
+    } catch { /* الزبون سكّر المشاركة */ }
+  };
+  return (
+    <div className="mx-3 rounded-2xl p-4 space-y-3 bg-gradient-to-br from-fuchsia-600 to-rose-600 text-white" data-ai-challenge>
+      <div className="flex items-center gap-2"><span className="text-xl">🤖</span><h2 className="text-base font-black">{t('ai.title')}</h2></div>
+      <p className="text-xs text-white/85">{t('ai.sub')}</p>
+      <div className="flex gap-2">
+        <input value={text} onChange={(e) => setText(e.target.value.slice(0, 200))} onKeyDown={(e) => { if (e.key === 'Enter') run(); }} placeholder={t('ai.placeholder')} dir="auto"
+          className="flex-1 min-w-0 rounded-full px-4 py-2.5 text-sm text-zinc-900 outline-none" />
+        <button onClick={() => run()} disabled={state === 'thinking' || text.trim().length < 4} className="shrink-0 px-4 rounded-full bg-zinc-900 text-white text-xs font-black disabled:opacity-60">{state === 'thinking' ? <Loader2 className="w-4 h-4 animate-spin" /> : t('ai.go')}</button>
+      </div>
+      <div className="flex gap-1.5 overflow-x-auto no-scrollbar">{examples.map((k) => <button key={k} onClick={() => { setText(t(k)); run(t(k)); }} className="shrink-0 px-3 py-1.5 rounded-full bg-white/15 text-[11px] font-bold">{t(k)}</button>)}</div>
+      {state === 'thinking' && <p className="text-xs font-bold flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" />{t('ai.thinking')}</p>}
+      {state === 'error' && <p className="text-xs font-bold text-amber-200">{t('ai.error')}</p>}
+      {res && (
+        <div ref={cardRef} className="rounded-2xl bg-white text-zinc-900 p-3 space-y-2" data-ai-card>
+          <p className="text-sm font-black">✨ {res.title}</p>
+          <div className="grid grid-cols-3 gap-2">
+            {res.picks.map((k) => (
+              <button key={k.p.id} onClick={() => openProduct(k.p)} className="text-start">
+                <span className="block aspect-square rounded-xl overflow-hidden bg-zinc-50"><ProductImage product={k.p} alt={nameOf(k.p)} className="w-full h-full !rounded-none" /></span>
+                <span className="block text-[11px] font-bold text-zinc-600 truncate mt-1">{k.label}</span>
+                <span className="block text-xs font-black text-rose-600">{fmtPrice(k.p.price, k.p.currency)}</span>
+              </button>
+            ))}
+          </div>
+          <div className="flex items-center justify-between text-sm font-black"><span>{t('ai.total')}</span><span className={res.budget && total > res.budget * 1.05 ? 'text-amber-600' : 'text-emerald-700'}>{fmtPrice(total, 'ILS')}{res.budget ? <span className="text-[11px] text-zinc-400 ms-1">/ {fmtPrice(res.budget, 'ILS')}</span> : null}</span></div>
+          <button onClick={share} className="w-full py-2.5 rounded-full bg-gradient-to-r from-fuchsia-600 to-rose-600 text-white text-sm font-black flex items-center justify-center gap-2"><Share2 className="w-4 h-4" />{t('ai.share')}</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function AdvisorTab() {
   const { t, lang, fmtPrice, products, nameOf, shipTo } = useApp();
   // الزبون بيكتب لمين الهدية بكلامه، والذكاء بيقترح أفكار، وكل فكرة إلها منتجات بلا نهاية
@@ -3350,6 +3641,7 @@ function AdvisorTab() {
 
   return (
     <div className="py-4 space-y-4">
+      <AiChallenge />
       <div className="mx-3 bg-gradient-to-br from-amber-50 to-orange-50 border border-orange-200 rounded-2xl p-4 space-y-3">
         <div className="flex items-center gap-2">
           <Wand2 className="w-5 h-5 text-orange-700" />
@@ -3716,7 +4008,7 @@ export default function App() {
   const nameOf = (p) => p.names?.[lang] || p.names?.en || '';
 
   // --- الحالة ---
-  const [tab, setTab] = useState(() => { try { return new URLSearchParams(location.search).get('page') === 'help' ? 'help' : 'store'; } catch { return 'store'; } });
+  const [tab, setTab] = useState(() => { try { const u = new URLSearchParams(location.search); return u.get('page') === 'help' ? 'help' : u.get('ai') ? 'advisor' : 'store'; } catch { return 'store'; } });
   const [category, setCategory] = useState('all');
   const [selected, setSelected] = useState(null);
   // المفضلة بتنحفظ كمنتجات كاملة (عشان منتجات البحث المباشر كمان تضل محفوظة)

@@ -150,6 +150,10 @@ async function main() {
   const cat = cats[Math.floor(rnd() * cats.length)] || 'home';
   const catPicks = shuffle(pool.filter((p) => p.category === cat), rnd).slice(0, 5);
   const minPrice = (l) => usdText(Math.min(...l.map((p) => p.usd)));
+  // "أغرب منتج اليوم": منتج غريب ومفيد (بيخلّي الناس تعلّق "شو هاد؟!" وتعمل منشن لصحابها)
+  const WEIRD = /\b(gadget|creative|funny|novelty|weird|magic|mini|portable|automatic|smart|levitat|rotating|lazy|cute|hidden|transforming|foldable|self[- ]|anti[- ]|3d|glow|projector|robot)\b/i;
+  const weirdPool = pool.filter((p) => WEIRD.test(p.name || '') && p.sales >= 50);
+  const weird = weirdPool.length ? weirdPool[Math.floor(rnd() * Math.min(25, weirdPool.length))] : null;
   director.log('social.lineup', { count: top.length + cheap.length, cat });
   await director.done(list.length);
   if (!list.length) { console.log('social: no products'); return; }
@@ -168,7 +172,9 @@ async function main() {
       { file: 'reel-under10.mp4', sec: 9, data: { kind: 'grid', logo: logoOk, title: 'Everything under $10 💸', sub: 'Small prices · big smiles', items: cheap.slice(0, 27) },
         lead: 'Everything under $10 💸 Cute, useful and cheap — which one would you get?', tags: ['#under10', '#budgetfinds'], at: '23:30' },
       { file: 'reel-deal.mp4', sec: 8, data: { kind: 'spot', logo: logoOk, badge: deal.off ? `-${deal.off}% TODAY` : 'DEAL OF THE DAY', items: [{ ...deal, proof: `${deal.rating ? deal.rating.toFixed(1) + ' · ' : ''}${salesText(deal.sales)} sold worldwide` }] },
-        lead: `Deal of the day ⚡ ${deal.name} — now ${deal.priceText}${deal.wasText ? ` (was ${deal.wasText})` : ''}.`, tags: TAGS[deal.category] || [], at: '14:00' }
+        lead: `Deal of the day ⚡ ${deal.name} — now ${deal.priceText}${deal.wasText ? ` (was ${deal.wasText})` : ''}.`, tags: TAGS[deal.category] || [], at: '14:00' },
+      ...(weird ? [{ file: 'reel-weird.mp4', sec: 8, data: { kind: 'spot', logo: logoOk, badge: 'WEIRDEST FIND TODAY 🤯', items: [{ ...weird, proof: `${salesText(weird.sales)} people already got one` }] },
+        lead: `Weirdest find of the day 🤯 What is this?! 👀 Tag a friend who needs it — ${weird.priceText}.`, tags: ['#weirdfinds', '#whatisthis', '#gadgets', '#tiktokmademebuyit'], at: '20:30', weird: true }] : [])
     ];
     for (const j of jobs) {
       if (!j.data.items.length) continue;
@@ -176,6 +182,7 @@ async function main() {
         await renderVideo(p, j.data, path.join(OUT, j.file), j.sec);
         made += 1;
         posts.push({ type: 'reel', platforms: ['instagram', 'tiktok'], files: [j.file], caption: caption(j.lead, j.tags), postAtUtc: j.at });
+        if (j.weird) { const w = makeEmployee('weirdFinder'); w.log('weird.made', { name: String(weird.name || '').slice(0, 60) }); await w.done(1); }
       } catch (err) { reels.log('error', { message: String(err.message).slice(0, 160) }); }
     }
     reels.log('social.reels', { count: made });

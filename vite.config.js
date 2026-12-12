@@ -10,7 +10,7 @@ const csp = (apiUrl) => {
     "default-src 'self'",
     // PayPal: فورم البطاقة جوا التطبيق (iframe آمن من PayPal — رقم البطاقة ما بيمرق عنا)
     "script-src 'self' https://www.paypal.com https://*.paypal.com https://*.paypalobjects.com",
-    "frame-src https://*.paypal.com https://*.paypalobjects.com",
+    "frame-src https://*.paypal.com https://*.paypalobjects.com https://www.youtube-nocookie.com",
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src https://fonts.gstatic.com",
     "img-src 'self' https: data: blob:",

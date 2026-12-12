@@ -93,6 +93,10 @@ jobs:
         run: node pipeline/rates.js
         continue-on-error: true
 
+      - name: Bundles maker (Basel) + seasonal campaigns
+        run: node pipeline/bundles.js
+        continue-on-error: true
+
       - name: Build app
         env:
           VITE_API_URL: ${{ vars.API_URL || 'https://magic-moment-api.lumi-shop.workers.dev' }}
@@ -192,6 +196,21 @@ jobs:
           node pipeline/social.mjs
         continue-on-error: true
 
+      - name: Cyber security team (every hour, 24/7)
+        if: github.event_name != 'push'
+        env:
+          API_URL: ${{ vars.API_URL || 'https://magic-moment-api.lumi-shop.workers.dev' }}
+          OWN_TOKEN: ${{ secrets.ORDERS_ADMIN_TOKEN }}
+          ADMIN_PIN: ${{ secrets.NEW_ADMIN_PIN || secrets.ADMIN_PIN }}
+          ADMIN_PIN_OLD: ${{ secrets.ADMIN_PIN }}
+        run: |
+          if [ -n "$OWN_TOKEN" ]; then export ORDERS_ADMIN_TOKEN="$OWN_TOKEN"; else
+            export ORDERS_ADMIN_TOKEN=$(node -e "process.stdout.write(require('crypto').pbkdf2Sync(process.env.ADMIN_PIN || '', 'lumi-orders-v2', 300000, 32, 'sha256').toString('hex'))")
+          fi
+          echo "::add-mask::$ORDERS_ADMIN_TOKEN"
+          node pipeline/security.js
+        continue-on-error: true
+
       - name: Lock the office vault (encrypt reports)
         env:
           ADMIN_PIN: ${{ secrets.NEW_ADMIN_PIN || secrets.ADMIN_PIN }}
@@ -204,10 +223,36 @@ jobs:
           git config user.name "magic-moment-team"
           git config user.email "team@users.noreply.github.com"
           git rm --cached --ignore-unmatch -q public/data/team-status.json public/data/history.json public/data/earnings.json || true
-          git add public/data public/videos pipeline/ae-token.enc pipeline/wanted.json 2>/dev/null || git add public/data public/videos pipeline/wanted.json 2>/dev/null || git add public/data public/videos || true
+          git add public/data public/videos pipeline/ae-token.enc pipeline/wanted.json pipeline/security-state.json 2>/dev/null || git add public/data public/videos pipeline/wanted.json pipeline/security-state.json 2>/dev/null || git add public/data public/videos || true
           git diff --cached --quiet || git commit -m "Daily products update $(date -u +%F)"
           for i in 1 2 3 4 5; do git push && break; git pull --rebase -X ours -q || true; sleep 5; done
 
+
+      - name: Office on its own address (separate from the shop)
+        id: office
+        continue-on-error: true
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || '43875978fcd2224bfaf1b878ee12a4af' }}
+          VITE_API_URL: ${{ vars.API_URL || 'https://magic-moment-api.lumi-shop.workers.dev' }}
+          VITE_REPO: ${{ github.repository }}
+        run: |
+          [ -n "$CLOUDFLARE_API_TOKEN" ] || { echo "no cloudflare key"; exit 1; }
+          rm -rf office-dist
+          npx vite build --config vite.office.config.js --outDir office-dist
+          # بس ملفات المكتب (بدون صفحات وبيانات المتجر)
+          find office-dist -mindepth 1 -maxdepth 1 ! -name office ! -name assets ! -name icons -exec rm -rf {} +
+          mkdir -p office-dist/data
+          cp dist/data/office.enc dist/data/products.json office-dist/data/
+          [ -d dist/social ] && cp -r dist/social office-dist/ || true
+          cp office-host/_headers office-host/index.html office-dist/
+          npx -y wrangler@4.86.0 deploy --config office-host/wrangler.toml
+          code=$(curl -s -o /dev/null -w '%{http_code}' https://lumi-office.lumi-shop.workers.dev/office/)
+          echo "office HTTP $code"; [ "$code" = "200" ]
+
+      - name: Shop without the office (only after the office moved)
+        if: steps.office.outcome == 'success'
+        run: ./scripts/office-move.sh https://lumi-office.lumi-shop.workers.dev/office/
 
       - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3

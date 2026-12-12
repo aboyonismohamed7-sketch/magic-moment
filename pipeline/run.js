@@ -209,7 +209,7 @@ async function main() {
   // طلبات موظفة البحث: منتجات دوّر عليها الزباين وما لقوها (pipeline/wanted.json)
   try {
     const wanted = JSON.parse(await fs.readFile(path.join(ROOT, 'pipeline', 'wanted.json'), 'utf8'));
-    for (const kw of (Array.isArray(wanted.keywords) ? wanted.keywords : []).slice(0, 12)) {
+    for (const kw of (Array.isArray(wanted.keywords) ? wanted.keywords : []).slice(0, 18)) {
       if (!/^[a-z0-9 -]{3,50}$/i.test(kw)) continue;
       try {
         const found = await hotProducts({ keywords: kw, language: LANGUAGES.en, currency: CURRENCY, shipTo: SHIP_TO_COUNTRY });

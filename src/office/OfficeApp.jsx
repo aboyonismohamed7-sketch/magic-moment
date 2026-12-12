@@ -3,7 +3,7 @@ import {
   Building2, FileText, BarChart3, Settings, Play, Pause, Lock, LogOut, Globe, Check, Clock,
   AlertTriangle, Smartphone, Download, ExternalLink, Sparkles, Crown, MessageCircle, Send, Package, Clapperboard, Copy, ShoppingBag, Wallet } from 'lucide-react';
 import { LANGS } from '../i18n.js';
-import Orders, { CjPanel } from './Orders.jsx';
+import Orders, { CjPanel, StorefrontPanel } from './Orders.jsx';
 // المكتب ثلاثي الأبعاد بينزل بس لما تفتحه (مكتبة three كبيرة)
 const Office3D = React.lazy(() => import('./Office3D.jsx'));
 // المكتب إلك إنت، فبيضل بالعربي والعبري والإنجليزي
@@ -854,7 +854,7 @@ export default function OfficeApp() {
             </>
           )}
           {tab === 'orders' && <Orders t={t} fmtDate={fmtDate} locale={locale} pin={pinRef.current} />}
-          {tab === 'social' && <SocialKit t={t} locale={locale} />}
+          {tab === 'social' && <div className="space-y-4"><StorefrontPanel t={t} pin={pinRef.current} /><SocialKit t={t} locale={locale} /></div>}
           {tab === 'ae' && <AePanel t={t} status={status} fmtDate={fmtDate} />}
           {tab === 'cj' && <CjPanel t={t} fmtDate={fmtDate} locale={locale} pin={pinRef.current} />}
           {tab === 'chat' && <Chat t={t} status={status} products={products} fmtDate={fmtDate} fmtMoney={fmtMoney} lang={lang} earnings={earnings} />}

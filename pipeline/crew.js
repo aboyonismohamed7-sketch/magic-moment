@@ -172,6 +172,22 @@ async function main() {
     me.log('crew.similar', { count: n, k: sim?.nn?.[0]?.length || 0 });
     return { count: n, warn: n < list.length * 0.9 };
   });
+  // ---------- الفريق الجديد: باقات، مواسم، بث، خدمة زباين، واتساب، تحدّي الذكاء، ضد الإرجاع ----------
+  await job('returnGuard', (me) => {
+    const risky = list.filter((p) => (p.positiveRate || 0) < 94 || (p.sales || 0) < 300).length;
+    me.log('crew.returns', { count: list.length, risky });
+    return { count: list.length, warn: risky > list.length * 0.5 };
+  });
+  await job('seasonCampaigner', async (me) => {
+    const { upcomingSeason } = await import('./seasons.js');
+    const sz = upcomingSeason(new Date());
+    if (sz) me.log('crew.season', { id: sz.id, days: sz.days }); else me.log('crew.noSeason');
+    return { count: sz ? 1 : 0 };
+  });
+  await job('supportAgent', (me) => { me.log('crew.support'); return { count: 1 }; });
+  await job('liveHost', (me) => { me.log('crew.live'); return { count: 1 }; });
+  await job('whatsappDesk', (me) => { me.log('crew.wa'); return { count: 1 }; });
+  await job('aiChallengeHost', (me) => { me.log('crew.aiChallenge'); return { count: 1 }; });
   await job('reviewArmy', (me) => {
     const issues = list.filter((p) => !(p.images || []).length || !(p.price > 0) || !p.names?.en || !p.names?.he || !p.names?.ar).length;
     me.log('crew.army', { count: list.length, per: Math.max(1, Math.ceil(list.length / 1000)), issues });
