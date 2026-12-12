@@ -122,6 +122,7 @@ jobs:
           ADMIN_PIN_OLD: ${{ secrets.ADMIN_PIN }}
         run: node pipeline/designer.js
         continue-on-error: true
+        timeout-minutes: 10
 
       - name: Google pages and sitemap (Iyad)
         run: node pipeline/seo.js

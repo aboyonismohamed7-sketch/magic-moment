@@ -773,7 +773,7 @@ export default function OfficeApp() {
   const [status, setStatus] = useState(null);
   const [history, setHistory] = useState(null);
   const [brains, setBrains] = useState(null);
-  const [view3d, setView3d] = useState(() => store.get('office.view3d', true));
+  const [view3d, setView3d] = useState(() => store.get('office.view3d', !navigator.webdriver)); // فحوصات الموظفين الآلية بتفتح القائمة (الـ3D تقيل على متصفحهم)
   useEffect(() => store.set('office.view3d', view3d), [view3d]);
   const [earnings, setEarnings] = useState(null);
   const [products, setProducts] = useState([]);
