@@ -22,6 +22,15 @@ export const LANGS = {
 
 export const STRINGS = {
   ar: {
+    'pd.realVideo': "فيديو المنتج الحقيقي",
+    'rw.nextGot': "كوبون {amount} للطلبية الجاية — صالح أسبوعين، بتلاقيه بالمحفظة",
+    'rw.surpriseGot': "مفاجأة! هاي طلبيتك التالتة — كوبون إضافي {amount}",
+    'rw.pointsGot': "كسبت {n} نقطة ولاء",
+    'rw.points': "نقاط الولاء",
+    'rw.pointsHow': "كل شيكل بتصرفه = نقطة. كل {need} نقطة = كوبون {amount}",
+    'rw.pointsRedeem': "بدّل النقاط بكوبون",
+    'rw.pointsLeft': "ضلّك {n} نقطة للكوبون",
+    'rw.pointsRedeemed': "الكوبون انضاف للمحفظة 🎉",
     'pay.cardHint': "بصفحة البطاقة: تاريخ الانتهاء أرقام بس (شهر وسنة)، مثلاً 0828 = 08/28",
     'pay.methods': "طريقة الدفع",
     'pay.card': "بطاقة ائتمان",
@@ -445,6 +454,15 @@ export const STRINGS = {
   },
 
   he: {
+    'pd.realVideo': "סרטון אמיתי של המוצר",
+    'rw.nextGot': "קופון {amount} להזמנה הבאה — בתוקף שבועיים, מחכה לך בארנק",
+    'rw.surpriseGot': "הפתעה! זו ההזמנה השלישית שלך — קופון נוסף {amount}",
+    'rw.pointsGot': "צברת {n} נקודות נאמנות",
+    'rw.points': "נקודות נאמנות",
+    'rw.pointsHow': "כל שקל = נקודה. כל {need} נקודות = קופון {amount}",
+    'rw.pointsRedeem': "להמיר נקודות לקופון",
+    'rw.pointsLeft': "עוד {n} נקודות לקופון",
+    'rw.pointsRedeemed': "הקופון נוסף לארנק 🎉",
     'pay.cardHint': "בעמוד הכרטיס: תוקף בספרות בלבד (חודש ושנה), למשל 0828 = 08/28",
     'pay.methods': "אמצעי תשלום",
     'pay.card': "כרטיס אשראי",
@@ -868,6 +886,15 @@ export const STRINGS = {
   },
 
   en: {
+    'pd.realVideo': "Real product video",
+    'rw.nextGot': "{amount} coupon for your next order — valid 2 weeks, it is in your wallet",
+    'rw.surpriseGot': "Surprise! This is your 3rd order — extra {amount} coupon",
+    'rw.pointsGot': "You earned {n} loyalty points",
+    'rw.points': "Loyalty points",
+    'rw.pointsHow': "Every ₪1 = 1 point. Every {need} points = {amount} coupon",
+    'rw.pointsRedeem': "Swap points for a coupon",
+    'rw.pointsLeft': "{n} more points to a coupon",
+    'rw.pointsRedeemed': "Coupon added to your wallet 🎉",
     'pay.cardHint': "On the card page: type the expiry as digits (month + year), e.g. 0828 = 08/28",
     'pay.methods': "Payment method",
     'pay.card': "Credit card",

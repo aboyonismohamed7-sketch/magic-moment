@@ -10,7 +10,7 @@ import { lookupProduct } from './supplier.js';
 import { isCJ, cjProduct, cjBalance } from './cj.js';
 import { placeNow, deskPaused, BIG_ORDER } from './orders-desk.js';
 import { bump, peek, remember, recall, hourKey, dayKey } from './guard.js';
-import { PRIZE_RULES, REWARD_RULES, prizeById, discountFor, drawPrize } from '../src/shared/prizes.js';
+import { POINTS, PRIZE_RULES, REWARD_RULES, prizeById, discountFor, drawPrize } from '../src/shared/prizes.js';
 
 const STATUSES = ['pending', 'paid', 'ordered', 'shipped', 'delivered', 'cancelled', 'refunded'];
 const clean = (v, max = 120) => String(v ?? '').replace(/[\u0000-\u001F\u007F<>`]/g, ' ').trim().slice(0, max);
@@ -60,7 +60,7 @@ async function couponKey(env) {
   return crypto.subtle.importKey('raw', new TextEncoder().encode(`${env.ORDERS_ADMIN_TOKEN}:coupon`), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']);
 }
 async function makeCoupon(env, prize, extra = {}) {
-  const hours = prize.weight === 0 ? REWARD_RULES.validHours : PRIZE_RULES.validHours;
+  const hours = prize.hours || (prize.weight === 0 ? REWARD_RULES.validHours : PRIZE_RULES.validHours);
   const payload = { p: prize.id, exp: Date.now() + hours * 3_600_000, n: b64u(crypto.getRandomValues(new Uint8Array(9))), ...(extra.r ? { r: extra.r } : {}) };
   const body = b64u(new TextEncoder().encode(JSON.stringify(payload)));
   const sig = new Uint8Array(await crypto.subtle.sign('HMAC', await couponKey(env), new TextEncoder().encode(body)));
@@ -203,6 +203,32 @@ export async function handleShop(request, env, path, reply) {
     const coupon = await makeCoupon(env, prizeById('ref'), { r: pub });
     await remember(key, coupon, 30 * 86400);
     return reply(coupon);
+  }
+
+  // ---------- نقاط الولاء: الزبون بيبعت إيصالات النقاط الموقّعة → كوبون (كل إيصال بينصرف مرة وحدة) ----------
+  if (path === '/points/redeem' && request.method === 'POST') {
+    if (!strongToken(env)) return reply({ error: 'unavailable' }, 503);
+    if (await bump(`pts:${ipOf(request)}:${dayKey()}`, 86400) > 10) return reply({ error: 'too many' }, 429);
+    const body = await request.json().catch(() => null);
+    const list = Array.isArray(body?.receipts) ? body.receipts.slice(0, 50) : [];
+    const good = [];
+    for (const r of list) {
+      const n = clean(r?.n, 40); const p = parseInt(r?.p, 10);
+      if (!n || !(p > 0 && p < 100000) || typeof r?.s !== 'string') continue;
+      if (await sign(env, `pts:${n}:${p}`, 16) !== r.s) continue;
+      if (await env.ORDERS.get(`ptsused:${n}`)) continue;
+      good.push({ n, p });
+    }
+    const total = good.reduce((x, r) => x + r.p, 0);
+    if (total < POINTS.redeemAt) return reply({ error: 'not enough', points: total }, 400);
+    for (const r of good) await env.ORDERS.put(`ptsused:${r.n}`, '1', { expirationTtl: 60 * 60 * 24 * 400 });
+    const coupons = [];
+    for (let i = 0; i < Math.min(5, Math.floor(total / POINTS.redeemAt)); i++) coupons.push(await makeCoupon(env, prizeById(POINTS.prize)));
+    // الباقي بيرجع كإيصال جديد (ما بيضيع)
+    const restP = total - coupons.length * POINTS.redeemAt;
+    const restN = `rest-${b64u(crypto.getRandomValues(new Uint8Array(6)))}`;
+    const rest = restP > 0 ? { n: restN, p: restP, s: await sign(env, `pts:${restN}:${restP}`, 16) } : null;
+    return reply({ coupons, rest });
   }
 
   // ---------- الزبون: رسالة لصاحب المتجر (سؤال، إرجاع، حذف بيانات) ----------
@@ -398,7 +424,18 @@ export async function handleShop(request, env, path, reply) {
     await env.ORDERS.put(`open:${number}`, '1'); // قائمة الطلبيات المفتوحة لموظف الطلبيات
     // الموظف بيفتح الطلبية بعلي إكسبريس فوراً (وإذا ما زبط، بيرجع يحاول كل نص ساعة)
     if (!order.hold) { try { await placeNow(env, order); } catch { /* المكتب الأوتوماتيكي بيكمّل */ } }
-    return reply({ number, status: 'paid', total: order.total });
+    // مكافآت بترجّع الزبون: كوبون للطلبية الجاية (أسبوعين)، مفاجأة بالطلبية التالتة، ونقاط ولاء موقّعة
+    const rewards = { coupons: [], points: null };
+    try {
+      rewards.coupons.push(await makeCoupon(env, prizeById('next')));
+      const who = await sign(env, `cust:${norm(order.customer?.email)}`, 12);
+      const count = (parseInt(await env.ORDERS.get(`cnt:${who}`) || '0', 10) || 0) + 1;
+      await env.ORDERS.put(`cnt:${who}`, String(count));
+      if (count === 3) rewards.coupons.push(await makeCoupon(env, prizeById('surprise')));
+      const pts = Math.floor(order.total * POINTS.perShekel);
+      if (pts > 0) rewards.points = { n: number, p: pts, s: await sign(env, `pts:${number}:${pts}`, 16) };
+    } catch { /* المكافآت مش ضرورية للطلبية */ }
+    return reply({ number, status: 'paid', total: order.total, ...rewards });
   }
 
   // ---------- الزبون: حالة طلبيته (لازم رقم الطلبية + نفس الإيميل) ----------
@@ -544,7 +581,7 @@ export async function handleShop(request, env, path, reply) {
       const d = await res.json().catch(() => ({}));
       if (!res.ok || !['COMPLETED', 'PENDING'].includes(d.status)) return reply({ error: 'paypal', detail: clean(d?.details?.[0]?.issue || d?.name || res.status, 80) }, 502);
       order.refunds = [...(order.refunds || []), { amount, at: new Date().toISOString(), id: clean(d.id, 40), status: d.status }];
-      if (amount >= left - 0.01) { order.status = 'refunded'; await env.ORDERS.delete(`open:${number}`); }
+      if (amount >= left - 0.01) { order.status = 'refunded'; await env.ORDERS.delete(`open:${number}`); await env.ORDERS.put(`ptsused:${number}`, '1', { expirationTtl: 60 * 60 * 24 * 400 }); } // طلبية رجعت مصاريها: نقاطها ما بتنصرف
       order.updatedAt = new Date().toISOString();
       await env.ORDERS.put(`order:${number}`, JSON.stringify(order));
       return reply({ ok: true, order });

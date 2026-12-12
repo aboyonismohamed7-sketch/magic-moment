@@ -141,7 +141,7 @@ export default {
     if (rateLimited(ip)) return json({ error: 'slow down' }, 429, corsOrigin, { 'Retry-After': '60' });
 
     // المتجر: الطلبيات والدفع
-    if (['/spin', '/checkout', '/capture', '/order-status', '/checkin', '/checkin/claim', '/ref/me', '/ref/welcome', '/contact'].includes(url.pathname) || url.pathname.startsWith('/admin/')) {
+    if (['/spin', '/checkout', '/capture', '/order-status', '/checkin', '/checkin/claim', '/ref/me', '/ref/welcome', '/points/redeem', '/contact'].includes(url.pathname) || url.pathname.startsWith('/admin/')) {
       if (request.method === 'POST' && Number(request.headers.get('Content-Length') || 0) > 20_000) return json({ error: 'too big' }, 413, corsOrigin);
       try {
         return await handleShop(request, { ...env, SITE_URL: env.SITE_URL || `${allowed}/magic-moment/` }, url.pathname, (body, status = 200) => json(body, status, corsOrigin, { 'Cache-Control': 'no-store' }));
@@ -196,7 +196,7 @@ export default {
       try {
         const p = isCJ(id) ? await cjProduct(env, id, to) : await lookupProduct(env, id, to);
         const skus = p.skus.filter((s) => s.currency === 'ILS').map((s) => ({ id: s.id, price: sellPriceOf(s.price), cost: s.price, stock: s.stock, props: s.props.map(({ name, value, image }) => ({ name, value, image: /^https:\/\/[\w.-]+\.(alicdn|aliexpress-media|cjdropshipping|cjdropshipping\.cn|cloudfront)\.[a-z.]+\//.test(image) ? image : '' })), image: s.image }));
-        return json({ images: p.images, skus, specs: p.specs || [], about: p.about || '', rating: p.rating || 0, reviews: p.reviews || 0, deliveryDays: p.deliveryDays || 0, ...(p.noShipping ? { noShipping: true } : {}) }, 200, corsOrigin, { 'Cache-Control': 'public, max-age=900' });
+        return json({ images: p.images, videos: (p.videos || []).filter((v) => /^https:\/\/video\.aliexpress-media\.com\//.test(v.src)), skus, specs: p.specs || [], about: p.about || '', rating: p.rating || 0, reviews: p.reviews || 0, deliveryDays: p.deliveryDays || 0, ...(p.noShipping ? { noShipping: true } : {}) }, 200, corsOrigin, { 'Cache-Control': 'public, max-age=900' });
       } catch {
         return json({ images: [], skus: [], specs: [] }, 200, corsOrigin, { 'Cache-Control': 'no-store' });
       }

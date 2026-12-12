@@ -25,8 +25,13 @@ export const PRIZE_RULES = {
 // =====================================================================
 export const REWARDS = [
   { id: 'w7', type: 'amt', value: 30, min: 90, weight: 0, color: '#059669' },  // 7 أيام ورا بعض
-  { id: 'ref', type: 'amt', value: 20, min: 70, weight: 0, color: '#2563EB' }   // دعوة صاحب (للثنين)
+  { id: 'ref', type: 'amt', value: 20, min: 70, weight: 0, color: '#2563EB' },  // دعوة صاحب (للثنين)
+  { id: 'next', type: 'amt', value: 15, min: 70, weight: 0, color: '#EA580C', hours: 14 * 24 },  // للطلبية الجاية (أسبوعين)
+  { id: 'surprise', type: 'amt', value: 25, min: 90, weight: 0, color: '#DB2777', hours: 14 * 24 }, // مفاجأة بالطلبية التالتة
+  { id: 'pts', type: 'amt', value: 10, min: 50, weight: 0, color: '#7C3AED', hours: 30 * 24 }   // بدل 200 نقطة
 ];
+// نقاط الولاء: كل شيكل = نقطة، وكل 200 نقطة = كوبون 10₪
+export const POINTS = { perShekel: 1, redeemAt: 200, prize: 'pts' };
 export const REWARD_RULES = {
   streakDays: 7,
   validHours: 7 * 24,  // كوبونات المكافآت صالحة أسبوع

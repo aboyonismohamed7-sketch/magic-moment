@@ -159,6 +159,18 @@ async function main() {
   });
 
   // ---------- الإدارة والتحليل ----------
+  // ---------- فريق رجوع الزبون ----------
+  const { prizeById, POINTS } = await import('../src/shared/prizes.js');
+  await job('nextCoupon', (me) => { const x = prizeById('next'); const ok = x && x.value <= x.min * 0.3; me.log('crew.nextOk', { value: x?.value, min: x?.min }); return { warn: !ok }; });
+  await job('loyaltyKeeper', (me) => { const x = prizeById(POINTS.prize); me.log('crew.loyaltyOk', { need: POINTS.redeemAt, value: x?.value }); return { warn: !x || x.value / POINTS.redeemAt > 0.06 }; });
+  await job('surpriseGifter', (me) => { const x = prizeById('surprise'); me.log('crew.surpriseOk', { value: x?.value }); return { warn: !x }; });
+  await job('priceDropWatcher', (me) => { const n = list.filter((p) => p.priceDrop > 0).length; me.log('crew.drops', { count: n }); return { count: n }; });
+  await job('videoScout', (me) => { const n = list.filter((p) => (p.images || []).length >= 5).length; me.log('crew.photos', { count: n }); return { count: n }; });
+  await job('reviewArmy', (me) => {
+    const issues = list.filter((p) => !(p.images || []).length || !(p.price > 0) || !p.names?.en || !p.names?.he || !p.names?.ar).length;
+    me.log('crew.army', { count: list.length, per: Math.max(1, Math.ceil(list.length / 1000)), issues });
+    return { count: list.length, warn: issues > list.length * 0.05 };
+  });
   await job('kpiAnalyst', (me) => {
     const avg = list.length ? Math.round(list.reduce((s, p) => s + off(p), 0) / list.length) : 0;
     me.log('crew.kpi', { products: list.length, avg });

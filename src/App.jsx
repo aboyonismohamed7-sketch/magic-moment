@@ -15,7 +15,7 @@ import { isFamilySafeProduct } from './shared/family.js';
 import { seasonIcon, cnyNotice } from './shared/season.js';
 // لوغو الموسم (أعياد، رمضان، صيف...) — بيتغيّر لحاله
 const SEASON_ICON = seasonIcon();
-import { REWARDS, REWARD_RULES, PRIZES, PRIZE_RULES, MAX_PRIZE, prizeById, discountFor, drawPrize } from './shared/prizes.js';
+import { POINTS, REWARDS, REWARD_RULES, PRIZES, PRIZE_RULES, MAX_PRIZE, prizeById, discountFor, drawPrize } from './shared/prizes.js';
 
 // =====================================================================
 // إعدادات عامة
@@ -379,7 +379,9 @@ function ProductDetail({ p }) {
           rating: Number(d.rating) > 0 && Number(d.rating) <= 5 ? Number(d.rating) : 0,
           reviews: Math.max(0, parseInt(d.reviews, 10) || 0),
           deliveryDays: Math.min(120, Math.max(0, parseInt(d.deliveryDays, 10) || 0)),
-          noShipping: d.noShipping === true
+          noShipping: d.noShipping === true,
+          // فيديو حقيقي للمنتج من علي إكسبريس (بس روابط فيديو علي إكسبريس)
+          videos: (Array.isArray(d.videos) ? d.videos : []).filter((v) => /^https:\/\/video\.aliexpress-media\.com\/[\w/.-]+\.mp4$/.test(String(v?.src || ''))).slice(0, 2).map((v) => ({ src: v.src, poster: /^https:\/\//.test(String(v.poster || '')) ? v.poster : '' }))
         });
       })
       .catch(() => {});
@@ -520,6 +522,7 @@ function ProductDetail({ p }) {
               ))}
             </div>
           )}
+          {live.videos?.length > 0 && <AeVideo key={live.videos[0].src} v={live.videos[0]} />}
 
           <div className={`${card} space-y-1.5`}>
             <div className="flex items-end gap-2 flex-wrap">
@@ -693,6 +696,19 @@ function warmProduct(p, shipTo) {
   fetch(`${API_URL}/quote?${new URLSearchParams({ id, to: shipTo || 'IL' })}`).catch(() => {});
   const img = p.images?.[0];
   if (img) { const im = new Image(); im.decoding = 'async'; im.src = thumbOf(img, 960); }
+}
+
+// فيديو المنتج وهو بينستعمل (من علي إكسبريس) — إذا ما فتح، بيختفي لحاله
+function AeVideo({ v }) {
+  const { t } = useApp();
+  const [dead, setDead] = useState(false);
+  if (dead) return null;
+  return (
+    <div className="bg-white px-3 py-2.5 space-y-1.5" data-ae-video>
+      <p className="text-[13px] font-black text-zinc-900 flex items-center gap-1.5"><Play className="w-4 h-4 text-rose-600" />{t('pd.realVideo')}</p>
+      <video src={v.src} poster={v.poster || undefined} controls playsInline muted preload="none" onError={() => setDead(true)} className="w-full rounded-xl bg-black aspect-video object-contain" />
+    </div>
+  );
 }
 
 function ProductCard({ p }) {
@@ -2405,6 +2421,40 @@ function HourlyDeals() {
   );
 }
 
+// نقاط الولاء: كل شيكل = نقطة (إيصالات موقّعة من السيرفر على جهاز الزبون)، 200 نقطة = كوبون 10₪
+function PointsCard() {
+  const { t, fmtPrice, addCoupons, showToast } = useApp();
+  const [receipts, setReceipts] = useState(() => (store.get('mm.points', []) || []).filter((r) => r && typeof r.s === 'string'));
+  const [busy, setBusy] = useState(false);
+  const total = receipts.reduce((x, r) => x + (Number(r.p) || 0), 0);
+  const need = POINTS.redeemAt;
+  const redeem = async () => {
+    setBusy(true);
+    try {
+      const d = await postApi('/points/redeem', { receipts });
+      if (!Array.isArray(d?.coupons)) throw new Error('x');
+      addCoupons(d.coupons);
+      const left = d.rest ? [d.rest] : [];
+      store.set('mm.points', left); setReceipts(left);
+      showToast(t('rw.pointsRedeemed'));
+    } catch { showToast(t('shop.error')); } finally { setBusy(false); }
+  };
+  return (
+    <section className="mx-3 rounded-2xl bg-white p-4 shadow-[0_1px_3px_rgba(0,0,0,.05)] space-y-2" data-points>
+      <div className="flex items-center gap-2">
+        <Star className="w-5 h-5 text-violet-600 fill-violet-600" />
+        <h3 className="flex-1 text-base font-black text-zinc-900">{t('rw.points')}</h3>
+        <span className="text-lg font-black text-violet-700">{total}</span>
+      </div>
+      <p className="text-xs text-zinc-600">{t('rw.pointsHow', { need, amount: fmtPrice(prizeById(POINTS.prize).value, PRIZE_RULES.currency, true) })}</p>
+      <div className="h-2 rounded-full bg-zinc-100 overflow-hidden"><div className="h-full bg-violet-600" style={{ width: `${Math.min(100, (total / need) * 100)}%` }} /></div>
+      <button disabled={total < need || busy} onClick={redeem} className="w-full py-2.5 rounded-xl bg-violet-600 text-white font-black text-sm disabled:opacity-40">
+        {total >= need ? t('rw.pointsRedeem') : t('rw.pointsLeft', { n: need - total })}
+      </button>
+    </section>
+  );
+}
+
 function RewardsTab() {
   const { t, go } = useApp();
   return (
@@ -2417,6 +2467,7 @@ function RewardsTab() {
           <button onClick={() => go('under')} className="rounded-xl bg-white/15 backdrop-blur px-3 py-2.5 text-start font-black text-sm flex items-center gap-2"><Tag className="w-4 h-4" />{t('rw.under')}</button>
         </div>
       </div>
+      {SHOP && <PointsCard />}
       {SHOP && <CheckinCard />}
       {SHOP && <FirstGiftCard />}
       {SHOP && <InviteCard />}
@@ -2685,7 +2736,7 @@ function SearchOverlay({ top, typed, onPick, onClose }) {
 }
 
 function OrderDoneTab() {
-  const { t, orderDone, go } = useApp();
+  const { t, orderDone, go, fmtPrice } = useApp();
   return (
     <div className="p-6 text-center space-y-4 animate-fadeIn">
       <img src="./icons/logo.svg" alt="" className="w-24 h-24 mx-auto rounded-3xl shadow-lg" />
@@ -2695,6 +2746,13 @@ function OrderDoneTab() {
           <h2 className="text-xl font-black text-zinc-900">{t('shop.doneTitle')}</h2>
           <p className="text-sm text-zinc-600">{t('shop.doneText', { number: orderDone.number })}</p>
           <p className="text-xs text-zinc-500">{t('shop.track')}</p>
+          {(orderDone.rewards?.length > 0 || orderDone.points > 0) && (
+            <div className="rounded-2xl bg-gradient-to-br from-orange-50 to-rose-50 border border-orange-200 p-3 space-y-1.5 text-start" data-rewards>
+              {orderDone.rewards?.includes('next') && <p className="text-sm font-black text-orange-800">🎁 {t('rw.nextGot', { amount: fmtPrice(prizeById('next').value, PRIZE_RULES.currency, true) })}</p>}
+              {orderDone.rewards?.includes('surprise') && <p className="text-sm font-black text-rose-700">🎉 {t('rw.surpriseGot', { amount: fmtPrice(prizeById('surprise').value, PRIZE_RULES.currency, true) })}</p>}
+              {orderDone.points > 0 && <p className="text-xs font-bold text-violet-700">⭐ {t('rw.pointsGot', { n: orderDone.points })}</p>}
+            </div>
+          )}
         </>
       )}
       {orderDone?.error && <p className="text-sm font-bold text-rose-600">{t('shop.error')}</p>}
@@ -3663,7 +3721,11 @@ export default function App() {
       .then((d) => {
         if (!['paid', 'ordered', 'shipped', 'delivered'].includes(d?.status)) { setOrderDone({ error: true }); return; }
         const number = String(d.number).slice(0, 40);
-        setOrderDone({ number });
+        // مكافآت: كوبون للطلبية الجاية + مفاجأة (بالطلبية التالتة) + نقاط ولاء
+        const rewards = Array.isArray(d.coupons) ? d.coupons.filter((c) => c && typeof c.token === 'string').slice(0, 3) : [];
+        if (rewards.length) addCoupons(rewards);
+        if (d.points && typeof d.points.s === 'string') store.set('mm.points', [...(store.get('mm.points', []) || []), d.points].slice(-60));
+        setOrderDone({ number, rewards: rewards.map((c) => c.prize), points: Number(d.points?.p) || 0 });
         setMyOrders((list) => [{ number, status: d.status, date: new Date().toISOString(), total: Number(d.total) || 0, email: store.get('mm.address', {})?.email || '' }, ...list.filter((o) => o.number !== number)].slice(0, 50));
         setBoxItems([]); setQtyMap({});
         const paying = store.get('mm.paying', null);
@@ -3763,9 +3825,10 @@ export default function App() {
   }, [myOrders]);
   // سعر نزل على منتج بالمفضلة (5% وأكثر)
   useEffect(() => {
-    if (!products.length || !favItems.length) return;
+    if (!products.length || (!favItems.length && !boxItems.length)) return;
     const now = new Map(products.map((p) => [p.id, p]));
-    for (const f of favItems) {
+    const watched = [...boxItems, ...favItems.filter((f) => !boxItems.some((b) => b.id === f.id))];
+    for (const f of watched) {
       const cur = now.get(f.id);
       if (cur && f.price > 0 && cur.price > 0 && cur.price <= f.price * 0.95) {
         notify({ id: `d-${f.id}-${cur.price}`, kind: 'drop', productId: f.id, title: t('note.drop'), body: `${nameOf(cur).slice(0, 60)} · ${fmtPrice(f.price, cur.currency)} → ${fmtPrice(cur.price, cur.currency)}` });
