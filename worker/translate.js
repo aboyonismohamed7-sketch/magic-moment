@@ -41,6 +41,9 @@ const DICT = {
   'עגלה': 'stroller', 'מוצץ': 'pacifier', 'בקבוק לתינוק': 'baby bottle', 'קולר': 'collar', 'רצועה': 'leash', 'מיטה לכלב': 'dog bed', 'אקווריום': 'aquarium',
   'לבן': 'white', 'שחור': 'black', 'אדום': 'red', 'כחול': 'blue', 'ירוק': 'green', 'ורוד': 'pink', 'צהוב': 'yellow', 'סגול': 'purple', 'זהב': 'gold', 'כסף': 'silver',
   'קטן': 'small', 'גדול': 'large', 'אלחוטי': 'wireless', 'חשמלי': 'electric', 'נייד': 'portable', 'חכם': 'smart', 'עמיד למים': 'waterproof', 'ילדה': 'girl', 'ילד': 'boy',
+  'שעון יד': 'wrist watch', 'לגבר': 'men', 'לגברים': 'men', 'גבר': 'men', 'לאישה': 'women', 'לנשים': 'women', 'אישה': 'women', 'לילד': 'kids', 'לילדה': 'girls', 'לתינוק': 'baby',
+  'לרכב': 'car', 'לבית': 'home', 'למטבח': 'kitchen', 'לטלפון': 'phone', 'למחשב': 'computer', 'מתנה לאישה': 'gift for women', 'מתנה לגבר': 'gift for men',
+  'رجالي': 'men', 'للرجال': 'men', 'نسائي': 'women', 'للنساء': 'women', 'للاطفال': 'kids', 'للأطفال': 'kids', 'للسيارة': 'car', 'للبيت': 'home', 'للمطبخ': 'kitchen', 'ساعة يد': 'wrist watch',
   // أسماء أجهزة بالحروف العربية/العبرية
   'ايفون': 'iphone', 'آيفون': 'iphone', 'ايباد': 'ipad', 'آيباد': 'ipad', 'سامسونج': 'samsung', 'سامسونغ': 'samsung', 'شاومي': 'xiaomi', 'هواوي': 'huawei', 'ريدمي': 'redmi',
   'ماك بوك': 'macbook', 'ايربود': 'airpods case', 'ساعة ابل': 'apple watch band', 'بلايستيشن 5': 'ps5', 'اكس بوكس': 'xbox', 'نينتندو': 'nintendo switch',
