@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback, Fragment } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  Sparkles, Gift, Heart, Star, Upload, Scan, Wand2, Settings, ChevronRight, ChevronLeft,
+  Sparkles, Info, Gift, Heart, Star, Upload, Scan, Wand2, Settings, ChevronRight, ChevronLeft,
   ExternalLink, ShieldCheck, Volume2, Pause, Lock, Users, Check, Globe, LogOut, Clock,
   TrendingUp, CreditCard, Package, Film, AlertTriangle, Loader2, Trash2, Search, X, Play, Percent,
   ShoppingCart, Smartphone, Download, Zap, LayoutGrid, Camera, Printer, Gem, Image as ImageIcon, Share2, RefreshCw, Flame, Home, User, Banknote, Truck, Bell,
@@ -422,7 +422,12 @@ function ProductDetail({ p }) {
   // منتجات زي هاد المنتج بالزبط (زي علي إكسبريس): أول إشي نفس النوع، بعدين نفس القسم — وبلا نهاية
   // الكلمات بأي لغة (عبري/عربي/إنجليزي) — منتجات البحث أسماؤها بلغة الزبون، مش بالإنجليزي
   const nameWords = useMemo(() => new Set([...wordsOf(p.names?.en), ...wordsOf(nameOf(p))].filter((w) => w.length > 2)), [p]); // eslint-disable-line react-hooks/exhaustive-deps
+  const productById = useMemo(() => new Map(products.map((x) => [x.id, x])), [products]);
+  // أقرب 24 منتج محسوبين مسبقاً من فريق الموظفين (معنى + قسم + سعر) — بيطلعوا فوراً
+  const sim = useSimilar();
   const related = useMemo(() => {
+    const pre = (sim?.[p.id] || []).map((id) => productById.get(id)).filter(Boolean);
+    const preIds = new Set(pre.map((x) => x.id));
     const head = wordsOf(nameOf(p))[0] || '';
     const overlap = (x) => {
       const xw = [...wordsOf(x.names?.en), ...wordsOf(nameOf(x))];
@@ -432,8 +437,9 @@ function ProductDetail({ p }) {
     const same = bestFirst(scored.filter(([o]) => o >= 2).sort((a, b) => b[0] - a[0]).map((x) => x[1]), 0.3, 0.1);
     // نفس القسم بس إذا القسم حقيقي (منتجات البحث بتوصل بقسم "إكسسوارات" عام — كان يجيب لاصقات وكفرات لشاشة)
     const cat = p.category !== 'accessories' ? bestFirst(scored.filter(([o, x]) => o < 2 && x.category === p.category).map((x) => x[1]), 0.3, 0.3) : [];
-    return [...same, ...cat.slice(0, 40)];
-  }, [products, p, nameWords]); // eslint-disable-line react-hooks/exhaustive-deps
+    return [...pre, ...same.filter((x) => !preIds.has(x.id)), ...cat.filter((x) => !preIds.has(x.id)).slice(0, 40)];
+  }, [products, p, nameWords, sim]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // كلمات البحث عن "منتجات مشابهة": أول إشي الكلمة اللي الزبون لقى فيها المنتج (بالإنجليزي)،
   // بعدين الاسم الإنجليزي، بعدين أول كلمتين من الاسم بلغة الزبون (السيرفر بيترجمهم) — وآخر إشي الأكثر رواجاً عشان ما تخلص
   const relatedTerms = useMemo(() => {
@@ -684,6 +690,22 @@ function ProductDetail({ p }) {
       </div>
     </>
   );
+}
+
+// ملف "المنتجات المشابهة" (بينزل مرة وحدة لما أول منتج ينفتح)
+let simCache = null; let simLoading = null;
+function useSimilar() {
+  const [m, setM] = useState(simCache);
+  useEffect(() => {
+    if (simCache) return;
+    if (!simLoading) simLoading = fetch('./data/similar.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).then((d) => {
+      if (!d || !Array.isArray(d.ids) || !Array.isArray(d.nn)) return null;
+      const map = {}; d.ids.forEach((id, i) => { map[id] = (d.nn[i] || []).map((j) => d.ids[j]).filter(Boolean); });
+      simCache = map; return map;
+    }).catch(() => null);
+    simLoading.then((x) => x && setM(x));
+  }, []);
+  return m;
 }
 
 // سرعة: أول ما الإصبع يلمس الكرت (قبل ما يرفعه) بنبلّش نجيب تفاصيل المنتج وصورته الكبيرة —
@@ -1051,7 +1073,7 @@ function MoreToLove({ exclude = [] }) {
 }
 
 // "بنفكر فيك": شريط بأول الصفحة الرئيسية — منتجات حسب شو الزبون عم يفكر فيه هلأ (مع السبب)
-function ForYou() {
+function ForYou({ full = false }) {
   const { t, products, openProduct, nameOf, fmtPrice } = useApp();
   const profile = useProfile();
   const top = profile.top.slice(0, 3);
@@ -1069,6 +1091,15 @@ function ForYou() {
     };
     return products.map((p) => [scoreOf(p), p]).filter(([sc]) => sc > 0).sort((a, b) => b[0] - a[0]).slice(0, 60).map((x) => x[1]);
   }, [terms, products, profile]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (full) {
+    // صفحة كاملة: حسب ذوقه، وإذا لسا ما في ذوق — الأحلى والأكثر رواجاً
+    return (
+      <>
+        <p className="px-3 text-xs font-bold text-violet-700">{terms.length ? t('fy.because', { x: top.map((x) => x.label).join(' · ') }) : t('fy.start')}</p>
+        <EndlessGrid title={t('fy.title')} local={terms.length ? local : bestFirst(products.filter((p) => appealOf(p) >= 0), 0.4, 0.5)} terms={terms.length ? terms : HOT_TERMS} resetKey={terms.join('|')} />
+      </>
+    );
+  }
   if (!terms.length) return null;
   return (
     <section className="mx-3 rounded-2xl bg-gradient-to-br from-violet-50 to-rose-50 p-3 shadow-[0_1px_3px_rgba(0,0,0,.05)] space-y-2" data-foryou>
@@ -1806,6 +1837,16 @@ function StoreTab() {
     return () => { window.removeEventListener('touchstart', down); window.removeEventListener('touchmove', move); window.removeEventListener('touchend', up); };
   }, []);
 
+  // تبويبات خاصة بشريط الأقسام: "חשבנו עליך" و"הנמכרים ביותר בעולם" (صاروا صفحات لحالهم بدل الصفحة الرئيسية)
+  if (!q && category === 'foryou') return <div className="py-3 space-y-3"><ForYou full /></div>;
+  if (!q && category === 'best') {
+    return (
+      <div className="py-3 space-y-3" data-best>
+        <EndlessGrid title={t('home.bestWorld')} local={bestRail} terms={BEST_TERMS} resetKey={dayKey} />
+      </div>
+    );
+  }
+
   return (
     <div className="py-3 space-y-3">
       {pull > 0 && (
@@ -1815,8 +1856,7 @@ function StoreTab() {
           </span>
         </div>
       )}
-      {!q && category === 'all' && <ForYou />}
-      {!q && category === 'all' && bestToday.length > 0 && (
+      {false && bestToday.length > 0 && (
         <section className="mx-3 rounded-2xl bg-white p-3 shadow-[0_1px_3px_rgba(0,0,0,.05)] space-y-2">
           <div className="flex items-center gap-2">
             <Flame className="w-5 h-5 text-rose-600" />
@@ -2004,6 +2044,7 @@ function CheckoutTab() {
     try { const dn = new Intl.DisplayNames([LANGS[lang].locale], { type: 'region' }); return (c) => dn.of(c); } catch { return (c) => c; }
   }, [lang]);
   const subtotal = boxItems.reduce((s, p) => s + (p.price || 0) * qtyOf(p), 0);
+  const origTotal = boxItems.reduce((s, p) => s + Math.max(p.price || 0, p.originalPrice || 0) * qtyOf(p), 0);
   const coupon = pickCoupon(subtotal);
   const couponOff = couponValid(coupon) ? discountFor(prizeById(coupon.prize), subtotal, cartProfit) : 0;
   const withGift = Boolean(gift) && subtotal >= REWARD_RULES.giftMinOrder;
@@ -2132,31 +2173,43 @@ function CheckoutTab() {
       {state === 'giftOff' && <p className="text-xs font-bold text-rose-600 text-center">{t('rw.giftOff')}</p>}
       {state === 'preview' && <p className="text-xs font-bold text-amber-700 text-center">{t('shop.preview')}</p>}
       {/* طرق الدفع (زي تيمو): بتختار وحدة، وزر واحد تحت بيكمّل بطريقتها */}
-      <section className="bg-white rounded-2xl shadow-[0_1px_3px_rgba(0,0,0,.06)] divide-y divide-zinc-100" data-paymethods>
-        <h3 className="px-3 pt-3 pb-2 text-[15px] font-black text-zinc-900">{t('pay.methods')}</h3>
-        {[
-          { id: 'card', title: t('pay.card'), icon: <CreditCard className="w-6 h-6 text-zinc-800" />, extra: <CardBrands />, note: t('pay.cardNote') },
-          { id: 'paypal', title: 'PayPal', icon: <span className="px-1.5 py-0.5 rounded bg-[#FFC439] text-[11px] font-black italic text-[#003087]" dir="ltr">PayPal</span>, note: t('pay.paypalNote') }
-        ].map((m) => (
-          <label key={m.id} data-pay={m.id} className="flex items-start gap-3 px-3 py-3 cursor-pointer">
-            <input type="radio" name="paymethod" checked={method === m.id} onChange={() => setMethod(m.id)} className="mt-1 w-5 h-5 accent-zinc-900" />
-            <span className="flex-1 min-w-0 space-y-1.5">
-              <span className="flex items-center gap-2 text-sm font-black text-zinc-900">{m.icon}{m.title}</span>
-              {m.extra}
-              {method === m.id && <span className="block text-[11px] text-emerald-700 font-bold flex items-center gap-1"><ShieldCheck className="w-3.5 h-3.5 shrink-0" />{m.note}</span>}
-              {method === m.id && m.id === 'card' && <span className="block text-[11px] text-zinc-500">{t('pay.cardHint')}</span>}
-            </span>
+      {/* طرق الدفع — نفس شكل تيمو: دائرة اختيار، أيقونة، اسم، وشعارات الكروت */}
+      <section className="bg-white rounded-2xl shadow-[0_1px_3px_rgba(0,0,0,.06)]" data-paymethods>
+        <h3 className="px-4 pt-4 text-xl font-black text-zinc-900">{t('pay.methods')}</h3>
+        <p className="px-4 pt-1 pb-2 text-sm text-zinc-500 flex items-center gap-1.5"><Info className="w-4 h-4" />{t('pay.choose')}</p>
+        {/* כרטיס אשראי */}
+        <div className="px-4 py-4 border-t border-zinc-100">
+          <label data-pay="card" className="flex items-center gap-3 cursor-pointer">
+            <input type="radio" name="paymethod" checked={method === 'card'} onChange={() => setMethod('card')} className="w-7 h-7 accent-zinc-900 shrink-0" />
+            <span className="w-14 h-9 rounded-md border border-zinc-300 bg-white flex flex-col justify-between p-1 shrink-0"><span className="h-1.5 bg-zinc-900 rounded-sm" /><span className="self-end w-3 h-1 bg-zinc-900 rounded-sm" /></span>
+            <span className="text-lg font-black text-zinc-900">{t('pay.card')}</span>
           </label>
-        ))}
+          <div className="mt-3 ps-10 space-y-2.5">
+            <CardBrands />
+            <p className="text-sm font-bold text-emerald-700 flex items-center gap-1.5"><ShieldCheck className="w-4 h-4 shrink-0 fill-emerald-600 text-white" />{t('pay.protect')}</p>
+            {method === 'card' && (SHOP_LIVE && PP_CLIENT && !inlineOff
+              ? <div id="co-card"><InlineCard createOrder={createInlineOrder} onFallback={() => setInlineOff(true)} /><p className="mt-1.5 text-[11px] text-zinc-500">{t('pay.cardHint')}</p></div>
+              : <p className="text-[11px] text-zinc-500">{t('pay.cardNote')}</p>)}
+          </div>
+        </div>
+        {/* PayPal */}
+        <label data-pay="paypal" className="flex items-center gap-3 px-4 py-4 border-t border-zinc-100 cursor-pointer">
+          <input type="radio" name="paymethod" checked={method === 'paypal'} onChange={() => setMethod('paypal')} className="w-7 h-7 accent-zinc-900 shrink-0" />
+          <span className="w-14 h-9 rounded-md bg-[#5EC2F2] flex items-center justify-center text-[12px] font-black italic text-[#0B2A6F] shrink-0" dir="ltr">PayPal</span>
+          <span className="text-lg font-black text-zinc-900">PayPal</span>
+        </label>
       </section>
-      {method === 'card' && SHOP_LIVE && PP_CLIENT && !inlineOff ? (
-        <InlineCard createOrder={createInlineOrder} onFallback={() => setInlineOff(true)} />
-      ) : (
-      <button onClick={() => pay(method)} disabled={state === 'sending'} data-pay-submit
-        className="w-full py-4 rounded-2xl bg-gradient-to-r from-orange-500 to-orange-600 text-white font-black text-base shadow flex items-center justify-center gap-2 disabled:opacity-70">
-        <Lock className="w-4 h-4" />{state === 'sending' ? t('shop.paying') : t('pay.submit', { total: fmtPrice(total, boxItems[0]?.currency || 'ILS') })}
-      </button>
-      )}
+      {/* الشريط اللي تحت (زي تيمو): المجموع، السعر قبل الخصم، وزر "שליחת הזמנה" */}
+      <div className="sticky bottom-16 z-30 -mx-4 px-4 py-3 bg-white border-t border-zinc-200 shadow-[0_-4px_12px_rgba(0,0,0,.06)] flex items-center gap-3" data-paybar>
+        <button onClick={() => (method === 'card' && SHOP_LIVE && PP_CLIENT && !inlineOff ? document.getElementById('co-card')?.scrollIntoView({ behavior: 'smooth', block: 'center' }) : pay(method))} disabled={state === 'sending'} data-pay-submit
+          className="flex-1 py-3.5 rounded-full bg-orange-500 text-white font-black text-lg shadow disabled:opacity-70">
+          {state === 'sending' ? t('shop.paying') : t('pay.send', { n: boxItems.reduce((x, p) => x + qtyOf(p), 0) })}
+        </button>
+        <div className="text-end shrink-0">
+          <p className="text-xl font-black text-zinc-900" dir="ltr">{fmtPrice(total, boxItems[0]?.currency || 'ILS')}{origTotal > total + 0.5 && <span className="ms-1.5 text-xs font-bold text-zinc-400 line-through">{fmtPrice(origTotal, boxItems[0]?.currency || 'ILS')}</span>}</p>
+          {origTotal > total + 0.5 && <p className="text-sm font-bold text-orange-600">-{Math.round((1 - total / origTotal) * 100)}% {t('pay.limited')}</p>}
+        </div>
+      </div>
       <p className="text-[11px] text-zinc-500 text-center">{t('shop.track')}</p>
     </div>
   );
@@ -2212,15 +2265,15 @@ function InlineCard({ createOrder, onFallback }) {
 
 // شعارات الكروت المقبولة (رسومات بسيطة بألوان الكروت)
 function CardBrands() {
-  const box = 'h-6 min-w-[38px] px-1 rounded border border-zinc-200 bg-white flex items-center justify-center text-[9px] font-black';
+  const box = 'h-9 w-14 rounded-md border border-zinc-200 bg-white flex items-center justify-center font-black';
   return (
-    <span className="flex flex-wrap gap-1.5" dir="ltr">
-      <span className={`${box} text-[#1A1F71] italic text-[11px]`}>VISA</span>
-      <span className={box}><svg width="26" height="16" viewBox="0 0 26 16"><circle cx="9" cy="8" r="7" fill="#EB001B" /><circle cx="17" cy="8" r="7" fill="#F79E1B" fillOpacity="0.9" /></svg></span>
-      <span className="h-6 min-w-[38px] px-1 rounded bg-[#2E77BC] text-white flex items-center justify-center text-[9px] font-black">AMEX</span>
-      <span className={`${box} text-zinc-700`}>Diners</span>
-      <span className={`${box} text-[#E55C20]`}>DISCOVER</span>
-      <span className={`${box} text-[#0B4EA2]`}>JCB</span>
+    <span className="flex flex-wrap gap-2">
+      <span className={`${box} text-[#1A1F71] italic text-[15px]`}>VISA</span>
+      <span className={box}><svg width="34" height="22" viewBox="0 0 34 22"><circle cx="12" cy="11" r="9" fill="#EB001B" /><circle cx="22" cy="11" r="9" fill="#F79E1B" fillOpacity="0.9" /></svg></span>
+      <span className="h-9 w-14 rounded-md bg-[#2E77BC] text-white flex flex-col items-center justify-center text-[8px] font-black leading-tight"><span>AMERICAN</span><span>EXPRESS</span></span>
+      <span dir="ltr" className={`${box} text-[9px] text-zinc-900`}>DISC<span className="inline-block w-2 h-2 rounded-full bg-[#E55C20] mx-px" />VER</span>
+      <span className={`${box} flex-col text-[8px] text-[#0B4EA2] leading-tight`}><span className="w-3.5 h-3.5 rounded-full border-2 border-[#0B4EA2]" />Diners Club</span>
+      <span dir="ltr" className="h-9 w-14 rounded-md border border-zinc-200 bg-white flex items-center justify-center gap-px text-[12px] font-black text-white"><span className="px-0.5 rounded-sm bg-[#0B4EA2]">J</span><span className="px-0.5 rounded-sm bg-[#C8102E]">C</span><span className="px-0.5 rounded-sm bg-[#00843D]">B</span></span>
     </span>
   );
 }
@@ -3989,7 +4042,7 @@ export default function App() {
           </form>
           {/* أقسام المتجر */}
           <div className="flex gap-4 overflow-x-auto no-scrollbar -mb-1">
-            {['all', ...CATEGORY_IDS].map((id) => (
+            {['all', 'foryou', 'best', ...CATEGORY_IDS].map((id) => (
               <button key={id} onClick={() => { setCategory(id); go('store'); }}
                 className={`shrink-0 pb-1 text-[13px] whitespace-nowrap border-b-2 transition ${category === id && tab === 'store' && !selected ? 'text-white font-black border-white' : 'text-white/75 font-bold border-transparent'}`}>
                 {t(`cat.${id}`)}

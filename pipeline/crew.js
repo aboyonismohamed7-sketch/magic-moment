@@ -166,6 +166,12 @@ async function main() {
   await job('surpriseGifter', (me) => { const x = prizeById('surprise'); me.log('crew.surpriseOk', { value: x?.value }); return { warn: !x }; });
   await job('priceDropWatcher', (me) => { const n = list.filter((p) => p.priceDrop > 0).length; me.log('crew.drops', { count: n }); return { count: n }; });
   await job('videoScout', (me) => { const n = list.filter((p) => (p.images || []).length >= 5).length; me.log('crew.photos', { count: n }); return { count: n }; });
+  await job('similarityEngineer', async (me) => {
+    const sim = (await readJson(path.join(DIST, 'data', 'similar.json'), null)) || (await readJson(path.join(ROOT, 'public', 'data', 'similar.json'), null));
+    const n = sim?.ids?.length || 0;
+    me.log('crew.similar', { count: n, k: sim?.nn?.[0]?.length || 0 });
+    return { count: n, warn: n < list.length * 0.9 };
+  });
   await job('reviewArmy', (me) => {
     const issues = list.filter((p) => !(p.images || []).length || !(p.price > 0) || !p.names?.en || !p.names?.he || !p.names?.ar).length;
     me.log('crew.army', { count: list.length, per: Math.max(1, Math.ceil(list.length / 1000)), issues });

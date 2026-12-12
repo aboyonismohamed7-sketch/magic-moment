@@ -547,6 +547,11 @@ async function main() {
       const meta = i === 0 ? { generatedAt: now, demo: false, season: seasonMeta, parts, total: products.length } : {};
       await fs.writeFile(path.join(DATA_DIR, `shop-${i + 1}.json`), JSON.stringify({ ...meta, products: chunk }));
     }
+    // منتجات مشابهة محسوبة مسبقاً (أقرب 24 لكل منتج) — صفحة المنتج بتعرضهم فوراً
+    try {
+      const { buildSimilar } = await import('./similar.js');
+      await fs.writeFile(path.join(DATA_DIR, 'similar.json'), JSON.stringify({ generatedAt: now, ...buildSimilar(products) }));
+    } catch (err) { console.warn('[similar]', String(err.message).slice(0, 120)); }
     E.publisher.log('published', { total: products.length, added, removed });
     E.publisher.done(products.length);
   } else {

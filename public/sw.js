@@ -22,7 +22,7 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET' || url.origin !== self.location.origin || url.pathname.endsWith('.mp4')) return;
 
   // ملفات المنتجات: النسخة المخزّنة بتفتح فوراً (لو جديدة)، وبنفس الوقت بنجيب الأحدث للمرة الجاية
-  if (/\/data\/(shop-\d+|rates)\.json$/.test(url.pathname)) {
+  if (/\/data\/(shop-\d+|rates|similar)\.json$/.test(url.pathname)) {
     event.respondWith(caches.open(VERSION).then(async (c) => {
       const cached = await c.match(req, { ignoreSearch: true });
       const fresh = fetch(req).then((res) => { if (res.ok) { const copy = res.clone(); const h = new Headers(copy.headers); h.set('x-mm-saved', String(Date.now())); copy.blob().then((b) => c.put(req, new Response(b, { status: 200, headers: h }))); } return res; });

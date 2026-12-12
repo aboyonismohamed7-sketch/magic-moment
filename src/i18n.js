@@ -22,6 +22,13 @@ export const LANGS = {
 
 export const STRINGS = {
   ar: {
+    'pay.choose': "اختار طريقة الدفع",
+    'pay.protect': "لومي بتحمي تفاصيل بطاقتك",
+    'pay.send': "إرسال الطلبية ({n})",
+    'pay.limited': "لوقت محدود",
+    'cat.foryou': "بنفكر فيك 💭",
+    'cat.best': "الأكثر مبيعاً 🔥",
+    'fy.start': "تصفّح شوي، والتطبيق بيتعلّم ذوقك ويجيبلك اللي بتحبه",
     'pd.realVideo': "فيديو المنتج الحقيقي",
     'rw.nextGot': "كوبون {amount} للطلبية الجاية — صالح أسبوعين، بتلاقيه بالمحفظة",
     'rw.surpriseGot': "مفاجأة! هاي طلبيتك التالتة — كوبون إضافي {amount}",
@@ -454,6 +461,13 @@ export const STRINGS = {
   },
 
   he: {
+    'pay.choose': "נא לבחור אמצעי תשלום",
+    'pay.protect': "לומי מגנה על פרטי הכרטיס שלך",
+    'pay.send': "שליחת הזמנה ({n})",
+    'pay.limited': "לזמן מוגבל",
+    'cat.foryou': "חשבנו עליך 💭",
+    'cat.best': "הנמכרים ביותר 🔥",
+    'fy.start': "גלשו קצת, והאפליקציה תלמד את הטעם שלכם",
     'pd.realVideo': "סרטון אמיתי של המוצר",
     'rw.nextGot': "קופון {amount} להזמנה הבאה — בתוקף שבועיים, מחכה לך בארנק",
     'rw.surpriseGot': "הפתעה! זו ההזמנה השלישית שלך — קופון נוסף {amount}",
@@ -886,6 +900,13 @@ export const STRINGS = {
   },
 
   en: {
+    'pay.choose': "Choose a payment method",
+    'pay.protect': "Lumi protects your card details",
+    'pay.send': "Place order ({n})",
+    'pay.limited': "limited time",
+    'cat.foryou': "For you 💭",
+    'cat.best': "Best sellers 🔥",
+    'fy.start': "Browse a little and the app learns your taste",
     'pd.realVideo': "Real product video",
     'rw.nextGot': "{amount} coupon for your next order — valid 2 weeks, it is in your wallet",
     'rw.surpriseGot': "Surprise! This is your 3rd order — extra {amount} coupon",

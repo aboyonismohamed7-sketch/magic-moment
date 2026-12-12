@@ -155,6 +155,10 @@ const C = [
     ['فريق الألف', '1000 مراجع منتجات', 'ألف موظف، كل واحد مسؤول عن منتجين: بيفحص الصور والسعر والربح والاسم والقسم كل دورة.', 'نراجع كل المنتجات...'],
     ['צוות האלף', '1000 בודקי מוצרים', 'אלף עובדים, כל אחד אחראי על שני מוצרים: בודק תמונות, מחיר, רווח, שם וקטגוריה בכל סבב.', 'בודקים את כל המוצרים...'],
     ['Team of 1000', '1,000 product reviewers', 'A thousand reviewers, each owning two products: photos, price, profit, name and category are checked every round.', 'Reviewing every product...']],
+  ['similarityEngineer', 'ops', false, ['#2563EB', '#1A1A1A', '#C98E62'],
+    ['يزن', 'مهندس المنتجات المشابهة', 'كل دورة بيحسب لكل منتج أقرب 24 منتج (نوع المنتج، المعنى، القسم، والسعر) — فصفحة المنتج بتعرض المشابه فوراً.', 'أحسب المنتجات المشابهة...'],
+    ['יזן', 'מהנדס מוצרים דומים', 'בכל סבב מחשב לכל מוצר את 24 המוצרים הכי דומים (סוג, משמעות, קטגוריה ומחיר) — כדי שעמוד המוצר יציג דומים מיד.', 'מחשב מוצרים דומים...'],
+    ['Yazan', 'Similar-products engineer', 'Every round computes the 24 closest products for each product (type, meaning, category and price) so the product page shows them instantly.', 'Computing similar products...']],
   // ---------- استوديو السوشيال (بالإنجليزي للعالم): pipeline/social.mjs ----------
   ['creativeDirector', 'marketing', true, ['#F43F5E', '#1A1A1A', '#E8B48A'],
     ['ريم', 'المديرة الإبداعية', 'تختار كل يوم تشكيلة المنتجات للمنشورات: الأكثر مبيعاً، تحت 10$، وعرض اليوم.', 'أختار منتجات منشورات اليوم...'],
@@ -183,6 +187,7 @@ export const CREW_DEPARTMENTS = ['marketing', 'customers', 'ops'];
 
 const LOGS = {
   ar: {
+    'log.crew.similar': 'حسبت منتجات مشابهة لـ{count} منتج ({k} لكل منتج) ✅',
     'log.crew.nextOk': 'كوبون الطلبية الجاية {value}₪ (من {min}₪) — ربحك محمي ✅',
     'log.crew.loyaltyOk': 'كل شيكل = نقطة، و{need} نقطة = كوبون {value}₪ ✅',
     'log.crew.surpriseOk': 'مفاجأة الطلبية التالتة: كوبون {value}₪ ✅',
@@ -248,6 +253,7 @@ const LOGS = {
     'log.crew.report': 'ملخص اليوم: {done} من {total} موظفين أنهوا شغلهم'
   },
   he: {
+    'log.crew.similar': 'חושבו מוצרים דומים ל-{count} מוצרים ({k} לכל מוצר) ✅',
     'log.crew.nextOk': 'קופון להזמנה הבאה {value}₪ (מ-{min}₪) — הרווח מוגן ✅',
     'log.crew.loyaltyOk': 'כל שקל = נקודה, ו-{need} נקודות = קופון {value}₪ ✅',
     'log.crew.surpriseOk': 'הפתעה בהזמנה השלישית: קופון {value}₪ ✅',
@@ -313,6 +319,7 @@ const LOGS = {
     'log.crew.report': 'סיכום היום: {done} מתוך {total} עובדים סיימו את העבודה'
   },
   en: {
+    'log.crew.similar': 'Computed similar products for {count} products ({k} each) ✅',
     'log.crew.nextOk': 'Next-order coupon ₪{value} (from ₪{min}) — profit protected ✅',
     'log.crew.loyaltyOk': '₪1 = 1 point, {need} points = ₪{value} coupon ✅',
     'log.crew.surpriseOk': 'Third-order surprise: ₪{value} coupon ✅',
