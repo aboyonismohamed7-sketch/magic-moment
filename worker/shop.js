@@ -7,8 +7,10 @@
 // =====================================================================
 import { PRICING, sellPriceOf, netProfitOf } from '../src/shared/pricing.js';
 import { lookupProduct } from './supplier.js';
-import { isCJ, cjProduct, cjBalance } from './cj.js';
+import { isCJ, cjProduct, cjBalance, hasCJ } from './cj.js';
 import { placeNow, deskPaused, BIG_ORDER } from './orders-desk.js';
+import { searchStats, cleanQuery } from './searchlog.js';
+import { understandQuery } from './smart.js';
 import { bump, peek, remember, recall, hourKey, dayKey } from './guard.js';
 import { POINTS, PRIZE_RULES, REWARD_RULES, prizeById, discountFor, drawPrize } from '../src/shared/prizes.js';
 
@@ -553,7 +555,19 @@ export async function handleShop(request, env, path, reply) {
       }
       return reply({ removed });
     }
-    if (path === '/admin/cj-balance' && request.method === 'GET') return reply(await cjBalance(env));
+    if (path === '/admin/cj-balance' && request.method === 'GET') return reply({ ...(await cjBalance(env, { fresh: new URL(request.url).searchParams.get('fresh') === '1' })), connected: hasCJ(env) });
+    // شحنت محفظة CJ؟ كبسة بالمكتب بتخلّي الطلبيات اللي بتستنى تنطلب هلأ (بدل ما تستنى الدورة الجاية)
+    if (path === '/admin/cj-retry' && request.method === 'POST') {
+      await cjBalance(env, { fresh: true }).catch(() => null);
+      const page = await env.ORDERS.list({ prefix: 'open:', limit: 1000 });
+      let placed = 0, waiting = 0;
+      for (const k of page.keys.slice(0, 100)) {
+        const order = JSON.parse(await env.ORDERS.get(`order:${k.name.slice(5)}`) || 'null');
+        if (!order?.cjWait || order.status !== 'paid') continue;
+        try { const o = await placeNow(env, order); if (o.cjOrder?.id) placed++; else waiting++; } catch { waiting++; }
+      }
+      return reply({ ok: true, placed, waiting, balance: await cjBalance(env).catch(() => null) });
+    }
     if (path === '/admin/order' && request.method === 'POST') {
       const body = await request.json().catch(() => null);
       const number = clean(body?.number, 40);
@@ -574,8 +588,39 @@ export async function handleShop(request, env, path, reply) {
     // 🔔 قناة الإشعارات (لتطبيق ntfy) + تجربة رنّة
     if (path === '/admin/notify') {
       const topic = await ntfyTopic(env);
-      if (request.method === 'POST') return reply({ topic, sent: await notifyOwner(env, { title: '🔔 تجربة من لومي', message: 'هيك رح توصلك رنّة مع كل طلبية جديدة 👍', priority: 4, tags: ['bell'] }) });
+      if (request.method === 'POST') {
+        // موظف البحث بيبعت تقريره الأسبوعي هون (عنوان + نص)؛ بدونهم = رنّة تجربة
+        const b = await request.json().catch(() => null);
+        const msg = b?.title && b?.message ? { title: clean(b.title, 120), message: String(b.message).replace(/[<>]/g, '').slice(0, 900), priority: 3, tags: ['mag'] } : { title: '🔔 تجربة من لومي', message: 'هيك رح توصلك رنّة مع كل طلبية جديدة 👍', priority: 4, tags: ['bell'] };
+        return reply({ topic, sent: await notifyOwner(env, msg) });
+      }
       return reply({ topic });
+    }
+
+    // موظف البحث: إحصائيات البحث (بدون معلومات شخصية) + تعليم القاموس كلمات جديدة
+    if (path === '/admin/search-stats' && request.method === 'GET') {
+      return reply(await searchStats(env, Number(new URL(request.url).searchParams.get('days')) || 1));
+    }
+    if (path === '/admin/search-learn' && request.method === 'POST') {
+      const b = await request.json().catch(() => null);
+      const qs = (Array.isArray(b?.queries) ? b.queries : []).map((q) => cleanQuery(q)).filter((q) => q.length >= 2).slice(0, 25);
+      const dict = (await env.ORDERS.get('dict:learned', 'json').catch(() => null)) || {};
+      const learnedNow = {};
+      for (const q of qs) {
+        if (dict[q]) continue;
+        const en = await understandQuery(env, q).catch(() => null);
+        if (en && /^[a-z0-9 -]{2,60}$/i.test(en)) learnedNow[q] = en.toLowerCase();
+      }
+      // كلمات مرادفة جاهزة من الموظف (مثلاً "شحاطة" ← slippers)
+      for (const [k, v] of Object.entries(b?.pairs && typeof b.pairs === 'object' ? b.pairs : {}).slice(0, 50)) {
+        const kk = cleanQuery(k); const vv = String(v || '').toLowerCase().replace(/[^a-z0-9 -]/g, '').trim().slice(0, 60);
+        if (kk.length >= 2 && vv.length >= 2) learnedNow[kk] = vv;
+      }
+      const merged = { ...dict, ...learnedNow };
+      const keys = Object.keys(merged);
+      if (keys.length > 3000) for (const k of keys.slice(0, keys.length - 3000)) delete merged[k];
+      if (Object.keys(learnedNow).length) await env.ORDERS.put('dict:learned', JSON.stringify(merged));
+      return reply({ ok: true, learned: learnedNow, size: Object.keys(merged).length });
     }
 
     // زر الإيقاف للطلب الأوتوماتيكي

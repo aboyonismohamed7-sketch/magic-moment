@@ -5,7 +5,7 @@ import {
   ExternalLink, ShieldCheck, Volume2, Pause, Lock, Users, Check, Globe, LogOut, Clock,
   TrendingUp, CreditCard, Package, Film, AlertTriangle, Loader2, Trash2, Search, X, Play, Percent,
   ShoppingCart, Smartphone, Download, Zap, LayoutGrid, Camera, Printer, Gem, Image as ImageIcon, Share2, RefreshCw, Flame, Home, User, Banknote, Truck, Bell,
-  CalendarCheck, UserPlus, Tag, Copy, ChevronDown, LifeBuoy
+  CalendarCheck, UserPlus, Tag, Copy, ChevronDown, LifeBuoy, Mic, Square
 } from 'lucide-react';
 import { LANGS, translate, isWorldLang, loadWorldStrings } from './i18n.js';
 import { sanitizeList, sanitizeProduct, sanitizeSeason } from './security.js';
@@ -23,6 +23,91 @@ import { POINTS, REWARDS, REWARD_RULES, PRIZES, PRIZE_RULES, MAX_PRIZE, prizeByI
 const APP_VERSION = '6.3.0';
 // رابط خدمة البحث المباشر (اختياري). بدونه التطبيق بيشتغل بالمنتجات اللي جابها الفريق
 const API_URL = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
+
+// دفتر موظفة البحث: شو انبحث، كم نتيجة، وعلى شو انكبس — بدون أي معلومة شخصية
+function logSearch(ev, lang) {
+  if (!API_URL || !ev?.q) return;
+  try {
+    const body = JSON.stringify({ t: ev.t, q: String(ev.q).slice(0, 60), n: ev.n ?? null, lang });
+    if (!navigator.sendBeacon?.(`${API_URL}/s/log`, new Blob([body], { type: 'text/plain' }))) fetch(`${API_URL}/s/log`, { method: 'POST', body, keepalive: true, headers: { 'Content-Type': 'text/plain' } }).catch(() => {});
+  } catch { /* مش ضروري */ }
+}
+
+// البحث بالصوت: تسجيل قصير ← WAV ‏16kHz (صغير وبيشتغل على كل التلفونات) ← السيرفر بيحوّله لنص بأي لغة
+function encodeWav(chunks, inRate, outRate = 16000) {
+  const len = chunks.reduce((n, c) => n + c.length, 0);
+  const all = new Float32Array(len);
+  let o = 0; for (const c of chunks) { all.set(c, o); o += c.length; }
+  const ratio = inRate / outRate;
+  const n = Math.floor(len / ratio);
+  const view = new DataView(new ArrayBuffer(44 + n * 2));
+  const str = (off, x) => { for (let i = 0; i < x.length; i++) view.setUint8(off + i, x.charCodeAt(i)); };
+  str(0, 'RIFF'); view.setUint32(4, 36 + n * 2, true); str(8, 'WAVE'); str(12, 'fmt ');
+  view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+  view.setUint32(24, outRate, true); view.setUint32(28, outRate * 2, true); view.setUint16(32, 2, true); view.setUint16(34, 16, true);
+  str(36, 'data'); view.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) {
+    const a = Math.floor(i * ratio); const b = Math.min(len - 1, Math.floor((i + 1) * ratio));
+    let sum = 0; for (let k = a; k <= b; k++) sum += all[k];
+    const v = Math.max(-1, Math.min(1, sum / (b - a + 1)));
+    view.setInt16(44 + i * 2, v < 0 ? v * 0x8000 : v * 0x7fff, true);
+  }
+  return new Blob([view], { type: 'audio/wav' });
+}
+const SPEECH_LANG = { ar: 'ar-JO', he: 'he-IL', en: 'en-US', es: 'es-ES', pt: 'pt-BR', fr: 'fr-FR', ru: 'ru-RU', tr: 'tr-TR', de: 'de-DE' };
+async function recordVoice({ lang, onState, stopRef }) {
+  // 1) تسجيل بالتلفون نفسه وتحويل بالسيرفر (Whisper — بيعرف أي لغة لحالو)
+  if (navigator.mediaDevices?.getUserMedia && (window.AudioContext || window.webkitAudioContext)) {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    let stream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
+      await ctx.resume().catch(() => {});
+      const src = ctx.createMediaStreamSource(stream);
+      const proc = ctx.createScriptProcessor(4096, 1, 1);
+      const chunks = [];
+      onState('rec');
+      await new Promise((done) => {
+        let heard = false; let quiet = 0; const t0 = Date.now();
+        stopRef.current = done;
+        const cap = setTimeout(done, 8000);
+        proc.onaudioprocess = (e) => {
+          const d = e.inputBuffer.getChannelData(0);
+          chunks.push(new Float32Array(d));
+          let rms = 0; for (let i = 0; i < d.length; i += 4) rms += d[i] * d[i];
+          rms = Math.sqrt(rms / (d.length / 4));
+          if (rms > 0.025) { heard = true; quiet = 0; } else if (heard) quiet += d.length / ctx.sampleRate;
+          // خلص يحكي (ثانية وربع سكوت بعد الحكي) ← بنوقف لحالنا
+          if (heard && quiet > 1.25 && Date.now() - t0 > 900) { clearTimeout(cap); done(); }
+        };
+        src.connect(proc); proc.connect(ctx.destination);
+      });
+      proc.disconnect(); src.disconnect();
+      stopRef.current = null;
+      onState('busy');
+      const wav = encodeWav(chunks, ctx.sampleRate);
+      const res = await fetch(`${API_URL}/voice-search`, { method: 'POST', headers: { 'Content-Type': 'audio/wav' }, body: wav });
+      const d = await res.json().catch(() => ({}));
+      return typeof d.text === 'string' ? d.text : (d.error === 'limit' ? Promise.reject(new Error('limit')) : '');
+    } finally {
+      stream?.getTracks().forEach((tr) => tr.stop());
+      ctx.close().catch(() => {});
+    }
+  }
+  // 2) احتياط: التعرّف على الكلام من المتصفح نفسه (بلغة التطبيق)
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) throw new Error('nomic');
+  return new Promise((resolve, reject) => {
+    const r = new SR();
+    r.lang = SPEECH_LANG[lang] || 'en-US'; r.interimResults = false; r.maxAlternatives = 1;
+    r.onresult = (e) => resolve(e.results?.[0]?.[0]?.transcript || '');
+    r.onerror = () => reject(new Error('nomic'));
+    r.onend = () => resolve('');
+    stopRef.current = () => r.stop();
+    onState('rec');
+    r.start();
+  });
+}
 // البيع المباشر: بيشتغل بس لما يكون في خدمة دفع (ENABLE_CHECKOUT بـ GitHub)
 // أو بوضع المعاينة لصاحب المتجر (?shop=preview بالرابط)
 const SHOP_LIVE = import.meta.env.VITE_CHECKOUT === 'on' && Boolean(API_URL);
@@ -1735,6 +1820,7 @@ function StoreTab() {
       // الزبون غيّر البحث وهاد الطلب لسا ماشي؟ نتيجته قديمة — منرميها (كانت تخرب البحث الجديد وتعلّق الدوّارة)
       if (gen !== searchGen.current) return;
       // كل دفعة بتنحط بمكانها الحالي بالقائمة (بعد آخر منتج ظاهر) — القائمة ما بتتنطط
+      if (q && phase === 'main' && !interestTurn && next === 1) logSearch({ t: 's', q, n: (data.products || []).length }, lang);
       const at = localCount;
       const term = typeof data.understood === 'string' && /^[\w\s-]{3,60}$/.test(data.understood) && !interestTurn && phase === 'main' ? data.understood : '';
       const clean = shopify(sanitizeList(data.products)).map((p) => ({ ...p, at, ...(term ? { term } : {}), ...(phase === 'more' && q ? { suggested: true } : {}) }));
@@ -3819,6 +3905,7 @@ export default function App() {
   useEffect(() => store.set('mm.history', history), [history]);
   const clearHistory = () => setHistory([]);
   const openProduct = (p) => {
+    if (query && tab === 'store') logSearch({ t: 'c', q: query }, lang);
     setSelected(p);
     learn('view', p);
     const safe = sanitizeProduct(p);
@@ -3947,6 +4034,17 @@ export default function App() {
   const setGift = (g) => { store.set('mm.gift', g); setGiftState(g); };
   // البحث بالصورة: بنصغّر الصورة على التلفون (ما بتطلع الصورة الأصلية) والذكاء بيحكيلنا شو المنتج
   const [photoBusy, setPhotoBusy] = useState(false);
+  const [voice, setVoice] = useState(''); // '' | 'rec' | 'busy'
+  const voiceStop = useRef(null);
+  const searchByVoice = async () => {
+    if (voice === 'rec') { voiceStop.current?.(); return; }
+    if (voice || !API_URL) return;
+    try {
+      const text = String(await recordVoice({ lang, onState: setVoice, stopRef: voiceStop }) || '').replace(/[<>"'`;{}]/g, '').trim().slice(0, 80);
+      if (text) runSearch(text); else showToast(t('search.voiceFail'));
+    } catch (e) { showToast(t(e?.message === 'limit' ? 'search.photoLimit' : e?.name === 'NotAllowedError' ? 'search.micDenied' : e?.message === 'nomic' ? 'search.noMic' : 'search.voiceFail')); }
+    finally { setVoice(''); voiceStop.current = null; }
+  };
   const searchByPhoto = async (file) => {
     if (!API_URL || !file || !/^image\//.test(file.type) || file.size > 25 * 1024 * 1024) return;
     setPhotoBusy(true);
@@ -4043,6 +4141,12 @@ export default function App() {
               </button>
             )}
             {API_URL && (
+              <button type="button" aria-label={t('search.byVoice')} onClick={searchByVoice} data-voice
+                className={`p-1.5 ${voice === 'rec' ? 'text-rose-600 animate-pulse' : voice === 'busy' ? 'text-orange-600 animate-pulse' : 'text-zinc-500'}`}>
+                {voice === 'rec' ? <Square className="w-4 h-4 fill-current" /> : <Mic className="w-5 h-5" />}
+              </button>
+            )}
+            {API_URL && (
               <label aria-label={t('search.byPhoto')} className={`p-1.5 text-zinc-500 cursor-pointer ${photoBusy ? 'animate-pulse text-orange-600' : ''}`}>
                 <Camera className="w-5 h-5" />
                 <input type="file" accept="image/*" className="hidden" disabled={photoBusy} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) searchByPhoto(f); }} />
@@ -4062,6 +4166,15 @@ export default function App() {
             ))}
           </div>
         </header>}
+        {voice && (
+          <div className="fixed inset-x-0 z-[65] flex justify-center px-4" style={{ top: (headerRef.current?.getBoundingClientRect().bottom || 120) + 8 }}>
+            <button type="button" onClick={searchByVoice} className="flex items-center gap-3 rounded-full bg-zinc-900/95 text-white px-5 py-3 shadow-xl">
+              <span className={`w-3 h-3 rounded-full ${voice === 'rec' ? 'bg-rose-500 animate-ping' : 'bg-orange-400 animate-pulse'}`} />
+              <span className="text-sm font-black">{t(voice === 'rec' ? 'search.listening' : 'search.understanding')}</span>
+              {voice === 'rec' && <span className="text-xs text-white/70">{t('search.tapStop')}</span>}
+            </button>
+          </div>
+        )}
         {searchOpen && !selected && tab === 'store' && (
           <SearchOverlay top={(headerRef.current?.getBoundingClientRect().bottom || 120)} typed={queryInput} onPick={runSearch} onClose={() => { setSearchOpen(false); searchInput.current?.blur(); }} />
         )}

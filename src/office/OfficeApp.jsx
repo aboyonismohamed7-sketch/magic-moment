@@ -1,10 +1,9 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   Building2, FileText, BarChart3, Settings, Play, Pause, Lock, LogOut, Globe, Check, Clock,
-  AlertTriangle, Smartphone, Download, ExternalLink, Sparkles, Crown, MessageCircle, Send, Package, Clapperboard, Copy, ShoppingBag
-} from 'lucide-react';
+  AlertTriangle, Smartphone, Download, ExternalLink, Sparkles, Crown, MessageCircle, Send, Package, Clapperboard, Copy, ShoppingBag, Wallet } from 'lucide-react';
 import { LANGS } from '../i18n.js';
-import Orders from './Orders.jsx';
+import Orders, { CjPanel } from './Orders.jsx';
 // المكتب ثلاثي الأبعاد بينزل بس لما تفتحه (مكتبة three كبيرة)
 const Office3D = React.lazy(() => import('./Office3D.jsx'));
 // المكتب إلك إنت، فبيضل بالعربي والعبري والإنجليزي
@@ -831,7 +830,7 @@ export default function OfficeApp() {
     return <div dir={dir} lang={lang} className={`bg-[#0B1012] text-zinc-100 ${font}`}><Gate t={t} onEnter={enter} lang={lang} setLang={setLang} /></div>;
   }
 
-  const tabs = [['office', Building2], ['orders', Package], ['ae', ShoppingBag], ['social', Clapperboard], ['chat', MessageCircle], ['reports', FileText], ['stats', BarChart3], ['settings', Settings]];
+  const tabs = [['office', Building2], ['orders', Package], ['ae', ShoppingBag], ['cj', Wallet], ['social', Clapperboard], ['chat', MessageCircle], ['reports', FileText], ['stats', BarChart3], ['settings', Settings]];
   return (
     <div dir={dir} lang={lang} className={`min-h-screen bg-[#0B1012] text-zinc-100 flex justify-center ${font}`}>
       <div className="w-full max-w-md md:max-w-3xl lg:max-w-6xl min-h-screen border-x border-zinc-800/80 pb-24">
@@ -857,6 +856,7 @@ export default function OfficeApp() {
           {tab === 'orders' && <Orders t={t} fmtDate={fmtDate} locale={locale} pin={pinRef.current} />}
           {tab === 'social' && <SocialKit t={t} locale={locale} />}
           {tab === 'ae' && <AePanel t={t} status={status} fmtDate={fmtDate} />}
+          {tab === 'cj' && <CjPanel t={t} fmtDate={fmtDate} locale={locale} pin={pinRef.current} />}
           {tab === 'chat' && <Chat t={t} status={status} products={products} fmtDate={fmtDate} fmtMoney={fmtMoney} lang={lang} earnings={earnings} />}
           {tab === 'reports' && <Reports t={t} status={status} />}
           {tab === 'stats' && <Stats t={t} history={history} locale={locale} />}

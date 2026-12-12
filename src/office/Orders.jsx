@@ -289,3 +289,97 @@ export default function Orders({ t, fmtDate, locale, pin = '' }) {
     </div>
   );
 }
+
+// =====================================================================
+// صفحة CJ: رصيد المحفظة، الطلبيات اللي بتستنى رصيد، وزر "شحنت — اطلب هلأ"
+// (زي صفحة علي إكسبريس: إنت بتشحن المحفظة بموقع CJ، والموظف بيكمّل لحالو)
+// =====================================================================
+const CJ_SITE = 'https://www.cjdropshipping.com/';
+export function CjPanel({ t, fmtDate, locale, pin = '' }) {
+  const [token, setToken] = useState('');
+  const [bal, setBal] = useState(null);
+  const [orders, setOrders] = useState(null);
+  const [state, setState] = useState('idle');
+  const [result, setResult] = useState(null);
+  const api = (tok, path, opts = {}) => fetch(`${API_URL}${path}`, { ...opts, headers: { Authorization: `Bearer ${tok}`, 'Content-Type': 'application/json' } }).then((r) => r.json().then((d) => (r.ok ? d : Promise.reject(d))));
+  const load = async (tok = token, fresh = false) => {
+    if (!tok) return;
+    setState('loading');
+    try {
+      const [b, o] = await Promise.all([api(tok, `/admin/cj-balance${fresh ? '?fresh=1' : ''}`), api(tok, '/admin/orders')]);
+      setBal(b); setOrders((o.orders || []).filter((x) => (x.items || []).some((i) => i.source === 'cj')));
+      setState('idle');
+    } catch { setState('error'); }
+  };
+  useEffect(() => {
+    if (!pin || !API_URL) return;
+    let live = true;
+    tokenFromPin(pin).then((tok) => { if (live) { setToken(tok); load(tok, true); } });
+    return () => { live = false; };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const retry = async () => {
+    setState('loading'); setResult(null);
+    try { const d = await api(token, '/admin/cj-retry', { method: 'POST', body: '{}' }); setResult(d); await load(token, true); } catch { setState('error'); }
+  };
+  const usd = (n) => { try { return new Intl.NumberFormat(locale, { style: 'currency', currency: 'USD' }).format(n || 0); } catch { return `$${n}`; } };
+  const list = orders || [];
+  const waiting = list.filter((o) => o.status === 'paid' && o.cjWait);
+  const needAll = waiting.reduce((x, o) => x + (Number(o.cjWait.need) || 0), 0);
+  const have = Number(bal?.amount || 0);
+  const topUp = Math.max(0, Math.ceil((needAll - have) * 100) / 100);
+  const low = bal && have < 5;
+  if (!API_URL || !pin) return <p className="text-sm text-zinc-400 p-4">{t('orders.off')}</p>;
+  return (
+    <div className="space-y-4" data-cj>
+      <div className="rounded-3xl bg-gradient-to-br from-sky-600/25 to-indigo-600/10 border border-sky-500/30 p-4">
+        <div className="flex items-center justify-between">
+          <h2 className="text-lg font-black text-white flex items-center gap-2"><Package className="w-5 h-5 text-sky-400" />{t('cj.title')}</h2>
+          <button onClick={() => load(token, true)} className="p-2 rounded-xl border border-zinc-700 text-zinc-300" aria-label={t('orders.refresh')}><RefreshCw className={`w-4 h-4 ${state === 'loading' ? 'animate-spin' : ''}`} /></button>
+        </div>
+        <p className="text-xs text-zinc-300 mt-1">{t('cj.sub')}</p>
+        {bal && !bal.connected && <p className="mt-3 text-xs font-black text-rose-300">{t('cj.notConnected')}</p>}
+        {bal?.connected && (
+          <div className="mt-3 flex items-end gap-3">
+            <div><p className="text-[11px] text-zinc-400">{t('cj.balance')}</p><p className={`text-3xl font-black ${low ? 'text-amber-300' : 'text-emerald-300'}`} dir="ltr">{usd(have)}</p></div>
+            {bal.stale && <span className="text-[10px] text-zinc-500 mb-1">{t('cj.stale')}</span>}
+          </div>
+        )}
+      </div>
+      {state === 'error' && <p className="text-xs text-rose-300">{t('orders.error')}</p>}
+      {waiting.length > 0 ? (
+        <div className="rounded-2xl bg-amber-500/10 border border-amber-500/40 p-4 space-y-2">
+          <p className="text-sm font-black text-amber-100 flex gap-2"><AlertTriangle className="w-4 h-4 shrink-0" />{t('cj.waiting', { n: waiting.length })}</p>
+          {topUp > 0 && <p className="text-xs text-amber-50">{t('cj.topUpBy', { amount: usd(topUp) })}</p>}
+        </div>
+      ) : bal?.connected && <p className="rounded-2xl bg-emerald-500/10 border border-emerald-500/30 p-3 text-xs font-black text-emerald-200 flex gap-2"><Check className="w-4 h-4" />{low ? t('cj.lowNoWait') : t('cj.allGood')}</p>}
+      <div className="grid grid-cols-2 gap-2">
+        <a href={CJ_SITE} target="_blank" rel="noopener noreferrer" className="rounded-2xl bg-sky-500 text-black p-3 text-xs font-black flex items-center gap-2"><ExternalLink className="w-4 h-4 shrink-0" />{t('cj.openWallet')}</a>
+        <button onClick={retry} disabled={!token || state === 'loading'} className="rounded-2xl bg-emerald-500 text-black p-3 text-xs font-black flex items-center gap-2 disabled:opacity-50"><Check className="w-4 h-4 shrink-0" />{t('cj.retry')}</button>
+      </div>
+      {result && <p className="text-xs font-bold text-emerald-300">{t('cj.retryDone', { placed: result.placed, waiting: result.waiting })}</p>}
+      <div className="rounded-2xl bg-zinc-900 border border-zinc-800 p-4 space-y-2">
+        <p className="text-sm font-black text-white">{t('cj.howTitle')}</p>
+        {['cj.how1', 'cj.how2', 'cj.how3', 'cj.how4'].map((k, i) => (
+          <p key={k} className="text-xs text-zinc-300 flex gap-2"><span className="w-5 h-5 shrink-0 rounded-full bg-sky-500/20 text-sky-300 text-[11px] font-black flex items-center justify-center">{i + 1}</span><span dir="auto">{t(k)}</span></p>
+        ))}
+      </div>
+      <div className="space-y-2">
+        <p className="text-sm font-black text-white">{t('cj.orders', { n: list.length })}</p>
+        {orders && !list.length && <p className="text-xs text-zinc-500">{t('cj.none')}</p>}
+        {list.slice(0, 50).map((o) => (
+          <div key={o.number} className="rounded-2xl bg-zinc-900 border border-zinc-800 p-3 text-xs space-y-1">
+            <div className="flex items-center justify-between gap-2">
+              <bdi dir="ltr" className="font-black text-white">{o.number}</bdi>
+              <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${STATUS_COLORS[o.status] || 'bg-zinc-700'}`}>{t(`orders.status.${o.status}`)}</span>
+            </div>
+            <p className="text-zinc-400">{fmtDate(o.paidAt || o.createdAt)}</p>
+            {(o.items || []).filter((i) => i.source === 'cj').map((i, n) => <p key={n} className="text-zinc-300 truncate" dir="auto">{i.qty}× {i.name}</p>)}
+            {o.status === 'paid' && o.cjWait && <p className="font-black text-amber-300">💳 {t('orders.cjWait', { need: o.cjWait.need, have: o.cjWait.have })}</p>}
+            {o.cjOrder?.id && <p className="text-sky-300">CJ: <bdi dir="ltr">{o.cjOrder.id}</bdi>{o.cjOrder.status ? ` · ${o.cjOrder.status}` : ''}</p>}
+            {o.cjOrder?.tracking && <p className="text-emerald-300 flex gap-1"><Truck className="w-3.5 h-3.5" /><bdi dir="ltr">{o.cjOrder.tracking}</bdi></p>}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}

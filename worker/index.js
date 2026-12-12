@@ -6,14 +6,16 @@ import { CATEGORIES, LANGUAGES, SHIP_TO_COUNTRY, CURRENCY } from '../pipeline/co
 import { handleShop } from './shop.js';
 import { toEnglish, quickEnglish } from './translate.js';
 import { isFamilySafeProduct, isFamilySafe } from '../src/shared/family.js';
-import { understandQuery, keepRelevant, lexicalRank, lastAiError, describeImage, giftIdeas } from './smart.js';
+import { loadLearned, isArabizi } from './arabic.js';
+import { note, scheduleFlush } from './searchlog.js';
+import { understandQuery, keepRelevant, lexicalRank, lastAiError, describeImage, giftIdeas, transcribe } from './smart.js';
 // سرعة: الذكاء ما بيأخّر الزبون — إذا ما ردّ بالوقت، بنكمّل بدونه (ونخلّيه يكمّل بالخلفية للمرة الجاية)
 const within = (p, ms, fallback) => Promise.race([p, new Promise((r) => setTimeout(() => r(fallback), ms))]);
 import { lookupProduct } from './supplier.js';
 import { hasCJ, isCJ, cjSearch, cjProduct } from './cj.js';
 import { sellPriceOf } from '../src/shared/pricing.js';
 import { runOrderDesk } from './orders-desk.js';
-import { bump, dayKey } from './guard.js';
+import { bump, dayKey, hourKey } from './guard.js';
 import { modeOf, DS_SEARCH, dsSearchParams, dsProductsFrom, normalizeDsProduct } from '../pipeline/ds-map.js';
 
 const API_URL = 'https://api-sg.aliexpress.com/sync';
@@ -149,6 +151,36 @@ export default {
       return new Response(null, { status: 302, headers: { Location: to, 'Cache-Control': 'no-store' } });
     }
 
+    // دفتر موظف البحث: التطبيق بيبعت (بدون معلومات شخصية) شو انبحث، كم نتيجة طلعت، وعلى شو انكبس
+    if (url.pathname === '/s/log' && request.method === 'POST') {
+      if (Number(request.headers.get('Content-Length') || 0) > 2000) return json({ error: 'too big' }, 413, corsOrigin);
+      if (await bump(`slogip:${ip.slice(0, 64)}:${hourKey()}`, 3700) <= 120) {
+        try {
+          const ev = JSON.parse(await request.text());
+          if (ev && typeof ev.q === 'string' && (ev.t === 's' || ev.t === 'c')) { note(ev); scheduleFlush(env, ctx); }
+        } catch { /* تجاهل */ }
+      }
+      return new Response(null, { status: 204, headers: { 'Access-Control-Allow-Origin': corsOrigin } });
+    }
+
+    // البحث بالصوت: الزبون بيحكي بأي لغة ← نص (Whisper بيعرف اللغة لحالو) ← نفس البحث
+    if (url.pathname === '/voice-search' && request.method === 'POST') {
+      const len = Number(request.headers.get('Content-Length') || 0);
+      if (len > 900_000) return json({ error: 'too big' }, 413, corsOrigin);
+      if (await bump(`voice:${ip.slice(0, 64)}:${dayKey()}`, 26 * 3600) > 60) return json({ error: 'limit' }, 429, corsOrigin);
+      if (!env.AI) return json({ error: 'unavailable' }, 503, corsOrigin);
+      try {
+        const buf = new Uint8Array(await request.arrayBuffer());
+        // لازم يكون ملف صوت WAV حقيقي (RIFF....WAVE)
+        if (buf.length < 1000 || buf.length > 900_000 || String.fromCharCode(...buf.subarray(0, 4)) !== 'RIFF' || String.fromCharCode(...buf.subarray(8, 12)) !== 'WAVE') return json({ error: 'audio' }, 400, corsOrigin);
+        const text = await transcribe(env, buf);
+        const clean = String(text || '').replace(/[<>"'`;{}[\]\\]/g, ' ').replace(/[.!?،؟]+$/g, '').replace(/\s+/g, ' ').trim().slice(0, 80);
+        return json(clean ? { text: clean } : { error: 'unclear' }, clean ? 200 : 422, corsOrigin, { 'Cache-Control': 'no-store' });
+      } catch {
+        return json({ error: 'unavailable' }, 502, corsOrigin);
+      }
+    }
+
     // المتجر: الطلبيات والدفع
     if (['/spin', '/checkout', '/capture', '/order-status', '/checkin', '/checkin/claim', '/ref/me', '/ref/welcome', '/points/redeem', '/contact'].includes(url.pathname) || url.pathname.startsWith('/admin/')) {
       if (request.method === 'POST' && Number(request.headers.get('Content-Length') || 0) > 20_000) return json({ error: 'too big' }, 413, corsOrigin);
@@ -253,6 +285,7 @@ export default {
       // الذكاء بيفهم طلب الزبون وبيحوّله لكلمات بحث دقيقة (واحتياط: ترجمة عادية)
       // سرعة: إذا القاموس فاهم كل الكلمات، بنبحث فوراً بدون ما نستنّى الذكاء (هو بيكمّل بالخلفية وبينحفظ للمرة الجاية).
       // إذا في كلمة مش معروفة، بنعطي الذكاء لحد 1.3 ثانية
+      if (q) await within(loadLearned(env), 150, null);
       const quick = q ? quickEnglish(q) : { words: '', complete: true };
       const smartTask = q ? understandQuery(env, q).catch(() => null) : null;
       const smartWords = q ? await within(smartTask, quick.complete ? 250 : 1300, null) : null;
@@ -284,7 +317,8 @@ export default {
         rawCount = items.length;
         // الذكاء بيشيل المنتجات اللي مش من نوع طلب الزبون
         const titleOf = (it) => it.product_title || '';
-        items = await within(keepRelevant(env, q, items, titleOf, words).catch(() => items), 500, lexicalRank(q, words, items, titleOf));
+        const rq = isArabizi(q) ? words : q; // عربيزي: بنرتّب حسب الترجمة (العناوين مش مكتوبة عربيزي)
+        items = await within(keepRelevant(env, rq, items, titleOf, words).catch(() => items), 500, lexicalRank(rq, words, items, titleOf));
       } else if (q) {
         items = await callApi(env, 'aliexpress.affiliate.product.query', { ...common, keywords: words });
       } else {
@@ -312,7 +346,8 @@ export default {
       if (cjP) {
         try {
           let cj = (await cjP).filter(isFamilySafeProduct);
-          cj = await within(keepRelevant(env, q, cj, (p) => p.names.en, words).catch(() => cj), 700, lexicalRank(q, words, cj, (p) => p.names.en));
+          const cq = isArabizi(q) ? words : q;
+          cj = await within(keepRelevant(env, cq, cj, (p) => p.names.en, words).catch(() => cj), 700, lexicalRank(cq, words, cj, (p) => p.names.en));
           const mixed = [];
           let k = 0;
           products.forEach((p, i) => { mixed.push(p); if (i % 3 === 2 && k < cj.length) mixed.push(cj[k++]); });

@@ -151,6 +151,21 @@ jobs:
           node pipeline/shopteam.js
         continue-on-error: true
 
+      - name: Search analyst (Layan) - missing searches, new words, weekly report
+        if: github.event_name != 'push'
+        env:
+          API_URL: ${{ vars.API_URL || 'https://magic-moment-api.lumi-shop.workers.dev' }}
+          OWN_TOKEN: ${{ secrets.ORDERS_ADMIN_TOKEN }}
+          ADMIN_PIN: ${{ secrets.NEW_ADMIN_PIN || secrets.ADMIN_PIN }}
+          ADMIN_PIN_OLD: ${{ secrets.ADMIN_PIN }}
+        run: |
+          if [ -n "$OWN_TOKEN" ]; then export ORDERS_ADMIN_TOKEN="$OWN_TOKEN"; else
+            export ORDERS_ADMIN_TOKEN=$(node -e "process.stdout.write(require('crypto').pbkdf2Sync(process.env.ADMIN_PIN || '', 'lumi-orders-v2', 300000, 32, 'sha256').toString('hex'))")
+          fi
+          echo "::add-mask::$ORDERS_ADMIN_TOKEN"
+          node pipeline/search-analyst.js
+        continue-on-error: true
+
       - name: Extended team checks (30 employees)
         env:
           HAS_ALIEXPRESS_KEYS: ${{ secrets.ALIEXPRESS_APP_KEY != '' && secrets.ALIEXPRESS_APP_SECRET != '' }}
@@ -189,7 +204,7 @@ jobs:
           git config user.name "magic-moment-team"
           git config user.email "team@users.noreply.github.com"
           git rm --cached --ignore-unmatch -q public/data/team-status.json public/data/history.json public/data/earnings.json || true
-          git add public/data public/videos pipeline/ae-token.enc 2>/dev/null || git add public/data public/videos || true
+          git add public/data public/videos pipeline/ae-token.enc pipeline/wanted.json 2>/dev/null || git add public/data public/videos pipeline/wanted.json 2>/dev/null || git add public/data public/videos || true
           git diff --cached --quiet || git commit -m "Daily products update $(date -u +%F)"
           for i in 1 2 3 4 5; do git push && break; git pull --rebase -X ours -q || true; sleep 5; done
 

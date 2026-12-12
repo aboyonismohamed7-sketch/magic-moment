@@ -9,6 +9,7 @@
 const LLMS = ['@cf/meta/llama-4-scout-17b-16e-instruct', '@cf/meta/llama-3.3-70b-instruct-fp8-fast', '@cf/google/gemma-3-12b-it', '@cf/meta/llama-3.1-8b-instruct-fast'];
 const textOf = (r) => (typeof r?.response === 'string' ? r.response : r?.response ? JSON.stringify(r.response) : r?.choices?.[0]?.message?.content || '');
 export let lastAiError = '';
+import { isArabizi } from './arabic.js';
 const EMBED = '@cf/baai/bge-m3'; // بيفهم كل اللغات (عربي، عبري، إنجليزي...)
 
 const clean = (s) => String(s || '').replace(/["'`<>{}[\]\\]/g, ' ').replace(/\s+/g, ' ').trim();
@@ -37,7 +38,8 @@ async function cached(key, ttl, make) {
 export async function understandQuery(env, q) {
   if (!env.AI) return null;
   // كلمات إنجليزية قصيرة وواضحة؟ بنستعملها زي ما هي
-  if (/^[\x20-\x7E]+$/.test(q) && q.trim().split(/\s+/).length <= 4) return null;
+  // (إلا إذا عربي بحروف إنجليزية: "fustan sahra 6awil")
+  if (/^[\x20-\x7E]+$/.test(q) && q.trim().split(/\s+/).length <= 4 && !isArabizi(q)) return null;
   // ذاكرة دائمة (KV): كل طلب انفهم مرة بيضل محفوظ 90 يوم بكل العالم —
   // الذكاء ما بيتعب على نفس الكلمة مرتين، ورصيده اليومي بيكفّي أكثر، والبحث بيضل ذكي حتى لما يخلص الرصيد
   const kvKey = `aiq:${q.toLowerCase().trim().slice(0, 100)}`;
@@ -50,13 +52,19 @@ export async function understandQuery(env, q) {
           max_tokens: 24,
           temperature: 0,
           messages: [
-            { role: 'system', content: 'Translate a shopper\'s request (any language, any wording, slang included) into English AliExpress search keywords. Keep exactly what the shopper said: the product type and only the details they mentioned. NEVER add details they did not say (no models, sizes, brands or types they did not mention). 1 to 6 words. Reply with the keywords only.' },
+            { role: 'system', content: 'Translate a shopper\'s request (any language, any wording, slang and dialects included; Arabic may be written in Latin letters with digits: 3=ع 7=ح 2=ء 5=خ 6=ط 9=ص) into English AliExpress search keywords. Keep exactly what the shopper said: the product type and only the details they mentioned. NEVER add details they did not say (no models, sizes, brands or types they did not mention). 1 to 6 words. Reply with the keywords only.' },
             { role: 'user', content: 'شي لتنظيف السيارة من جوا' },
             { role: 'assistant', content: 'car interior cleaning' },
             { role: 'user', content: 'כיסוי לטלפון' },
             { role: 'assistant', content: 'phone case' },
             { role: 'user', content: 'فستان احمر طويل للسهرة' },
             { role: 'assistant', content: 'long red evening dress' },
+            { role: 'user', content: 'fustan sahra 6awil aswad' },
+            { role: 'assistant', content: 'long black evening dress' },
+            { role: 'user', content: 'بدي صباط رياضة للولاد' },
+            { role: 'assistant', content: 'boys sports shoes' },
+            { role: 'user', content: 'chaussures femme hiver' },
+            { role: 'assistant', content: 'women winter shoes' },
             { role: 'user', content: q.slice(0, 120) }
           ]
         });
@@ -157,6 +165,26 @@ export async function describeImage(env, bytes) {
       errors.push(`${model}: empty`);
     } catch (err) { errors.push(`${model.split('/').pop()}: ${String(err?.message || err).slice(0, 90)}`); }
   }
+  lastAiError = errors.join(' | ');
+  return null;
+}
+
+// =====================================================================
+// البحث بالصوت: Whisper بيسمع أي لغة وبيكتبها (بيعرف اللغة لحالو)
+// =====================================================================
+export async function transcribe(env, wavBytes) {
+  if (!env.AI) return null;
+  const errors = [];
+  try {
+    const r = await env.AI.run('@cf/openai/whisper-large-v3-turbo', { audio: toBase64(wavBytes), task: 'transcribe', vad_filter: true });
+    if (r?.text?.trim()) return r.text.trim();
+    errors.push('turbo: empty');
+  } catch (err) { errors.push(`turbo: ${String(err?.message || err).slice(0, 90)}`); await noteAiError(err); }
+  try {
+    const r = await env.AI.run('@cf/openai/whisper', { audio: [...wavBytes] });
+    if (r?.text?.trim()) return r.text.trim();
+    errors.push('whisper: empty');
+  } catch (err) { errors.push(`whisper: ${String(err?.message || err).slice(0, 90)}`); }
   lastAiError = errors.join(' | ');
   return null;
 }

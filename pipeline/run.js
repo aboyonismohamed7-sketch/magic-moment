@@ -206,6 +206,19 @@ async function main() {
       E.scout.log('searchedRequest', { query: r.query, count: found.length });
     } catch (err) { E.scout.log('error', { message: `${r.query}: ${err.message}` }); }
   }
+  // طلبات موظفة البحث: منتجات دوّر عليها الزباين وما لقوها (pipeline/wanted.json)
+  try {
+    const wanted = JSON.parse(await fs.readFile(path.join(ROOT, 'pipeline', 'wanted.json'), 'utf8'));
+    for (const kw of (Array.isArray(wanted.keywords) ? wanted.keywords : []).slice(0, 12)) {
+      if (!/^[a-z0-9 -]{3,50}$/i.test(kw)) continue;
+      try {
+        const found = await hotProducts({ keywords: kw, language: LANGUAGES.en, currency: CURRENCY, shipTo: SHIP_TO_COUNTRY });
+        queries++;
+        items.unshift(...found.slice(0, 20).map((it) => ({ id: String(it.product_id), category: 'girls', en: it })));
+      } catch { /* بنكمّل */ }
+    }
+    if (wanted.keywords?.length) E.scout.log('searchedWanted', { count: wanted.keywords.length });
+  } catch { /* لسّا ما في طلبات */ }
   E.scout.log('found', { count: items.length, queries });
   E.scout.done(items.length, items.length ? 'done' : 'error');
 

@@ -24,3 +24,17 @@ jobs:
           loc=$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' "https://magic-moment-api.lumi-shop.workers.dev/ae/authorize")
           echo "ae-authorize: $(echo "$loc" | sed -E 's/client_id=[^&]*/client_id=***/')"
           curl -s -o /dev/null -w 'ntfy reachable: %{http_code}\n' https://ntfy.sh/
+
+      - name: Voice and photo search
+        continue-on-error: true
+        run: |
+          API=https://magic-moment-api.lumi-shop.workers.dev; O="Origin: https://aboyonismohamed7-sketch.github.io"
+          sudo apt-get install -y -qq espeak-ng ffmpeg imagemagick >/dev/null 2>&1 || true
+          # صوت: جملة بالعربي وجملة بالعبري (صوت مصنوع) ← نص
+          for say in "ar:ساعة رجالي سوداء" "he:אוזניות אלחוטיות" "en:red dress for women"; do
+            espeak-ng -v "${say%%:*}" -w v.wav "${say#*:}" && ffmpeg -loglevel error -y -i v.wav -ac 1 -ar 16000 -sample_fmt s16 v16.wav
+            curl -s -m 60 -H "$O" -H "Content-Type: audio/wav" --data-binary @v16.wav -w "  voice ${say%%:*} HTTP:%{http_code}\n" "$API/voice-search?why=1"
+          done
+          # صورة: أول صورة منتج من البحث ← كلمات بحث
+          img=$(jq -r '.products[0].images[0] // empty' out.json)
+          if [ -n "$img" ]; then curl -s -m 30 -o p.jpg "$img" && convert p.jpg -resize 512x512 q.jpg && curl -s -m 60 -H "$O" -H "Content-Type: image/jpeg" --data-binary @q.jpg -w "  photo HTTP:%{http_code}\n" "$API/image-search?why=1"; fi

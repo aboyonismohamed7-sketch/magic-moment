@@ -1,6 +1,8 @@
 // ترجمة كلمة البحث للإنجليزي (علي إكسبريس بيفهم الإنجليزي أحسن)
 // أولاً: ذكاء Cloudflare الاصطناعي (مجاني). إذا مش متوفر: قاموس كلمات التسوق الشائعة.
 
+import { DIALECT, isArabizi, arabiziToEnglish, normalizeArabic, learned } from './arabic.js';
+
 const HEBREW = /[֐-׿]/;
 const ARABIC = /[؀-ۿ]/;
 
@@ -66,21 +68,28 @@ const DICT = {
   'صغير': 'small', 'كبير': 'large', 'لاسلكي': 'wireless', 'بلوتوث': 'bluetooth', 'كهربائي': 'electric', 'ذكي': 'smart', 'ضد الماء': 'waterproof', 'بنات': 'girls', 'ولاد': 'boys', 'اولاد': 'boys'
 };
 
+// لهجات (شامي، خليجي، مصري، مغربي) بتنضاف للقاموس، وكل كلمة بتنحفظ كمان بكتابة موحّدة (أ/ا، ة/ه، ى/ي)
+for (const [k, v] of Object.entries(DIALECT)) if (!DICT[k.trim()]) DICT[k.trim()] = v;
+for (const k of Object.keys(DICT)) { const n = normalizeArabic(k); if (!DICT[n]) DICT[n] = DICT[k]; }
+// القاموس المتعلَّم (موظف البحث) أولاً، بعدين القاموس الثابت
+const look = (w) => learned[w] || learned[normalizeArabic(w)] || DICT[w];
+
 // إزالة "ال" والحروف الملصوقة عشان القاموس يلاقي الكلمة
-const variants = (w) => [w, w.replace(/^ال/, ''), w.replace(/^(و|ب|ل)ال/, ''), w.replace(/^ה/, ''), w.replace(/^ו/, '')];
+const variants0 = (w) => [w, w.replace(/^ال/, ''), w.replace(/^(و|ب|ل|ف|ك)ال/, ''), w.replace(/^لل/, ''), w.replace(/^ה/, ''), w.replace(/^ו/, ''), w.replace(/^ל/, '')];
+const variants = (w) => { const v = variants0(w); return [...v, ...v.map(normalizeArabic)]; };
 
 function fromDict(q) {
-  const whole = DICT[q];
+  const whole = look(q);
   if (whole) return whole;
   const parts = q.split(/\s+/);
   const out = [];
   for (let i = 0; i < parts.length; i++) {
     // عبارة من كلمتين أولاً ("כרטיס זיכרון" = memory card)، وبعدين كلمة كلمة
     const two = i + 1 < parts.length ? `${parts[i]} ${parts[i + 1]}` : '';
-    const hit2 = two && variants(two).map((v) => DICT[v]).find(Boolean);
+    const hit2 = two && variants(two).map(look).find(Boolean);
     if (hit2) { out.push(hit2); i++; continue; }
     const w = parts[i];
-    const hit = variants(w).map((v) => DICT[v]).find(Boolean);
+    const hit = variants(w).map(look).find(Boolean);
     if (hit) out.push(hit); else if (/^[\w-]+$/.test(w)) out.push(w);
   }
   return out.join(' ');
@@ -88,21 +97,24 @@ function fromDict(q) {
 
 // ترجمة فورية بالقاموس بس (بدون ذكاء): complete=true إذا كل كلمة انفهمت
 export function quickEnglish(q) {
+  if (learned[q.toLowerCase().trim()]) return { words: learned[q.toLowerCase().trim()], complete: true };
+  if (isArabizi(q)) return arabiziToEnglish(q); // "sa3a" ← ساعة ← watch
   if (!HEBREW.test(q) && !ARABIC.test(q)) return { words: q, complete: true };
   const words = fromDict(q);
   const parts = q.split(/\s+/);
   let known = 0;
   for (let i = 0; i < parts.length; i++) {
     const two = i + 1 < parts.length ? `${parts[i]} ${parts[i + 1]}` : '';
-    if (two && variants(two).some((v) => DICT[v])) { known += 2; i++; continue; }
-    if (variants(parts[i]).some((v) => DICT[v]) || /^[\w-]+$/.test(parts[i])) known++;
+    if (two && variants(two).some((v) => look(v))) { known += 2; i++; continue; }
+    if (variants(parts[i]).some((v) => look(v)) || /^[\w-]+$/.test(parts[i])) known++;
   }
-  return { words, complete: Boolean(DICT[q]) || (known === parts.length && Boolean(words)) };
+  return { words, complete: Boolean(look(q)) || (known === parts.length && Boolean(words)) };
 }
 
 const clean = (s) => String(s || '').replace(/[^\w\s-]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
 
 export async function toEnglish(env, q) {
+  if (isArabizi(q)) return arabiziToEnglish(q).words || q;
   if (!HEBREW.test(q) && !ARABIC.test(q)) return q;
   if (env.AI) {
     try {

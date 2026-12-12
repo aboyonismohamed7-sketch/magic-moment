@@ -159,6 +159,10 @@ const C = [
     ['يزن', 'مهندس المنتجات المشابهة', 'كل دورة بيحسب لكل منتج أقرب 24 منتج (نوع المنتج، المعنى، القسم، والسعر) — فصفحة المنتج بتعرض المشابه فوراً.', 'أحسب المنتجات المشابهة...'],
     ['יזן', 'מהנדס מוצרים דומים', 'בכל סבב מחשב לכל מוצר את 24 המוצרים הכי דומים (סוג, משמעות, קטגוריה ומחיר) — כדי שעמוד המוצר יציג דומים מיד.', 'מחשב מוצרים דומים...'],
     ['Yazan', 'Similar-products engineer', 'Every round computes the 24 closest products for each product (type, meaning, category and price) so the product page shows them instantly.', 'Computing similar products...']],
+  ['searchAnalyst', 'ops', true, ['#0EA5E9', '#1A1A1A', '#D9A57A'],
+    ['ليان', 'موظفة البحث الذكي', 'كل يوم بتقرا شو الزباين دوّروا: اللي ما لقوه بتطلبه من صيّاد المنتجات، والكلمات الجديدة (لهجات، عربي بحروف إنجليزية) بتعلّمها لقاموس البحث، وكل أسبوع بتبعتلك تقرير على التلفون.', 'أحلّل بحثات الزباين...'],
+    ['ליאן', 'עובדת החיפוש החכם', 'כל יום קוראת מה הלקוחות חיפשו: מה שלא נמצא היא מבקשת מצייד המוצרים, מילים חדשות (ניבים, ערבית באותיות לטיניות) היא מלמדת את מילון החיפוש, וכל שבוע שולחת לך דוח לטלפון.', 'מנתחת חיפושים של לקוחות...'],
+    ['Layan', 'Smart search analyst', 'Every day reads what shoppers searched: what was missing she asks the product scout to add, new words (dialects, Arabic in Latin letters) she teaches the search dictionary, and every week she sends you a report on your phone.', 'Analyzing shopper searches...']],
   // ---------- استوديو السوشيال (بالإنجليزي للعالم): pipeline/social.mjs ----------
   ['creativeDirector', 'marketing', true, ['#F43F5E', '#1A1A1A', '#E8B48A'],
     ['ريم', 'المديرة الإبداعية', 'تختار كل يوم تشكيلة المنتجات للمنشورات: الأكثر مبيعاً، تحت 10$، وعرض اليوم.', 'أختار منتجات منشورات اليوم...'],
@@ -187,6 +191,10 @@ export const CREW_DEPARTMENTS = ['marketing', 'customers', 'ops'];
 
 const LOGS = {
   ar: {
+    "log.search.off": "السيرفر مش مربوط — ما في دفتر بحث أقراه",
+    "log.search.daily": "قريت {searches} بحث اليوم ({clicks} كبسة): {zero} بدون نتايج، {noClick} بدون كبسة — وعلّمت القاموس {learned} كلمات جديدة 🧠",
+    "log.search.wanted": "طلبت من صيّاد المنتجات {count} منتجات ناقصة: {words}",
+    "log.search.weekly": "بعتت تقرير الأسبوع: {searches} بحث، {clicks} كبسة، {missing} ناقص، أضعف لغة: {weakest} 📊",
     'log.crew.similar': 'حسبت منتجات مشابهة لـ{count} منتج ({k} لكل منتج) ✅',
     'log.crew.nextOk': 'كوبون الطلبية الجاية {value}₪ (من {min}₪) — ربحك محمي ✅',
     'log.crew.loyaltyOk': 'كل شيكل = نقطة، و{need} نقطة = كوبون {value}₪ ✅',
@@ -253,6 +261,10 @@ const LOGS = {
     'log.crew.report': 'ملخص اليوم: {done} من {total} موظفين أنهوا شغلهم'
   },
   he: {
+    "log.search.off": "השרת לא מחובר — אין יומן חיפושים לקרוא",
+    "log.search.daily": "קראתי {searches} חיפושים היום ({clicks} לחיצות): {zero} בלי תוצאות, {noClick} בלי לחיצה — ולימדתי את המילון {learned} מילים חדשות 🧠",
+    "log.search.wanted": "ביקשתי מצייד המוצרים {count} מוצרים חסרים: {words}",
+    "log.search.weekly": "שלחתי דוח שבועי: {searches} חיפושים, {clicks} לחיצות, {missing} חסרים, השפה החלשה: {weakest} 📊",
     'log.crew.similar': 'חושבו מוצרים דומים ל-{count} מוצרים ({k} לכל מוצר) ✅',
     'log.crew.nextOk': 'קופון להזמנה הבאה {value}₪ (מ-{min}₪) — הרווח מוגן ✅',
     'log.crew.loyaltyOk': 'כל שקל = נקודה, ו-{need} נקודות = קופון {value}₪ ✅',
@@ -319,6 +331,10 @@ const LOGS = {
     'log.crew.report': 'סיכום היום: {done} מתוך {total} עובדים סיימו את העבודה'
   },
   en: {
+    "log.search.off": "Server not connected — no search log to read",
+    "log.search.daily": "Read {searches} searches today ({clicks} clicks): {zero} with no results, {noClick} with no click — taught the dictionary {learned} new words 🧠",
+    "log.search.wanted": "Asked the product scout for {count} missing products: {words}",
+    "log.search.weekly": "Sent the weekly report: {searches} searches, {clicks} clicks, {missing} missing, weakest language: {weakest} 📊",
     'log.crew.similar': 'Computed similar products for {count} products ({k} each) ✅',
     'log.crew.nextOk': 'Next-order coupon ₪{value} (from ₪{min}) — profit protected ✅',
     'log.crew.loyaltyOk': '₪1 = 1 point, {need} points = ₪{value} coupon ✅',
