@@ -344,7 +344,7 @@ export default {
       if (q && !smartWords) ctx.waitUntil(smartTask); // بيخلص وبينحفظ بالذاكرة الدائمة — البحث الجاي بيكون ذكي وفوري
       const rawWords = q ? (smartWords || (quick.complete ? quick.words : await within(toEnglish(env, q), 800, quick.words || q))) : '';
       // كميات ومواصفات تعبئة ("1pcs-5pcs", "10 pcs", "set of 3") بتخرب البحث — بنشيلها
-      const words = rawWords.replace(/\b\d+\s*(pcs|pc)?\s*-\s*\d+\s*(pcs|pc)\b/gi, ' ').replace(/\b\d+\s*(pcs|pc|pieces?|packs?|sets?)\b/gi, ' ').replace(/\b(set|pack) of \d+\b/gi, ' ').replace(/\s+/g, ' ').trim() || rawWords;
+      let words = rawWords.replace(/\b\d+\s*(pcs|pc)?\s*-\s*\d+\s*(pcs|pc)\b/gi, ' ').replace(/\b\d+\s*(pcs|pc|pieces?|packs?|sets?)\b/gi, ' ').replace(/\b(set|pack) of \d+\b/gi, ' ').replace(/\s+/g, ' ').trim() || rawWords;
       // بدون الذكاء (خلص الحد اليومي) الترجمة أضعف: بنخزّن النتيجة 5 دقايق بس، عشان أول ما يرجع الذكاء تتحسّن
       // CJ بيشتغل بالتوازي مع علي إكسبريس (مش وراه) — أسرع، ومحدود بـ3.5 ثواني
       const cjP = q && dropship && hasCJ(env) && page <= 300
@@ -364,6 +364,11 @@ export default {
           items = await search(v ? `${words} ${MODIFIERS[v - 1]}` : words, inner, sortBy);
           if (items.length) break;
           n = (Math.floor((n - 1) / CAP) + 1) * CAP + 1;
+        }
+        // ولا نتيجة؟ يمكن الكلمة مش إنجليزي (عربيزي جديد، لهجة، غلطة إملاء): بنخلّي الذكاء يفهمها ونجرّب كمان مرة
+        if (!items.length && page === 1 && !smartWords) {
+          const fixed2 = await within(understandQuery(env, q, { force: true }).catch(() => null), 1500, null);
+          if (fixed2 && fixed2.toLowerCase() !== words.toLowerCase()) { items = await search(fixed2, 1, fixed || slot(1).sortBy).catch(() => []); if (items.length) words = fixed2; }
         }
         pageOut = n;
         rawCount = items.length;

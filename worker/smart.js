@@ -35,11 +35,11 @@ async function cached(key, ttl, make) {
 }
 
 // طلب الزبون → كلمات بحث إنجليزية دقيقة
-export async function understandQuery(env, q) {
+export async function understandQuery(env, q, { force = false } = {}) {
   if (!env.AI) return null;
   // كلمات إنجليزية قصيرة وواضحة؟ بنستعملها زي ما هي
   // (إلا إذا عربي بحروف إنجليزية: "fustan sahra 6awil")
-  if (/^[\x20-\x7E]+$/.test(q) && q.trim().split(/\s+/).length <= 4 && !isArabizi(q)) return null;
+  if (!force && /^[\x20-\x7E]+$/.test(q) && q.trim().split(/\s+/).length <= 4 && !isArabizi(q)) return null;
   // ذاكرة دائمة (KV): كل طلب انفهم مرة بيضل محفوظ 90 يوم بكل العالم —
   // الذكاء ما بيتعب على نفس الكلمة مرتين، ورصيده اليومي بيكفّي أكثر، والبحث بيضل ذكي حتى لما يخلص الرصيد
   const kvKey = `aiq:${q.toLowerCase().trim().slice(0, 100)}`;
