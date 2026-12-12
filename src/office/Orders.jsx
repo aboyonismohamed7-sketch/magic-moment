@@ -21,6 +21,44 @@ async function tokenFromPin(v) {
   return [...new Uint8Array(bits)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
+// 🔔 رنّة على التلفون لكل طلبية جديدة (تطبيق ntfy المجاني)
+function NotifyCard({ t, api }) {
+  const [topic, setTopic] = React.useState('');
+  const [open, setOpen] = React.useState(false);
+  const [sent, setSent] = React.useState('');
+  React.useEffect(() => { api('/admin/notify').then((d) => setTopic(String(d.topic || ''))).catch(() => {}); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!topic) return null;
+  const link = `https://ntfy.sh/${topic}`;
+  const test = async () => { setSent('...'); try { const d = await api('/admin/notify', { method: 'POST', body: '{}' }); setSent(d.sent ? 'ok' : 'fail'); } catch { setSent('fail'); } };
+  return (
+    <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-3 space-y-2" data-notify>
+      <button onClick={() => setOpen((x) => !x)} className="w-full flex items-center gap-2 text-start">
+        <span className="text-lg">🔔</span>
+        <span className="flex-1 text-sm font-black text-amber-100">{t('notify.title')}</span>
+        <span className="text-xs text-amber-300">{open ? '▲' : '▼'}</span>
+      </button>
+      {open && (
+        <div className="space-y-2 text-xs text-amber-50">
+          <p>{t('notify.why')}</p>
+          <ol className="list-decimal ps-5 space-y-1">
+            <li>{t('notify.s1')}</li>
+            <li>{t('notify.s2')}</li>
+            <li>{t('notify.s3')}</li>
+          </ol>
+          <div className="rounded-xl bg-black/40 px-3 py-2 font-mono text-[11px] text-amber-200 break-all select-all" dir="ltr">{topic}</div>
+          <div className="flex gap-2">
+            <a href={link} target="_blank" rel="noopener noreferrer" className="flex-1 text-center py-2 rounded-xl bg-amber-400 text-black font-black">{t('notify.subscribe')}</a>
+            <button onClick={() => navigator.clipboard?.writeText(topic)} className="px-3 py-2 rounded-xl border border-amber-400/50 font-black">{t('notify.copy')}</button>
+            <button onClick={test} className="px-3 py-2 rounded-xl border border-amber-400/50 font-black">{t('notify.test')}</button>
+          </div>
+          {sent === 'ok' && <p className="text-emerald-300 font-bold">{t('notify.sent')}</p>}
+          {sent === 'fail' && <p className="text-rose-300 font-bold">{t('notify.failed')}</p>}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function Orders({ t, fmtDate, locale, pin = '' }) {
   const [token, setToken] = useState('');
   const [input, setInput] = useState('');
@@ -132,6 +170,7 @@ export default function Orders({ t, fmtDate, locale, pin = '' }) {
         <button onClick={() => load()} className="p-2 rounded-xl border border-zinc-700 text-zinc-300" aria-label={t('orders.refresh')}><RefreshCw className={`w-4 h-4 ${state === 'loading' ? 'animate-spin' : ''}`} /></button>
       </div>
       <p className="text-xs text-zinc-400">{t('orders.active', { n: active.length })}</p>
+      <NotifyCard t={t} api={api} />
       {/* زر الإيقاف: الموظف ما بيشتري ولا طلبية لحد ما ترجّعه */}
       {desk !== null && (
         <button onClick={togglePause} className={`w-full rounded-2xl p-3 text-xs font-black flex items-center gap-2 border ${desk ? 'bg-rose-500/15 border-rose-500/40 text-rose-200' : 'bg-zinc-900 border-zinc-700 text-zinc-300'}`}>

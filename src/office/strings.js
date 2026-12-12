@@ -51,6 +51,16 @@ export const STAFF = [
 export const DEPARTMENTS = ['management', 'products', 'quality', 'content', 'money', 'growth', ...CREW3_DEPARTMENTS, ...CREW2_DEPARTMENTS, ...CREW_DEPARTMENTS];
 
 const ar = {
+  'notify.title': "رنّة على تلفونك لكل طلبية جديدة",
+  'notify.why': "أول ما زبون يدفع، بتوصلك رنّة. بتكبس عليها بيفتح المكتب، وبتوافق على الدفع بعلي إكسبريس.",
+  'notify.s1': "نزّل تطبيق ntfy المجاني (Google Play أو App Store).",
+  'notify.s2': "بالتطبيق اكبس + (Subscribe) والصق اسم القناة اللي تحت — أو اكبس «اشترك» هون.",
+  'notify.s3': "اكبس «جرّب» — لازم توصلك رنّة خلال ثواني.",
+  'notify.subscribe': "اشترك",
+  'notify.copy': "انسخ",
+  'notify.test': "جرّب",
+  'notify.sent': "انبعتت رنّة تجربة ✅ — شوف تلفونك",
+  'notify.failed': "ما انبعتت — جرّب كمان شوي",
   'o3d.view3d': "المكتب 3D",
   'o3d.viewList': "القائمة",
   'o3d.loading': "بنبني المكتب...",
@@ -362,6 +372,16 @@ const ar = {
 };
 
 const he = {
+  'notify.title': "צלצול לטלפון על כל הזמנה חדשה",
+  'notify.why': "ברגע שלקוח משלם תקבל צלצול. לחיצה פותחת את המשרד ומאשרים את התשלום ב-AliExpress.",
+  'notify.s1': "התקן את אפליקציית ntfy החינמית (Google Play או App Store).",
+  'notify.s2': "באפליקציה לחץ + (Subscribe) והדבק את שם הערוץ למטה — או לחץ «הירשם» כאן.",
+  'notify.s3': "לחץ «נסה» — צלצול אמור להגיע תוך שניות.",
+  'notify.subscribe': "הירשם",
+  'notify.copy': "העתק",
+  'notify.test': "נסה",
+  'notify.sent': "נשלח צלצול ניסיון ✅",
+  'notify.failed': "לא נשלח — נסה שוב",
   'o3d.view3d': "משרד 3D",
   'o3d.viewList': "רשימה",
   'o3d.loading': "בונים את המשרד...",
@@ -673,6 +693,16 @@ const he = {
 };
 
 const en = {
+  'notify.title': "Phone alert for every new order",
+  'notify.why': "As soon as a customer pays you get an alert. Tap it to open the office and approve the AliExpress payment.",
+  'notify.s1': "Install the free ntfy app (Google Play or App Store).",
+  'notify.s2': "In the app tap + (Subscribe) and paste the channel name below — or tap \"Subscribe\" here.",
+  'notify.s3': "Tap \"Test\" — an alert should arrive within seconds.",
+  'notify.subscribe': "Subscribe",
+  'notify.copy': "Copy",
+  'notify.test': "Test",
+  'notify.sent': "Test alert sent ✅",
+  'notify.failed': "Not sent — try again",
   'o3d.view3d': "3D office",
   'o3d.viewList': "List",
   'o3d.loading': "Building the office...",

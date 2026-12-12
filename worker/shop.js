@@ -111,6 +111,19 @@ const deviceId = (v) => (/^[\w-]{16,40}$/.test(String(v || '')) ? String(v) : ''
 
 const orderNumber = () => `LM-${Date.now().toString(36).toUpperCase()}-${crypto.getRandomValues(new Uint32Array(1))[0].toString(36).slice(0, 4).toUpperCase()}`;
 
+// ---------- إشعار على تلفون صاحب المتجر (تطبيق ntfy المجاني) ----------
+// القناة سرية ومشتقة من مفتاح السيرفر (ما حدا بيعرفها غير المكتب) — بتصل رنّة لكل طلبية جديدة
+const OFFICE_URL = 'https://aboyonismohamed7-sketch.github.io/magic-moment/office/';
+async function ntfyTopic(env) { return strongToken(env) ? `lumi-${(await sign(env, 'ntfy-topic-v1', 18)).replace(/[^\w-]/g, '')}` : ''; }
+async function notifyOwner(env, { title, message, priority = 5, tags = ['shopping_cart'] }) {
+  const topic = await ntfyTopic(env);
+  if (!topic) return false;
+  try {
+    const r = await fetch('https://ntfy.sh/', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ topic, title: String(title).slice(0, 120), message: String(message).slice(0, 500), priority, tags, click: OFFICE_URL }) });
+    return r.ok;
+  } catch { return false; }
+}
+
 // لغة صفحة الدفع عند PayPal حسب لغة الزبون
 // فورم البطاقة عند PayPal بالعبري/العربي (من اليمين لليسار) بيخرّب خانة التاريخ على الآيفون (بتكتب 10 وبترجع 1)
 // فصفحة البطاقة دايماً بالإنجليزي (من اليسار لليمين)، وصفحة حساب PayPal بلغة الزبون
@@ -424,6 +437,11 @@ export async function handleShop(request, env, path, reply) {
     await env.ORDERS.put(`open:${number}`, '1'); // قائمة الطلبيات المفتوحة لموظف الطلبيات
     // الموظف بيفتح الطلبية بعلي إكسبريس فوراً (وإذا ما زبط، بيرجع يحاول كل نص ساعة)
     if (!order.hold) { try { await placeNow(env, order); } catch { /* المكتب الأوتوماتيكي بيكمّل */ } }
+    // 🔔 رنّة على تلفون صاحب المتجر: طلبية جديدة — افتح المكتب ووافق على الدفع بعلي إكسبريس
+    const items = (order.items || []).reduce((x, it) => x + (Number(it.qty) || 1), 0);
+    await notifyOwner(env, order.hold
+      ? { title: `⚠️ طلبية ${number} بتستنى موافقتك`, message: `${order.total}₪ · ${items} قطع — موقوفة للفحص (${order.hold}). افتح المكتب ← الطلبيات.`, tags: ['warning'] }
+      : { title: `🛒 طلبية جديدة ${number} — ${order.total}₪`, message: `${items} قطع. افتح المكتب ← الطلبيات، واكبس "ادفع بعلي إكسبريس" عشان توافق على الدفع.`, tags: ['moneybag'] });
     // مكافآت بترجّع الزبون: كوبون للطلبية الجاية (أسبوعين)، مفاجأة بالطلبية التالتة، ونقاط ولاء موقّعة
     const rewards = { coupons: [], points: null };
     try {
@@ -551,6 +569,13 @@ export async function handleShop(request, env, path, reply) {
       else await env.ORDERS.delete(`open:${number}`);
       if (body?.approve === true && order.status === 'paid') { try { return reply({ ok: true, order: await placeNow(env, order) }); } catch { /* المكتب بيكمّل */ } }
       return reply({ ok: true, order });
+    }
+
+    // 🔔 قناة الإشعارات (لتطبيق ntfy) + تجربة رنّة
+    if (path === '/admin/notify') {
+      const topic = await ntfyTopic(env);
+      if (request.method === 'POST') return reply({ topic, sent: await notifyOwner(env, { title: '🔔 تجربة من لومي', message: 'هيك رح توصلك رنّة مع كل طلبية جديدة 👍', priority: 4, tags: ['bell'] }) });
+      return reply({ topic });
     }
 
     // زر الإيقاف للطلب الأوتوماتيكي
