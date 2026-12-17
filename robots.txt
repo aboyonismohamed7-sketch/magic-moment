@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /magic-moment/
+Disallow: /magic-moment/office/
+Disallow: /magic-moment/data/office.enc
+Sitemap: https://aboyonismohamed7-sketch.github.io/magic-moment/sitemap.xml
