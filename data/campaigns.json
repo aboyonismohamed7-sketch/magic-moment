@@ -1,0 +1,197 @@
+{
+ "v": 1,
+ "at": "2026-12-16T15:39:42.208Z",
+ "ai": false,
+ "campaigns": [
+  {
+   "id": "christmas",
+   "regions": [
+    "US",
+    "EU",
+    "WORLD"
+   ],
+   "prio": 90,
+   "title": {
+    "he": "מבצעי כריסמס",
+    "ar": "عروض الكريسماس",
+    "en": "Christmas deals"
+   },
+   "emoji": "🎄",
+   "colors": [
+    "#991B1B",
+    "#16A34A"
+   ],
+   "terms": [
+    "christmas gift",
+    "christmas decoration",
+    "led string lights",
+    "gift box"
+   ],
+   "start": "2026-11-25T00:00:00.000Z",
+   "end": "2026-12-25T00:00:00.000Z",
+   "upTo": 67,
+   "heroes": [
+    {
+     "id": "1005006039353438",
+     "image": "https://ae-pic-a1.aliexpress-media.com/kf/Sa492b8882bdb4de8883cc51096221375h.png",
+     "off": 67,
+     "price": 13.19,
+     "originalPrice": 39.97,
+     "currency": "ILS"
+    },
+    {
+     "id": "1005007446829118",
+     "image": "https://ae-pic-a1.aliexpress-media.com/kf/S1276a6096f8546f99546c38a97530431c.jpg",
+     "off": 66,
+     "price": 8.79,
+     "originalPrice": 25.85,
+     "currency": "ILS"
+    },
+    {
+     "id": "1005008281493124",
+     "image": "https://ae-pic-a1.aliexpress-media.com/kf/S1bea6667b65142fd9dac1a767a839cb6j.jpg",
+     "off": 66,
+     "price": 5.59,
+     "originalPrice": 16.44,
+     "currency": "ILS"
+    },
+    {
+     "id": "1005006336107237",
+     "image": "https://ae-pic-a1.aliexpress-media.com/kf/S08afa86df0c8474a8168f0c8bc0994a6m.jpg",
+     "off": 66,
+     "price": 9.69,
+     "originalPrice": 28.5,
+     "currency": "ILS"
+    }
+   ],
+   "perDay": 10
+  },
+  {
+   "id": "winter",
+   "regions": [
+    "ALL"
+   ],
+   "prio": 50,
+   "title": {
+    "he": "מבצעי שלג וחורף",
+    "ar": "عروض الشتاء والثلج",
+    "en": "Winter & snow deals"
+   },
+   "emoji": "❄️",
+   "colors": [
+    "#0C4A6E",
+    "#38BDF8"
+   ],
+   "terms": [
+    "winter coat",
+    "thermal underwear",
+    "electric heater",
+    "scarf",
+    "gloves",
+    "winter boots"
+   ],
+   "start": "2026-12-01T00:00:00.000Z",
+   "end": "2027-02-28T00:00:00.000Z",
+   "upTo": 75,
+   "heroes": [
+    {
+     "id": "1005007318173744",
+     "image": "https://ae-pic-a1.aliexpress-media.com/kf/S8789ad12d80548d992c66b2cd9e07ffe6.png",
+     "off": 75,
+     "price": 15.39,
+     "originalPrice": 61.56,
+     "currency": "ILS"
+    },
+    {
+     "id": "1005006051429143",
+     "image": "https://ae-pic-a1.aliexpress-media.com/kf/Sfc38cfc4d09841a3856b441627d4a2c5p.jpg",
+     "off": 74,
+     "price": 10.69,
+     "originalPrice": 41.12,
+     "currency": "ILS"
+    },
+    {
+     "id": "1005007791733533",
+     "image": "https://ae-pic-a1.aliexpress-media.com/kf/S8779e570b4f24199a54ff2dcc74fe1693.png",
+     "off": 69,
+     "price": 28.39,
+     "originalPrice": 91.58,
+     "currency": "ILS"
+    },
+    {
+     "id": "1005005885735469",
+     "image": "https://ae-pic-a1.aliexpress-media.com/kf/S9a1395aa20d840409c0f29acd067a3cfG.jpg",
+     "off": 68,
+     "price": 52.19,
+     "originalPrice": 163.09,
+     "currency": "ILS"
+    }
+   ],
+   "perDay": 10
+  },
+  {
+   "id": "camping",
+   "regions": [
+    "ARAB",
+    "IL-ar"
+   ],
+   "prio": 40,
+   "title": {
+    "he": "עונת הקמפינג והשטח",
+    "ar": "موسم الكشتة والبر",
+    "en": "Camping & off-road season"
+   },
+   "emoji": "⛺",
+   "colors": [
+    "#78350F",
+    "#F59E0B"
+   ],
+   "terms": [
+    "camping tent",
+    "camping light",
+    "portable stove",
+    "car refrigerator",
+    "off road accessories",
+    "camping chair"
+   ],
+   "start": "2026-11-01T00:00:00.000Z",
+   "end": "2027-03-31T00:00:00.000Z",
+   "upTo": 70,
+   "heroes": [
+    {
+     "id": "1005007439503028",
+     "image": "https://ae-pic-a1.aliexpress-media.com/kf/S724e9c5a2e524923b0a1f178456c0090G.jpg",
+     "off": 70,
+     "price": 11.79,
+     "originalPrice": 39.3,
+     "currency": "ILS"
+    },
+    {
+     "id": "1005007523763051",
+     "image": "https://ae-pic-a1.aliexpress-media.com/kf/Sf6d591cedcb04f3c9309f167fb6ccda3A.jpg",
+     "off": 69,
+     "price": 77.69,
+     "originalPrice": 250.61,
+     "currency": "ILS"
+    },
+    {
+     "id": "1005007902166253",
+     "image": "https://ae-pic-a1.aliexpress-media.com/kf/S3556d219f85c4f07b34a2416c37b639a5.jpg",
+     "off": 68,
+     "price": 16.59,
+     "originalPrice": 51.84,
+     "currency": "ILS"
+    },
+    {
+     "id": "1005007009567598",
+     "image": "https://ae-pic-a1.aliexpress-media.com/kf/Sbb7f314c2dad478e907f188393f83c5fB.png",
+     "off": 68,
+     "price": 7.49,
+     "originalPrice": 23.41,
+     "currency": "ILS"
+    }
+   ],
+   "perDay": 10
+  }
+ ]
+}
