@@ -1,10 +1,13 @@
 // خدمة العمل بدون إنترنت: التطبيق بيفتح بسرعة وبيشتغل حتى لو النت ضعيف
-const VERSION = 'mm-v11';
+const VERSION = 'mm-5679899f6a'; // بيتبدّل بكل بناء (postbuild) عشان النسخة الجديدة تتجهّز لحالها
 const FRESH_MS = 6 * 3600 * 1000; // ملفات المنتجات: إذا النسخة المخزّنة أحدث من 6 ساعات بنفتحها فوراً
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png'];
+// 📦 كل ملفات التطبيق (JS/CSS) — بتتجهّز مسبقاً عشان التطبيق يفتح من ملفاته بلا نت. القائمة بيحطّها البناء:
+const PRECACHE = ["./assets/DesignMaker-R9pPf6Z1.js", "./assets/Office3D-CuF8-VRc.js", "./assets/ReturnSheet-DxirHmcO.js", "./assets/i18n-world-DuFrQjQc.js", "./assets/office-BVyL8Wxr.js", "./assets/rolldown-runtime-Dl_DZoUm.js", "./assets/season-Dr-j9WTw.js", "./assets/season-DyXMkUjx.css", "./assets/store-u5DBKj0W.js", "./index.html"];
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  // precache كل الملفات؛ الملفات اللي ما تغيّرت بتيجي من كاش المتصفّح (تحديث صغير بس للي تغيّر)
+  event.waitUntil(caches.open(VERSION).then((c) => Promise.allSettled([...SHELL, ...PRECACHE].map((u) => c.add(u)))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (event) => {
@@ -46,7 +49,10 @@ self.addEventListener('fetch', (event) => {
       const cached = await caches.match(req, nav ? { ignoreSearch: true } : undefined) || (nav ? await caches.match('./index.html') : null);
       if (!cached) return net.catch(() => Response.error());
       event.waitUntil(net.catch(() => {}));
-      const slow = new Promise((ok) => setTimeout(() => ok(null), nav ? 250 : 600)); // ⚡ زي تيمو: ما منستنى النت بالفتح — النسخة المحفوظة فوراً والجديدة للمرة الجاية
+      // ⚡ الصفحة: النسخة المحفوظة فوراً بلا انتظار النت (زي تيمو)، والجديدة بتنزل بالخلفية للمرة الجاية
+      // (التطبيق عنده كاشف تحديث بيعمل reload لحاله لما يلاقي نسخة جديدة). البيانات بتستنى النت 600 مللي.
+      if (nav) return cached;
+      const slow = new Promise((ok) => setTimeout(() => ok(null), 600));
       const res = await Promise.race([net.catch(() => null), slow]);
       return res && res.ok ? res : cached;
     })());
