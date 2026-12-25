@@ -1,6 +1,6 @@
 {
  "v": 1,
- "at": "2026-12-25T07:15:12.258Z",
+ "at": "2026-12-25T10:59:38.051Z",
  "ai": false,
  "campaigns": [
   {
@@ -22,14 +22,30 @@
    "terms": [],
    "start": "2026-12-20T00:00:00.000Z",
    "end": "2027-01-03T00:00:00.000Z",
-   "upTo": 74,
+   "upTo": 90,
    "heroes": [
     {
-     "id": "1005005848021867",
-     "image": "https://ae-pic-a1.aliexpress-media.com/kf/Sdc851d000de442c0b1c87ddf3789ab3aV.jpg",
-     "off": 74,
-     "price": 20.39,
-     "originalPrice": 77.77,
+     "id": "1005008949053149",
+     "image": "https://ae-pic-a1.aliexpress-media.com/kf/S1167541d4dc44e8f968d6ae4e4c61cb0v.jpg",
+     "off": 90,
+     "price": 63.39,
+     "originalPrice": 633.9,
+     "currency": "ILS"
+    },
+    {
+     "id": "1005009212614125",
+     "image": "https://ae-pic-a1.aliexpress-media.com/kf/Seda876381de242629867bcb8f223140d2.jpg",
+     "off": 90,
+     "price": 48.59,
+     "originalPrice": 485.9,
+     "currency": "ILS"
+    },
+    {
+     "id": "1005011854781089",
+     "image": "https://ae-pic-a1.aliexpress-media.com/kf/S5aef6e013a9449a9b294e72f15381491g.jpg",
+     "off": 72,
+     "price": 81.9,
+     "originalPrice": 292.5,
      "currency": "ILS"
     },
     {
@@ -38,22 +54,6 @@
      "off": 69,
      "price": 6.29,
      "originalPrice": 20.29,
-     "currency": "ILS"
-    },
-    {
-     "id": "1005007499201069",
-     "image": "https://ae-pic-a1.aliexpress-media.com/kf/Sa5968a31055e46809da0dffc90897ccep.jpg",
-     "off": 69,
-     "price": 12.79,
-     "originalPrice": 41.26,
-     "currency": "ILS"
-    },
-    {
-     "id": "1005006180329062",
-     "image": "https://ae-pic-a1.aliexpress-media.com/kf/S50b56867c3e6450da7e84b2f07a20649E.jpg",
-     "off": 69,
-     "price": 9.09,
-     "originalPrice": 29.32,
      "currency": "ILS"
     }
    ],
@@ -85,22 +85,14 @@
    ],
    "start": "2026-12-01T00:00:00.000Z",
    "end": "2027-02-28T00:00:00.000Z",
-   "upTo": 69,
+   "upTo": 67,
    "heroes": [
     {
-     "id": "1005007791733533",
-     "image": "https://ae-pic-a1.aliexpress-media.com/kf/S8779e570b4f24199a54ff2dcc74fe1693.png",
-     "off": 69,
-     "price": 27.69,
-     "originalPrice": 89.32,
-     "currency": "ILS"
-    },
-    {
-     "id": "1005006215016052",
-     "image": "https://ae-pic-a1.aliexpress-media.com/kf/S7a9a8a9901fe4e3abaf41e445145439b8.jpg",
+     "id": "1005005570781785",
+     "image": "https://ae-pic-a1.aliexpress-media.com/kf/S1ad2fee8e1c945eaa67919ea49432802x.jpg",
      "off": 67,
-     "price": 17.79,
-     "originalPrice": 53.91,
+     "price": 10.69,
+     "originalPrice": 32.33,
      "currency": "ILS"
     },
     {
@@ -117,6 +109,14 @@
      "off": 54,
      "price": 12.99,
      "originalPrice": 28.24,
+     "currency": "ILS"
+    },
+    {
+     "id": "1005006264782416",
+     "image": "https://ae-pic-a1.aliexpress-media.com/kf/S3f82017da1734a31a09b73ca9e63bb44c.jpg",
+     "off": 54,
+     "price": 17.39,
+     "originalPrice": 37.8,
      "currency": "ILS"
     }
    ],
@@ -149,30 +149,14 @@
    ],
    "start": "2026-11-01T00:00:00.000Z",
    "end": "2027-03-31T00:00:00.000Z",
-   "upTo": 66,
+   "upTo": 68,
    "heroes": [
     {
-     "id": "1005006997875182",
-     "image": "https://ae-pic-a1.aliexpress-media.com/kf/Sd2fa02aa6d734192a0fea460b82350aeV.jpg",
-     "off": 66,
-     "price": 11.29,
-     "originalPrice": 33.09,
-     "currency": "ILS"
-    },
-    {
-     "id": "1005013366310586",
-     "image": "https://ae-pic-a1.aliexpress-media.com/kf/Sbc3449e961954aa28dacc9f2eecbffbaD.jpg",
-     "off": 55,
-     "price": 19.09,
-     "originalPrice": 42.42,
-     "currency": "ILS"
-    },
-    {
-     "id": "1005007352403848",
-     "image": "https://ae-pic-a1.aliexpress-media.com/kf/S32328f13dc1748598d467648c72bf1c5A.jpg",
-     "off": 55,
-     "price": 11.9,
-     "originalPrice": 26.44,
+     "id": "1005007009567598",
+     "image": "https://ae-pic-a1.aliexpress-media.com/kf/Sbb7f314c2dad478e907f188393f83c5fB.png",
+     "off": 68,
+     "price": 7.19,
+     "originalPrice": 22.34,
      "currency": "ILS"
     },
     {
@@ -181,6 +165,22 @@
      "off": 55,
      "price": 8.19,
      "originalPrice": 18.2,
+     "currency": "ILS"
+    },
+    {
+     "id": "1005006330735212",
+     "image": "https://ae-pic-a1.aliexpress-media.com/kf/S4309cef02a5c45c6a46e1ceb94610606a.jpg",
+     "off": 55,
+     "price": 86.69,
+     "originalPrice": 192.64,
+     "currency": "ILS"
+    },
+    {
+     "id": "1005007109412057",
+     "image": "https://ae-pic-a1.aliexpress-media.com/kf/S6d4fc300559048b0b005f6af805f3f4fy.jpg",
+     "off": 54,
+     "price": 33.39,
+     "originalPrice": 72.59,
      "currency": "ILS"
     }
    ],
