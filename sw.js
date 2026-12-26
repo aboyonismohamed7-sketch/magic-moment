@@ -1,9 +1,9 @@
 // خدمة العمل بدون إنترنت: التطبيق بيفتح بسرعة وبيشتغل حتى لو النت ضعيف
-const VERSION = 'mm-f64d664847'; // بيتبدّل بكل بناء (postbuild) عشان النسخة الجديدة تتجهّز لحالها
+const VERSION = 'mm-8a31310159'; // بيتبدّل بكل بناء (postbuild) عشان النسخة الجديدة تتجهّز لحالها
 const FRESH_MS = 6 * 3600 * 1000; // ملفات المنتجات: إذا النسخة المخزّنة أحدث من 6 ساعات بنفتحها فوراً
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png'];
 // 📦 كل ملفات التطبيق (JS/CSS) — بتتجهّز مسبقاً عشان التطبيق يفتح من ملفاته بلا نت. القائمة بيحطّها البناء:
-const PRECACHE = ["./assets/DesignMaker-DGv3fexP.js", "./assets/Office3D-y9UKIiz3.js", "./assets/ReturnSheet-ZqQEDCp7.js", "./assets/i18n-world-DuFrQjQc.js", "./assets/office-BVO0BmWA.js", "./assets/rolldown-runtime-Dl_DZoUm.js", "./assets/season-BgVh8W6r.js", "./assets/season-DR7nr14i.css", "./assets/store-BuwhM2ys.js", "./index.html"];
+const PRECACHE = ["./assets/DesignMaker-DGv3fexP.js", "./assets/Office3D-dshnq0vI.js", "./assets/ReturnSheet-ZqQEDCp7.js", "./assets/i18n-world-DuFrQjQc.js", "./assets/office-CGlnyVWS.js", "./assets/rolldown-runtime-Dl_DZoUm.js", "./assets/season-BgVh8W6r.js", "./assets/season-DR7nr14i.css", "./assets/store-BuwhM2ys.js", "./index.html"];
 
 self.addEventListener('install', (event) => {
   // precache كل الملفات؛ الملفات اللي ما تغيّرت بتيجي من كاش المتصفّح (تحديث صغير بس للي تغيّر)
